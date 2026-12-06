@@ -142,6 +142,7 @@ test("spare-parts workflow follows the approved separation of duties", () => {
   assert.equal(allowed(ROLE.TECHNICIAN, ACTION.SPARE_PART_REQUEST), true);
   assert.equal(allowed(ROLE.TECHNICIAN, ACTION.SPARE_PART_RECEIVE), true);
   assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.SPARE_PART_REVIEW), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.SPARE_PART_TECHNICAL_NEED), true);
   assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.SPARE_PART_APPROVE), true);
   assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.SPARE_PART_APPROVE), false);
   assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.SPARE_PART_SUPERVISOR_REVIEW), true);
@@ -156,6 +157,54 @@ test("purchase request workflow separates creation, technical review, and manage
   assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.PURCHASE_REQUEST_APPROVE), true);
   assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.PURCHASE_REQUEST_APPROVE), false);
   assert.equal(allowed(ROLE.SYSTEM_ADMIN, ACTION.PURCHASE_REQUEST_APPROVE), false);
+});
+
+test("operational and audit reads require site scope, and technician reads are task-limited", () => {
+  for (const role of [
+    ROLE.SYSTEM_ADMIN, ROLE.MAINTENANCE_MANAGER, ROLE.MAINTENANCE_ENGINEER,
+    ROLE.MAINTENANCE_SUPERVISOR, ROLE.MAINTENANCE_OFFICER,
+  ]) {
+    assert.equal(allowed(role, ACTION.OPERATIONAL_READ), true);
+    assert.equal(allowed(role, ACTION.AUDIT_READ), true);
+  }
+  for (const action of [ACTION.OPERATIONAL_READ, ACTION.AUDIT_READ]) {
+    assert.equal(authorize({
+      actor: actor(ROLE.TECHNICIAN), action,
+      resourceSiteIds: ["SITE-A"], assignedToUserId: "U-1",
+    }).allowed, true);
+    assert.equal(authorize({
+      actor: actor(ROLE.TECHNICIAN), action,
+      resourceSiteIds: ["SITE-A"], assignedToUserId: "U-2",
+    }).allowed, false);
+  }
+  assert.equal(authorize({
+    actor: actor(ROLE.SYSTEM_ADMIN, []), action: ACTION.OPERATIONAL_READ,
+    resourceSiteIds: ["SITE-A"],
+  }).allowed, false);
+});
+
+test("manager oversight and exception actions remain distinct from supervisor and engineer execution", () => {
+  assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.WORK_ORDER_ASSIGN_OVERRIDE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.TECHNICAL_EXCEPTION_REVIEW), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.WORK_ORDER_ASSIGN), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.WORK_ORDER_TECHNICAL_SUPERVISE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.WORK_ORDER_ASSIGN), false);
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.WORK_ORDER_ASSIGN_OVERRIDE), false);
+});
+
+test("equipment transfer review, coordination, and assigned field evidence are separated", () => {
+  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.TRANSFER_TECHNICAL_REVIEW), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.TRANSFER_COORDINATE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_OFFICER, ACTION.TRANSFER_COORDINATE), true);
+  assert.equal(authorize({
+    actor: actor(ROLE.TECHNICIAN), action: ACTION.TRANSFER_EVIDENCE,
+    resourceSiteIds: ["SITE-A"], assignedToUserId: "U-1",
+  }).allowed, true);
+  assert.equal(authorize({
+    actor: actor(ROLE.TECHNICIAN), action: ACTION.TRANSFER_EVIDENCE,
+    resourceSiteIds: ["SITE-A"], assignedToUserId: "U-2",
+  }).allowed, false);
+  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.TRANSFER_APPROVE), false);
 });
 
 test("maintenance request creation is available to operational roles but not system administrator", () => {
@@ -218,6 +267,7 @@ test("preventive maintenance responsibilities follow the approved role matrix", 
 
 test("inventory count, technical review, coordination, and final adjustment approval are separated", () => {
   assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.INVENTORY_COUNT_RECORD), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.INVENTORY_COUNT_REVIEW), true);
   assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.INVENTORY_TECHNICAL_REVIEW), true);
   assert.equal(allowed(ROLE.MAINTENANCE_OFFICER, ACTION.INVENTORY_COORDINATE), true);
   assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.INVENTORY_ADJUST_APPROVE), true);
