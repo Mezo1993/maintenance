@@ -229,3 +229,12 @@ The reference helper expresses the six approved Arabic role names and a delibera
 The helper is **not imported by the live data function, not wired to any route, and not an authentication implementation**. Its actor object must only be created by a future server component after verifying a signed identity and loading current trusted role/site assignments. It must never be populated from request-body claims. The prototype does not yet encode every business workflow or every field-level rule; it is a focused first policy slice.
 
 The CI workflow was expanded to run every test file under `maintenance-site/test/*.test.js`, including the existing data-function suite and the new policy tests. The workflow result must be checked before claiming the new tests pass. No production files, Supabase permissions, user accounts, RLS policies, Netlify deployment, or main branch were changed.
+
+
+### 10.1 Test-run finding and correction
+
+The first combined CI attempt (run 47653725583, commit `90ff391eef13f6e532409f465d4d97a329cfea97`) failed before executing the policy assertions because the test imported the helper using an incorrect relative path. The existing data-function tests still passed in that run (14 passed); the authorization test file failed to load. The import was corrected to `../netlify/functions/lib/authorization-policy` in commit `7a3c7e488ebd6e757c514da02b9ccbf1d502e023`.
+
+A later policy review also removed unapproved assumptions about who performs source handoff and destination receipt; the prototype now asserts only the explicitly approved final transfer approval authority (maintenance manager). Spare-part approval was separated from engineering review and assigned to the maintenance manager, while engineering review, supervisor review, technician request/receipt, and officer coordination remain distinct actions.
+
+**Verification status:** the initial CI failure is confirmed; the import correction and matrix refinement are committed, but a CI run for the corrected head has not yet been observed. Do not treat the expanded policy suite as passing until GitHub Actions reports success.
