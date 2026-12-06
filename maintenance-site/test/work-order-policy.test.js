@@ -212,3 +212,25 @@ test("closure requires actor attribution, valid evidence, open state, and site s
     resourceSiteIds: ["SITE-A"],
   }).reason, "site_scope_denied");
 });
+
+
+test("reopening rejects malformed, gapped, duplicate, or mismatched cycle history", () => {
+  const args = {
+    actor: manager, reason: "Repeat fault",
+    reopenedAt: "2026-12-06T12:00:00.000Z", resourceSiteIds: ["SITE-A"],
+  };
+  assert.equal(reopenWorkOrder({
+    ...args, workOrder: { ...closedOrder(), cycles: [{ cycleNumber: 2, status: "closed" }] },
+  }).reason, "invalid_cycle_history");
+  assert.equal(reopenWorkOrder({
+    ...args, workOrder: { ...closedOrder(), cycles: "not-an-array" },
+  }).reason, "invalid_cycle_history");
+  assert.equal(reopenWorkOrder({
+    ...args, workOrder: { ...closedOrder(), currentCycleNumber: 3 },
+  }).reason, "cycle_number_mismatch");
+  const legacy = { ...closedOrder(), currentCycleNumber: undefined, cycles: undefined };
+  const result = reopenWorkOrder({ ...args, workOrder: legacy });
+  assert.equal(result.allowed, true);
+  assert.equal(legacy.cycles, undefined);
+  assert.equal(result.workOrder.currentCycleNumber, 2);
+});
