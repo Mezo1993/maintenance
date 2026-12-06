@@ -328,3 +328,28 @@ Before any approved copy:
 ## 5. Explicit non-actions
 
 No production values or image payloads were copied or changed. No SQL, DDL, migration, target table, index, policy, grant, Auth account, endpoint, or deployment was created. This matrix is a planning artifact only.
+
+
+## 5. Fresh production metadata-only inventory — 2026-12-06
+
+A new read-only SQL inventory was executed against production after the previous snapshot. The query returned only `key`, JSON type, array length, and `updated_at`; it did not select record payloads, passwords, or image bytes.
+
+- Total `app_storage` rows: **56**.
+- Every value is a JSON array.
+- 11 collection keys + 45 separate image keys (42 invoice-image keys and 3 spare-part-image keys).
+- Collection counts revalidated:
+  - `activitylog`: 109
+  - `equipment`: 967
+  - `invoices`: 51
+  - `pmplans`: 212
+  - `purchaserequests`: 24
+  - `roles`: 4
+  - `sites`: 17
+  - `spareparts`: 97
+  - `transfers`: 5
+  - `users`: 9
+  - `workorders`: 30
+
+The latest `updated_at` values in this result were on 2026-12-06 for `activitylog`, `spareparts`, and `invoices` (approximately 05:45 UTC). This confirms these collections were updated on the current date; it does not establish whether further writes occurred after this query.
+
+**No values or images were changed.** This inventory is not a migration baseline: a true baseline still requires a consistent snapshot boundary, canonical value digests, record-ID/reference reconciliation, and decoded image byte hashes. Repeat the inventory immediately before any approved migration because the system remains live.
