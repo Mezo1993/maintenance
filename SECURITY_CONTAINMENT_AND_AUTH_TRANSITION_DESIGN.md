@@ -714,3 +714,69 @@ Read-only inspection of the current browser bundle and data endpoint confirms:
 6. Enforce authorization and site scope server-side for every read/write; add positive and negative tests for all six roles, cross-site access, unassigned technicians, disabled users, orphan work orders, and multi-site users.
 7. Rehearse account-by-account cutover and rollback in an isolated environment. Do not disable the legacy login globally until all accounts are mapped and the new authentication path is proven.
 8. No account, password, role, site assignment, endpoint, RLS, schema, or production configuration was changed during this review.
+
+
+### 20. Current source-to-target migration map (read-only snapshot: 2026-12-06)
+
+A fresh SELECT-only inventory of `public.app_storage` returned 56 rows. Every row currently has a JSON array value. The query retrieved only key, JSON type, array length, stored byte size, and updated timestamp; it did not read any application payload, user record, password, or image content.
+
+**Current source inventory**
+| Source key | Array items | Stored bytes | Updated at (UTC) |
+|---|---:|---:|---|
+| equipment | 967 | 52,191 | 2026-10-27 |
+| pmplans | 212 | 2,101 | 2026-09-29 |
+| spareparts | 97 | 7,531 | 2026-12-06 |
+| invoices | 51 | 3,745 | 2026-12-06 |
+| workorders | 30 | 2,064 | 2026-09-29 |
+| purchaserequests | 24 | 1,348 | 2026-10-05 |
+| sites | 17 | 1,648 | 2026-10-27 |
+| users | 9 | 821 | 2026-10-27 |
+| transfers | 5 | 1,057 | 2026-10-08 |
+| roles | 4 | 92 | 2026-09-29 |
+| activitylog | 109 | 4,064 | 2026-12-06 |
+| invimg-* | 42 keys, one array item each | 8,386,658 total | through 2026-12-03 |
+| spimg-* | 3 keys, one array item each | 682,861 total | 2026-10-27 |
+| accessories | no row found | — | — |
+| readings | no row found | — | — |
+
+The 56 rows comprise 11 collection keys plus 45 separate image keys. The absence of `accessories` and `readings` rows in this snapshot means the current endpoint will resolve those missing keys to an empty array; it does not prove that the corresponding UI sections are unused or that records never existed. Confirm intended behavior before creating source rows or target tables.
+
+**Proposed mapping (not executed)**
+| Source | Candidate target | Required reconciliation / known gap |
+|---|---|---|
+| sites | `sites` | Preserve source IDs; reconcile 17 source site records to normalized IDs without name-only matching where duplicates exist |
+| users | `users` plus Supabase Auth identity mapping and a future user-site membership relation | Preserve all 9 legacy IDs; do not copy plaintext password fields; manually reconcile role, active status, and ambiguous site assignments |
+| roles | `roles` | Source has 4 entries; approved model has 6 roles; explicit role mapping and permission matrix required before insert/update |
+| equipment | `equipment` | Preserve all 967 stable equipment IDs and unique barcode/asset identifiers; normalized table lacks some legacy fields such as asset number, barcode metadata, condition, and other operational attributes; field-by-field map required |
+| workorders | `work_orders` plus additive execution-cycle/history model | Preserve all 30 IDs; normalized table lacks full lifecycle, reopen cycles, closure evidence, waiting/suspension intervals, reassignment and detailed labor/parts evidence |
+| pmplans | `preventive_maintenance_plans` plus future checklist/execution model | Preserve all 212 plan IDs; current target has only frequency/interval/date/flexible fields and does not fully represent task checklists, assignments, results, approvals, and postponement history |
+| spareparts | `spare_parts` plus future stock movement ledger | Preserve 97 item IDs and per-site ownership; current stock fields alone do not represent receipts, issues, returns, and approved count adjustments |
+| purchaserequests | `purchase_requests` and `suppliers` where matching is proven | Preserve request IDs; target lacks full approval history, item detail, receiving evidence and supplier lifecycle; do not fabricate supplier links |
+| transfers | `equipment_transfers` plus additive approval/handover/receipt history | Preserve 5 transfer IDs; target currently has only equipment/from/to/date/reason and cannot represent the approved multi-stage transfer lifecycle |
+| invoices | no current normalized target | There is no `invoices` table in the 14-table schema; retain source records and attachments until a separately approved target design exists |
+| activitylog | no current normalized target | No append-only audit table exists in the current schema; retain all 109 events and design trusted actor/time/outcome audit storage before transition |
+| invimg-* / spimg-* | Supabase Storage or another approved attachment target, plus stable reference mapping | 45 independent image keys must be mapped by exact key and verified byte-for-byte; current app_storage arrays are the only observed source; no Storage objects were present at earlier inspection |
+| accessories / readings | no source row in this snapshot | Inspect intended feature behavior and historical code expectations; do not infer that an empty key is safe to seed or that target data can be discarded |
+
+**Important source/target distinction**
+- A fresh schema listing again shows the 14 normalized tables, while the operational collection rows above are held in `app_storage`. The normalized tables must not be treated as populated replacements.
+- The target schema is incomplete for several approved workflows. Do not force-fit invoices, audit events, image bytes, work-order cycles, stock movements, or transfer stages into unrelated columns.
+- A source collection's `updated_at` is a single timestamp for the entire array, not a per-record version. It cannot identify every record changed after a snapshot.
+- Because the current API replaces complete arrays, a simple export-then-import process is not safe while users continue writing. A future migration must first introduce a concurrency-safe change capture or versioned write protocol and prove it in a separate environment.
+- Exact parity must cover source key set, row count, stable IDs, relationships, null/unknown references, image key set, image byte hashes, and ongoing writes. Counts alone are insufficient.
+
+**Safe migration sequence**
+1. Keep `app_storage` authoritative and read-only inventory only.
+2. Build a field-level mapping specification using synthetic fixtures, not production payload exports.
+3. Resolve all ID, role, site, and relationship ambiguities before a batch is eligible.
+4. Design an additive target extension for missing business history and attachments; no production DDL now.
+5. Add concurrency protection and auditable change capture in an isolated environment before any live dual-write design.
+6. Perform repeatable, idempotent batches with per-batch manifests and checkpoints.
+7. Compare record and attachment parity repeatedly while writes continue; define a short, controlled cutover window only if required and approved.
+8. Keep old source keys and the ability to roll back; never restore an older snapshot over newer live writes.
+9. Require explicit approval for production schema, data, endpoint, RLS, permission, or deployment changes.
+
+**Verification performed**
+- Read-only production query only; no payloads, passwords, or image bytes were selected.
+- No INSERT, UPDATE, DELETE, DDL, migration, grant, RLS change, or application write was executed.
+- GitHub Actions run for commit `c7f37fd70b66b6999729563a64e5d6fb1b239574` completed successfully; this validates the isolated repository test workflow only, not production migration or runtime behavior.
