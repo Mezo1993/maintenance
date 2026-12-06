@@ -180,6 +180,55 @@ test("events are appended without mutating prior transfer and asset snapshots", 
   assert.equal(originalAsset.siteId, "SITE-A");
 });
 
+test("forged approval, unaccepted receipt, non-monotonic timestamps, and altered completion evidence fail closed", () => {
+  const approved = approve().transfer;
+  const forgedApproval = {
+    ...approved,
+    events: approved.events.map((event, index) =>
+      index === 1 ? { ...event, actorRole: ROLE.MAINTENANCE_ENGINEER } : event),
+  };
+  assert.equal(recordHandover({
+    transfer: forgedApproval, actor: source, at: "2026-12-06T12:00:00Z",
+  }).reason, "invalid_transfer");
+
+  const moving = handover().transfer;
+  const unacceptedReceipt = {
+    ...moving,
+    status: "received",
+    events: [...moving.events, {
+      type: "destination_receipt", actorId: destination.userId,
+      actorRole: destination.role, at: "2026-12-06T13:00:00Z", accepted: false,
+    }],
+  };
+  assert.equal(completeTransfer({
+    transfer: unacceptedReceipt, asset: asset(), actor: destination,
+    at: "2026-12-06T14:00:00Z",
+  }).reason, "invalid_transfer");
+
+  const reversedTime = {
+    ...moving,
+    events: moving.events.map((event, index) =>
+      index === 2 ? { ...event, at: "2026-12-06T09:00:00Z" } : event),
+  };
+  assert.equal(recordReceipt({
+    transfer: reversedTime, actor: destination, at: "2026-12-06T13:00:00Z",
+  }).reason, "invalid_transfer");
+
+  const completed = completeTransfer({
+    transfer: receipt().transfer, asset: asset(), actor: destination,
+    at: "2026-12-06T14:00:00Z",
+  }).transfer;
+  const forgedCompletion = {
+    ...completed,
+    events: completed.events.map((event, index) =>
+      index === 4 ? { ...event, resultingAssetVersion: 99 } : event),
+  };
+  assert.equal(completeTransfer({
+    transfer: forgedCompletion, asset: asset(), actor: destination,
+    at: "2026-12-06T15:00:00Z",
+  }).reason, "invalid_transfer");
+});
+
 test("missing or corrupted transfer history fails closed", () => {
   assert.equal(approveTransfer({
     transfer: { ...makeRequest(), events: null }, actor: manager,
