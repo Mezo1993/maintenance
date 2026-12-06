@@ -1,0 +1,99 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { ROLE, ACTION, authorize } = require("./authorization-policy");
+
+const actor = (role, siteIds = ["SITE-A"], userId = "U-1") => ({ userId, role, siteIds });
+const allowed = (role, action, extra = {}) =>
+  authorize({ actor: actor(role), action, resourceSiteIds: ["SITE-A"], ...extra }).allowed;
+
+test("the six approved role names are represented exactly", () => {
+  assert.deepEqual(Object.values(ROLE), [
+    "مدير النظام", "مدير الصيانة", "مهندس الصيانة",
+    "مشرف الصيانة", "الفني", "مسؤول الصيانة",
+  ]);
+});
+
+test("system administrator has oversight/security authority but cannot open, close, or reopen work orders", () => {
+  for (const action of [ACTION.WORK_ORDER_OPEN, ACTION.WORK_ORDER_CLOSE, ACTION.WORK_ORDER_REOPEN]) {
+    assert.equal(allowed(ROLE.SYSTEM_ADMIN, action), false);
+  }
+  assert.equal(allowed(ROLE.SYSTEM_ADMIN, ACTION.SECURITY_MANAGE), true);
+  assert.equal(allowed(ROLE.SYSTEM_ADMIN, ACTION.WORK_ORDER_READ), true);
+});
+
+test("maintenance manager can open, close, reopen, and approve transfers", () => {
+  for (const action of [ACTION.WORK_ORDER_OPEN, ACTION.WORK_ORDER_CLOSE, ACTION.WORK_ORDER_REOPEN, ACTION.TRANSFER_APPROVE]) {
+    assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, action), true);
+  }
+});
+
+test("engineer can open, close, and reopen within assigned site", () => {
+  for (const action of [ACTION.WORK_ORDER_OPEN, ACTION.WORK_ORDER_CLOSE, ACTION.WORK_ORDER_REOPEN]) {
+    assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, action), true);
+  }
+});
+
+test("supervisor can close and assign but cannot open or reopen", () => {
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.WORK_ORDER_CLOSE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.WORK_ORDER_ASSIGN), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.WORK_ORDER_OPEN), false);
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.WORK_ORDER_REOPEN), false);
+});
+
+test("technician can execute only an assigned work order", () => {
+  assert.equal(authorize({
+    actor: actor(ROLE.TECHNICIAN), action: ACTION.WORK_ORDER_EXECUTE,
+    resourceSiteIds: ["SITE-A"], assignedToUserId: "U-1",
+  }).allowed, true);
+  assert.equal(authorize({
+    actor: actor(ROLE.TECHNICIAN), action: ACTION.WORK_ORDER_EXECUTE,
+    resourceSiteIds: ["SITE-A"], assignedToUserId: "U-2",
+  }).allowed, false);
+  assert.equal(allowed(ROLE.TECHNICIAN, ACTION.WORK_ORDER_CLOSE), false);
+});
+
+test("maintenance officer can manage requests but cannot close work orders", () => {
+  assert.equal(allowed(ROLE.MAINTENANCE_OFFICER, ACTION.REQUEST_MANAGE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_OFFICER, ACTION.WORK_ORDER_CLOSE), false);
+});
+
+test("unknown roles and actions fail closed", () => {
+  assert.equal(authorize({
+    actor: actor("دور غير معروف"), action: ACTION.WORK_ORDER_READ,
+    resourceSiteIds: ["SITE-A"],
+  }).allowed, false);
+  assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, "unlisted.action"), false);
+});
+
+test("site isolation denies access outside the actor's assigned sites", () => {
+  const result = authorize({
+    actor: actor(ROLE.MAINTENANCE_ENGINEER, ["SITE-A"]),
+    action: ACTION.WORK_ORDER_READ, resourceSiteIds: ["SITE-B"],
+  });
+  assert.deepEqual(result, { allowed: false, reason: "site_scope_denied" });
+});
+
+test("cross-site transfer approval requires access to both source and destination", () => {
+  const result = authorize({
+    actor: actor(ROLE.MAINTENANCE_MANAGER, ["SITE-A"]),
+    action: ACTION.TRANSFER_APPROVE, resourceSiteIds: ["SITE-A", "SITE-B"],
+  });
+  assert.equal(result.allowed, false);
+});
+
+test("missing resource scope fails closed", () => {
+  assert.equal(authorize({
+    actor: actor(ROLE.MAINTENANCE_MANAGER),
+    action: ACTION.WORK_ORDER_READ,
+  }).allowed, false);
+});
+
+test("malformed or client-incomplete actor context fails closed", () => {
+  for (const badActor of [null, {}, { userId: "U-1", role: ROLE.MAINTENANCE_MANAGER }, { userId: "U-1", role: ROLE.MAINTENANCE_MANAGER, siteIds: [""] }]) {
+    assert.equal(authorize({
+      actor: badActor, action: ACTION.WORK_ORDER_READ, resourceSiteIds: ["SITE-A"],
+    }).allowed, false);
+  }
+});
