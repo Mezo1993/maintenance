@@ -147,7 +147,7 @@ All SQL statements in this verification were SELECT-only. No anonymous runtime p
 
 ### 9.5 Current branch test status
 
-The current branch contains an expanded isolated Node test suite (14 test cases in the checked file). The earlier green Actions run predates the expanded suite and must not be treated as current verification. This addendum update is included in the workflow's path filters and should trigger a fresh pull-request Actions run; report its actual result before claiming the current suite passes.
+The current isolated Node test suite contains 14 test cases. GitHub Actions run `47652575268`, executed against branch commit `373ed9e36bef072e542a0e87e1af9a8770746fd0`, completed successfully: **14 passed, 0 failed**. The subsequent commit adding section 9.6 changed only this documentation file; the handler copies and test file were unchanged. The result therefore verifies the current code/test files, but does not test browser runtime, live Netlify, Supabase authorization, or production workflows.
 
 
 ### 9.6 Supabase Auth baseline
