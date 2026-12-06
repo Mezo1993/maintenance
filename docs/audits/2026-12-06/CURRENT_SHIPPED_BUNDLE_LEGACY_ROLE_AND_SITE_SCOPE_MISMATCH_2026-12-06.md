@@ -115,3 +115,16 @@ Required sequence:
 ## Explicit non-actions
 
 No source or bundle edits, role/user changes, SQL mutations, RLS/grant/Auth changes, production deployment, or PR merge were performed.
+
+
+## Additional confirmed role-editor evidence
+
+The current shipped bundle constructs the role dropdown from the legacy values:
+- `فني`
+- `مسؤول صيانة`
+- `مهندس صيانة`
+- `مدير الصيانة`
+- `أدمن` (conditionally offered based on whether an admin already exists and the current editor's rank)
+
+None of the six approved role labels is offered as a selectable role. This confirms the mismatch is not limited to permission checks; the user-management role editor itself still encodes the legacy five-role model.
+
