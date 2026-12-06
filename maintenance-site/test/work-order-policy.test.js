@@ -3,7 +3,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { ROLE } = require("../netlify/functions/lib/authorization-policy");
-const { validateWorkOrderClose, reopenWorkOrder } = require("../netlify/functions/lib/work-order-policy");
+const { validateWorkOrderClose, closeWorkOrder, reopenWorkOrder } = require("../netlify/functions/lib/work-order-policy");
 
 const closedOrder = () => ({
   id: "WO-1",
@@ -166,4 +166,49 @@ test("reopening is denied when the actor lacks the work order site scope", () =>
     resourceSiteIds: ["SITE-A"],
   });
   assert.deepEqual(result, { allowed: false, reason: "site_scope_denied" });
+});
+
+
+test("work-order closure is authorized for manager, engineer, and supervisor only", () => {
+  for (const actor of [manager, engineer, supervisor]) {
+    const closure = { ...validClosure(), closedByUserId: actor.userId };
+    const result = closeWorkOrder({
+      actor, workOrder: { id: "WO-2", status: "in_progress", assignedToUserId: "TECH-1" },
+      closure, resourceSiteIds: ["SITE-A"],
+    });
+    assert.equal(result.allowed, true);
+    assert.equal(result.workOrder.status, "closed");
+    assert.equal(result.workOrder.closure.closedByUserId, actor.userId);
+  }
+  for (const actor of [admin, technician, officer]) {
+    const closure = { ...validClosure(), closedByUserId: actor.userId };
+    assert.equal(closeWorkOrder({
+      actor, workOrder: { id: "WO-2", status: "in_progress", assignedToUserId: "TECH-1" },
+      closure, resourceSiteIds: ["SITE-A"],
+    }).allowed, false);
+  }
+});
+
+test("closure requires actor attribution, valid evidence, open state, and site scope", () => {
+  const order = { id: "WO-3", status: "in_progress", assignedToUserId: "TECH-1" };
+  assert.equal(closeWorkOrder({
+    actor: engineer, workOrder: order,
+    closure: { ...validClosure(), closedByUserId: manager.userId },
+    resourceSiteIds: ["SITE-A"],
+  }).reason, "closure_actor_mismatch");
+  assert.equal(closeWorkOrder({
+    actor: engineer, workOrder: { ...order, status: "closed" },
+    closure: { ...validClosure(), closedByUserId: engineer.userId },
+    resourceSiteIds: ["SITE-A"],
+  }).reason, "invalid_work_order_state");
+  assert.equal(closeWorkOrder({
+    actor: engineer, workOrder: order,
+    closure: { ...validClosure(), closedByUserId: engineer.userId, postRepairTest: "" },
+    resourceSiteIds: ["SITE-A"],
+  }).reason, "invalid_closure");
+  assert.equal(closeWorkOrder({
+    actor: { ...engineer, siteIds: ["SITE-B"] }, workOrder: order,
+    closure: { ...validClosure(), closedByUserId: engineer.userId },
+    resourceSiteIds: ["SITE-A"],
+  }).reason, "site_scope_denied");
 });
