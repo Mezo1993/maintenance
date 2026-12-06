@@ -164,7 +164,7 @@ function authorize({ actor, action, resourceSiteIds = [], assignedToUserId } = {
       [ACTION.OPERATIONAL_READ, ACTION.AUDIT_READ, ACTION.WORK_ORDER_READ,
         ACTION.WORK_ORDER_EXECUTE, ACTION.TECHNICAL_UPDATE,
         ACTION.WORK_ORDER_WAIT_RECORD, ACTION.WORK_ORDER_TECHNICAL_COMPLETE,
-        ACTION.PM_EXECUTE, ACTION.TRANSFER_EVIDENCE].includes(action) &&
+        ACTION.PM_EXECUTE, ACTION.TRANSFER_EVIDENCE, ACTION.SPARE_PART_USE].includes(action) &&
       assignedToUserId !== actor.userId) {
     return { allowed: false, reason: "not_assigned_to_actor" };
   }
