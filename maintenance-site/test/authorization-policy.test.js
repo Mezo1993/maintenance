@@ -354,6 +354,23 @@ test("spare-part usage is restricted to technicians within their assigned site",
     resourceSiteIds: ["SITE-B"],
   }), { allowed: false, reason: "site_scope_denied" });
   assert.deepEqual(authorize({
+    actor: actor(ROLE.TECHNICIAN, ["SITE-A"], "TECH-1"),
+    action: ACTION.SPARE_PART_USE,
+    resourceSiteIds: ["SITE-A"],
+    assignedToUserId: "TECH-1",
+  }), { allowed: true, reason: "allowed" });
+  assert.deepEqual(authorize({
+    actor: actor(ROLE.TECHNICIAN, ["SITE-A"], "TECH-1"),
+    action: ACTION.SPARE_PART_USE,
+    resourceSiteIds: ["SITE-A"],
+    assignedToUserId: "TECH-2",
+  }), { allowed: false, reason: "not_assigned_to_actor" });
+  assert.deepEqual(authorize({
+    actor: actor(ROLE.TECHNICIAN, ["SITE-A"], "TECH-1"),
+    action: ACTION.SPARE_PART_USE,
+    resourceSiteIds: ["SITE-A"],
+  }), { allowed: false, reason: "not_assigned_to_actor" });
+  assert.deepEqual(authorize({
     actor: actor(ROLE.TECHNICIAN, [], "TECH-1"),
     action: ACTION.SPARE_PART_USE,
     resourceSiteIds: ["SITE-A"],
