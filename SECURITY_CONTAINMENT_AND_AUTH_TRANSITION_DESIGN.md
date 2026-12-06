@@ -1167,3 +1167,15 @@ The latest test-bearing commit `dbcee0752ce7fe0a60bf2e0a27fc18068da20389` passed
 - Push run [47661759383](https://github.com/Mezo1993/maintenance/actions/runs/47661759383)
 - Pull-request run [47661764068](https://github.com/Mezo1993/maintenance/actions/runs/47661764068)
 - **63 passed, 0 failed.**
+
+
+## 32. CSV builder end-to-end unit verification
+
+Expanded the CSV tests to execute the actual extracted `V0` CSV builder from the shipped `app.js` bundle with a controlled `No` accessor. The test verifies the generated CSV contains the UTF-8 BOM, CRLF row separators, formula-neutralized cell text, and ordinary text unchanged. This supplements the helper-only and source-wiring checks.
+
+Latest test-bearing commit `22e97c8e921d9cda778adfb9ed10fab5caf2d419`:
+- Push run [47661886839](https://github.com/Mezo1993/maintenance/actions/runs/47661886839): success.
+- PR run [47661890274](https://github.com/Mezo1993/maintenance/actions/runs/47661890274): success.
+- **64 passed, 0 failed.**
+
+This remains a Node.js unit-level verification, not a browser download test or deployment verification.
