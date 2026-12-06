@@ -59,6 +59,42 @@ function validateWorkOrderClose({ workOrder, closure } = {}) {
   return { valid: errors.length === 0, errors };
 }
 
+function closeWorkOrder({ actor, workOrder, closure, resourceSiteIds } = {}) {
+  if (!workOrder || typeof workOrder !== "object" || Array.isArray(workOrder) ||
+      typeof workOrder.status !== "string" || workOrder.status === "closed" ||
+      workOrder.status === "cancelled") {
+    return { allowed: false, reason: "invalid_work_order_state" };
+  }
+  if (!actor || typeof actor.userId !== "string" || !actor.userId ||
+      !closure || closure.closedByUserId !== actor.userId) {
+    return { allowed: false, reason: "closure_actor_mismatch" };
+  }
+  const validation = validateWorkOrderClose({ workOrder, closure });
+  if (!validation.valid) {
+    return { allowed: false, reason: "invalid_closure", errors: validation.errors };
+  }
+  const decision = authorize({
+    actor,
+    action: ACTION.WORK_ORDER_CLOSE,
+    resourceSiteIds,
+  });
+  if (!decision.allowed) return decision;
+
+  return {
+    allowed: true,
+    reason: "allowed",
+    workOrder: {
+      ...workOrder,
+      status: "closed",
+      closure: {
+        ...closure,
+        ...(Array.isArray(closure.partsUsed) ? { partsUsed: [...closure.partsUsed] } : {}),
+        ...(Array.isArray(closure.attachments) ? { attachments: [...closure.attachments] } : {}),
+      },
+    },
+  };
+}
+
 function reopenWorkOrder({ actor, workOrder, reason, reopenedAt, resourceSiteIds } = {}) {
   if (!workOrder || typeof workOrder !== "object" || Array.isArray(workOrder)) {
     return { allowed: false, reason: "invalid_work_order" };
@@ -126,4 +162,4 @@ function reopenWorkOrder({ actor, workOrder, reason, reopenedAt, resourceSiteIds
   };
 }
 
-module.exports = { validateWorkOrderClose, reopenWorkOrder };
+module.exports = { validateWorkOrderClose, closeWorkOrder, reopenWorkOrder };
