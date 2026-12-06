@@ -124,7 +124,7 @@ function reopenWorkOrder({ actor, workOrder, reason, reopenedAt, resourceSiteIds
   });
   if (!decision.allowed) return decision;
 
-  const previousCycles = workOrder.cycles === undefined ? workOrder.cycles = [] : workOrder.cycles;
+  const previousCycles = workOrder.cycles === undefined ? [] : workOrder.cycles;
   if (!Array.isArray(previousCycles) ||
       !previousCycles.every((cycle, index) =>
         cycle && typeof cycle === "object" &&
