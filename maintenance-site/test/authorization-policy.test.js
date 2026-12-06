@@ -163,3 +163,21 @@ test("system administrator and maintenance manager can manage user accounts, but
     assert.equal(allowed(role, ACTION.SECURITY_MANAGE), false);
   }
 });
+
+
+test("technician may read and technically update only assigned work orders", () => {
+  for (const action of [ACTION.WORK_ORDER_READ, ACTION.WORK_ORDER_EXECUTE, ACTION.TECHNICAL_UPDATE]) {
+    assert.equal(authorize({
+      actor: actor(ROLE.TECHNICIAN, ["SITE-A"], "TECH-1"),
+      action, resourceSiteIds: ["SITE-A"], assignedToUserId: "TECH-1",
+    }).allowed, true);
+    assert.deepEqual(authorize({
+      actor: actor(ROLE.TECHNICIAN, ["SITE-A"], "TECH-1"),
+      action, resourceSiteIds: ["SITE-A"], assignedToUserId: "TECH-2",
+    }), { allowed: false, reason: "not_assigned_to_actor" });
+    assert.deepEqual(authorize({
+      actor: actor(ROLE.TECHNICIAN, ["SITE-A"], "TECH-1"),
+      action, resourceSiteIds: ["SITE-A"],
+    }), { allowed: false, reason: "not_assigned_to_actor" });
+  }
+});
