@@ -179,6 +179,10 @@ test("work-order closure is authorized for manager, engineer, and supervisor onl
     assert.equal(result.allowed, true);
     assert.equal(result.workOrder.status, "closed");
     assert.equal(result.workOrder.closure.closedByUserId, actor.userId);
+    assert.deepEqual(
+      result.workOrder.cycles.map((cycle) => [cycle.cycleNumber, cycle.status]),
+      [[1, "closed"]],
+    );
   }
   for (const actor of [admin, technician, officer]) {
     const closure = { ...validClosure(), closedByUserId: actor.userId };
@@ -236,6 +240,10 @@ test("reopening a work order for a second repair preserves sequential cycle hist
     resourceSiteIds: ["SITE-A"],
   });
   assert.equal(secondClosure.allowed, true);
+  assert.deepEqual(
+    secondClosure.workOrder.cycles.map((cycle) => [cycle.cycleNumber, cycle.status]),
+    [[1, "closed"], [2, "closed"], [3, "closed"]],
+  );
 
   const secondReopen = reopenWorkOrder({
     actor: engineer,
