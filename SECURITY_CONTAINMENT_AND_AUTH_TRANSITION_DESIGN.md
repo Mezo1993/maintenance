@@ -238,3 +238,17 @@ The first combined CI attempt (run 47653725583, commit `90ff391eef13f6e532409f46
 A later policy review also removed unapproved assumptions about who performs source handoff and destination receipt; the prototype now asserts only the explicitly approved final transfer approval authority (maintenance manager). Spare-part approval was separated from engineering review and assigned to the maintenance manager, while engineering review, supervisor review, technician request/receipt, and officer coordination remain distinct actions.
 
 **Verification status:** the initial CI failure is confirmed; the import correction and matrix refinement are committed, but a CI run for the corrected head has not yet been observed. Do not treat the expanded policy suite as passing until GitHub Actions reports success.
+
+
+## 10.2 Work-order closure and reopen-cycle reference tests (2026-12-06)
+
+Added two design-stage files on the remediation branch:
+
+- `maintenance-site/netlify/functions/lib/work-order-policy.js`
+- `maintenance-site/test/work-order-policy.test.js`
+
+The closure validator requires work performed, fault reason, diagnosis/action, assigned technician identity, post-repair test, operational state, closing actor, and a valid closure timestamp. It conditionally requires parts, non-negative labor hours, and attachments only when the corresponding requirement flags are set. It rejects a technician who is not assigned to the work order.
+
+The reopen reference permits only the approved maintenance-manager and maintenance-engineer roles, requires a currently closed order, a documented reason, actor, timestamp, and prior closure evidence, and calls the existing site-scoped authorization reference. It returns a new work-order value with a new numbered cycle and preserves the previous closure in the closed-cycle history; it does not mutate the input object.
+
+**Limitations:** this is pure reference logic and isolated tests only. It is not imported by the live data function, does not write to Supabase, and does not implement real database transactions, audit persistence, field-level UI, or concurrent-update protection. Its cycle/status shape must be reconciled with the actual live application data model before any integration. No production operation is authorized.
