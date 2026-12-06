@@ -4,6 +4,27 @@ const https = require("https");
 const SUPABASE_HOST = "ccypshhswmzsyevprzyt.supabase.co";
 const SUPABASE_KEY = "sb_publishable_sh84TNwey2Wvwbbs_6ZkBQ_PoSdwFw9";
 
+// Only storage collections currently consumed by the deployed browser application.
+// Keep this list synchronized with the application's Sl()/il() collection inventory.
+const ALLOWED_KEYS = new Set([
+  "users",
+  "equipment",
+  "workorders",
+  "pmplans",
+  "purchaserequests",
+  "transfers",
+  "sites",
+  "spareparts",
+  "activitylog",
+  "invoices",
+  "accessories",
+  "readings",
+]);
+
+function isAllowedKey(key) {
+  return typeof key === "string" && ALLOWED_KEYS.has(key);
+}
+
 function request(path, method, headers, body) {
   return new Promise((resolve, reject) => {
     const req = https.request(
@@ -46,6 +67,9 @@ exports.handler = async (event) => {
       if (!key) {
         return { statusCode: 400, headers, body: JSON.stringify({ error: "missing key" }) };
       }
+      if (!isAllowedKey(key)) {
+        return { statusCode: 400, headers, body: JSON.stringify({ error: "unsupported key" }) };
+      }
       // الأحدث أولًا، حتى لو وُجد أكثر من صف لنفس المفتاح
       const path =
         `/rest/v1/app_storage?key=eq.${encodeURIComponent(key)}` +
@@ -77,6 +101,9 @@ exports.handler = async (event) => {
       const value = parsed.value;
       if (!key) {
         return { statusCode: 400, headers, body: JSON.stringify({ error: "missing key" }) };
+      }
+      if (!isAllowedKey(key)) {
+        return { statusCode: 400, headers, body: JSON.stringify({ error: "unsupported key" }) };
       }
       if (!Array.isArray(value)) {
         return { statusCode: 400, headers, body: JSON.stringify({ error: "value must be an array" }) };
