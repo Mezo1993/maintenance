@@ -67,7 +67,9 @@ The current browser bundle's initial load and collection-save call sites were in
 
 `users`, `equipment`, `workorders`, `pmplans`, `purchaserequests`, `transfers`, `sites`, `spareparts`, `activitylog`, `invoices`, `accessories`, and `readings`.
 
-Both copies of the Netlify data handler now reject keys outside this exact set for GET and POST. This is a compatibility-preserving input restriction for the currently inspected bundle and reduces arbitrary namespace access through this endpoint.
+The bundle also reads and writes per-record image keys generated as `invimg-INV-<7 uppercase base36 chars>` and `spimg-SP-<7 uppercase base36 chars>`. The live production inventory contains examples of both namespaces. The initial exact-set allowlist would have blocked these existing image operations; this compatibility gap was found during the read-only production inventory and corrected on this branch.
+
+Both copies now accept the 12 fixed collection keys plus only those two strictly validated per-record image-key formats for GET and POST. Tests cover known existing-format examples and malformed namespace rejection. This is still only a key-shape restriction, not authentication, authorization, site isolation, or protection of allowed values.
 
 **Important limitation:** this does not authenticate callers, authorize roles, isolate sites, or protect any of the 12 allowed collections from an unauthorized caller if the underlying database grants/RLS permit access. It is defense-in-depth only. If a future application version introduces a new collection, its key must be reviewed and deliberately added to the allowlist on both copies.
 
@@ -204,3 +206,32 @@ Before any schema/security change:
 | 2026-12-06 | Added allowlist validation to both data-function copies | PR #1 diff; focused GET/POST rejection tests | None; branch only |
 | 2026-12-06 | Added isolated data-function tests and GitHub Actions workflow | Run `47647357439`: 8 passed, 0 failed | None; branch only |
 | 2026-12-06 | Opened draft PR #1 | GitHub PR #1 | None; not merged |
+
+
+## 10. Fresh production read-only inventory — 2026-12-06
+
+Project identity was confirmed from the connected Supabase project list: production project `ccypshhswmzsyevprzyt` is `ACTIVE_HEALTHY`, PostgreSQL 17.6.1.166. The separate `maintenance-test` project is not used for these findings.
+
+Read-only schema and metadata inspection found:
+
+- 14 tables in the `public` schema. The live row counts at the time of inspection were: `app_storage` 56, `roles` 4, `sites` 1, `users` 1, and zero in the other 10 relational tables. These are point-in-time counts, not a statement that the application has no operational data: `app_storage` is actively populated and contains the application's arrays and per-record image payload keys. Counts may change while production remains live.
+- All 14 `public` tables had RLS disabled and FORCE RLS disabled.
+- No policies were present on `public` tables.
+- The `anon` and `authenticated` roles each had SELECT, INSERT, UPDATE, and DELETE privileges on all 14 `public` tables, and USAGE/SELECT on the 12 public sequences.
+- Supabase Security Advisor reported 14 `rls_disabled_in_public` errors.
+- The public function `public.rls_auto_enable()` is SECURITY DEFINER, owned by `postgres`, has `search_path=pg_catalog`, and is executable according to the Advisor by both `anon` and `authenticated`. It is attached to the enabled database event trigger `ensure_rls`. The inspected function definition iterates DDL-created tables and enables RLS for `public`; it does not create access policies. The Advisor flags its exposed execute permission. No invocation or mutation of this function was performed.
+- No public triggers were returned by the ordinary table-trigger inventory. No Storage buckets or Storage policies were returned by the inspected Storage metadata query. This does not establish that application images are absent: the live app currently stores image values in `app_storage` keys.
+- No Supabase Edge Functions were listed in the production project.
+- The Security Advisor also reported 18 unindexed foreign keys (performance INFO findings); these are recorded for later workload-aware review and are not being changed now.
+
+### Security interpretation
+
+The combination of disabled RLS and broad `anon`/ `authenticated` table privileges is a confirmed high/critical exposure condition at the database authorization layer. It means these database roles are not constrained by row policies on the 14 public tables. This inspection did not perform an anonymous HTTP/API request or retrieve user/credential rows, so it does not claim that a specific unauthorized party accessed data. A safe, separately authorized runtime verification should be performed only after a containment and continuity plan is approved.
+
+### Production protection boundary
+
+All production inspection above used metadata and aggregate row counts only. No row contents, passwords, user profiles, image payloads, or business records were read. No INSERT, UPDATE, DELETE, DDL, migration, GRANT, REVOKE, RLS change, function invocation, deployment, or restore was performed. Do not attempt to enable RLS in bulk: policies must first be designed against actual user/site relationships and validated in an isolated production clone, because a naive enablement can immediately block existing app operations.
+
+### Branch correction arising from live inventory
+
+The first allowlist version omitted the application's existing per-record image namespaces. This would have broken image retrieval and new image writes if deployed. Both handler copies and focused tests have now been corrected on this isolated branch to allow only the observed generated formats. No production deployment occurred.
