@@ -379,3 +379,17 @@ Static inspection of the shipped bundle shows that the current site selector val
 **Important security distinction:** the site filtering described above is browser-side filtering. The data endpoint's lack of verified actor authorization remains a separate security issue. A UI filter mismatch may hide records from a user's view, but it must not be treated as server-side isolation or data protection.
 
 No assignments were corrected, no user/site records were edited, and no data was backfilled. Before any fix, establish a verified mapping for the six non-ID-compatible assignments, including the one unmatched value, then plan a controlled compatibility transition preserving each user's intended site. Do not use role labels, guessed site names, or broad manager/admin bypass to infer the missing mapping.
+
+
+### 12.5 Detailed non-personal site-reference reconciliation (read-only)
+
+The distinct user assignment values were compared with the 17 current site reference pairs (`site_id`, `site_name`). No username, full name, user ID, password, or other user-identifying field was selected.
+
+- Three assignments contain the text `محطة البرج`. It exactly matches one site name, whose current reference ID is `site-2`; the stored user value is the name, not that ID. This is a strong candidate mapping but has not been applied.
+- Two assignments contain `محطة وسط جدة`. That site name appears on two different site records, IDs `site-6` and `site-7`. It is ambiguous and cannot be mapped safely without independent confirmation.
+- One assignment contains `المحطة الرئيسية`. It matches neither a current `site_id` nor a current `site_name`; its intended site is unknown.
+- The other three assignments use `site-1`, which exactly matches a current site ID.
+
+The duplicate `محطة وسط جدة` label is itself a site-master-data ambiguity. Do not rename, merge, delete, or regenerate either site record as part of this audit. Site identity must remain based on stable `site_id`, not display name.
+
+**No remediation was performed.** The next safe step is to confirm the intended destination for the two duplicate-name assignments and the unmatched `المحطة الرئيسية` assignment from an authoritative business source, then separately approve a narrowly scoped, reversible correction plan. The three `محطة البرج` assignments should also be confirmed before normalization, even though the name currently resolves uniquely.
