@@ -143,3 +143,46 @@ test("POST accepts generated per-record image keys but rejects malformed image n
     }
   });
 });
+
+
+test("GET does not expose upstream database error details", async () => {
+  const secretDetail = "permission denied for relation app_storage internal_schema_detail";
+  await withMockedHttps(403, secretDetail, async () => {
+    const result = await handler(event("GET", { key: "equipment" }));
+    assert.equal(result.statusCode, 502);
+    assert.deepEqual(JSON.parse(result.body), { error: "database request failed" });
+    assert.equal(result.body.includes(secretDetail), false);
+  });
+});
+
+test("POST does not expose upstream database error details", async () => {
+  const secretDetail = "duplicate key detail with internal constraint name";
+  await withMockedHttps(409, secretDetail, async () => {
+    const result = await handler(event("POST", { body: { key: "equipment", value: [] } }));
+    assert.equal(result.statusCode, 502);
+    assert.deepEqual(JSON.parse(result.body), { error: "database request failed" });
+    assert.equal(result.body.includes(secretDetail), false);
+  });
+});
+
+test("POST rejects malformed JSON as a client error without contacting Supabase", async () => {
+  await withMockedHttps(201, "", async (getRequest) => {
+    const result = await handler({ httpMethod: "POST", body: "{not-json" });
+    assert.equal(result.statusCode, 400);
+    assert.deepEqual(JSON.parse(result.body), { error: "invalid JSON body" });
+    assert.equal(getRequest(), null);
+  });
+});
+
+test("unexpected handler errors return a generic message", async () => {
+  const originalRequest = https.request;
+  https.request = () => { throw new Error("internal host and request details"); };
+  try {
+    const result = await handler(event("GET", { key: "equipment" }));
+    assert.equal(result.statusCode, 500);
+    assert.deepEqual(JSON.parse(result.body), { error: "internal server error" });
+    assert.equal(result.body.includes("internal host"), false);
+  } finally {
+    https.request = originalRequest;
+  }
+});
