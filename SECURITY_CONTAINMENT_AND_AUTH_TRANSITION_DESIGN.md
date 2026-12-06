@@ -1035,3 +1035,44 @@ The pure state model requires source-site scope to request a transfer; Maintenan
 Synthetic tests cover role and site boundaries, transition ordering, stale asset site, unchanged location before receipt, identity/barcode preservation, cancellation/rejection, duplicate transitions, immutability, and unknown events.
 
 **Limitations:** This is an in-memory reference, not a transaction or durable audit log. Atomic persistence, idempotency, concurrency locking, trusted authentication, server-side role/site lookup, and immutable event storage remain production gates. Do not wire it into the existing generic save callback. Preserve legacy transfer records and do not invent missing historical evidence.
+
+
+## 26. Generic record deletion and lifecycle-history risk
+
+**Status:** Static review of the shipped browser bundle; no production record was deleted or modified.
+
+### 26.1 Confirmed implementation
+
+The shared generic table component exposes Edit and Delete actions whenever its `canEdit` flag is true. Its confirmation dialog asks the user to confirm, but the delete callback then filters the selected ID out of the in-memory collection and writes the replacement full array through the generic storage function. There is no server-side deletion authorization, dependency check, soft-delete marker, or compensating event in that generic path.
+
+The generic editor is used for operational collections including equipment, work orders, preventive-maintenance plans, purchase requests, transfers, spare parts, invoices, sites, and users (subject to each page's UI flag). The presence of a confirmation prompt does not make deletion safe or authorized.
+
+For transfers specifically, the previously documented post-save site update is not reversed when the transfer record is later removed.
+
+### 26.2 Risk classification
+
+- **Confirmed design weakness:** deleting a record removes it from the stored array rather than retaining a lifecycle state or tombstone.
+- **Confirmed auditability weakness:** the removed record and its history are no longer available through that collection after a successful overwrite; the activity log is a separate browser-generated array and is not a durable substitute.
+- **Confirmed consistency risk:** generic deletion does not update or validate dependent records or reverse related state transitions.
+- **Confirmed concurrency risk:** deletion is another full-array replacement and can overwrite concurrent additions/updates.
+- **Not established:** whether any user has actually deleted a critical production record or whether a recoverable copy exists for a specific deletion.
+
+### 26.3 Safe target
+
+- Replace permanent deletion of operational records with role-authorized, reversible lifecycle states such as inactive, retired, cancelled, or archived, according to entity semantics.
+- Preserve equipment identity/barcode, work-order closure cycles, PM history, transfer events, purchase/invoice references, and inventory movements.
+- Use explicit, audited exceptional correction workflows where a record is legally/technically invalid; never silently erase history.
+- Enforce identity, role, site scope, dependency checks, and transition rules on the server.
+- Use atomic record-level writes with expected versions; do not replace entire arrays for lifecycle transitions.
+- Build entity-specific retention and correction rules before changing the generic table UI. Do not assume one universal soft-delete field fits every entity.
+
+### 26.4 Safe remediation gates
+
+1. Inventory every collection's current delete affordance and role/site UI gate.
+2. Map dependencies and determine entity-specific archive/cancel/retire behavior.
+3. Test additive state transitions with synthetic fixtures and verify that old records remain readable.
+4. Confirm restore/recovery capability and attachment parity.
+5. Implement server-side authorization and atomic writes only in an isolated environment first.
+6. Reconcile legacy records without deleting or fabricating history; production rollout requires separate explicit approval.
+
+No production SQL, DML, RLS, grants, migration, endpoint/UI behavior change, merge, or deployment was performed for this review.
