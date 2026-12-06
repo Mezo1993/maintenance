@@ -1199,3 +1199,6 @@ Latest test-bearing commit `b1d9779723b720d5b3967e452196620aeaca1a0b` passed Pus
 ## 34. Browser-bundle syntax gate in CI
 
 The GitHub Actions workflow now runs `node --check maintenance-site/app.js` before the isolated test suite. This catches JavaScript parse errors in the actual shipped/minified browser bundle, including syntax regressions from targeted security patches. It does not replace a real browser smoke test, visual/function regression testing, or a reproducible build from readable source.
+
+
+The export success notice was further clarified to state that the copied record data excludes both password fields and separately stored images. A bundle-level test verifies this disclosure. The latest run after this notice/test update remains **67 passed, 0 failed** (Push [47662284266](https://github.com/Mezo1993/maintenance/actions/runs/47662284266), PR [47662289929](https://github.com/Mezo1993/maintenance/actions/runs/47662289929)).
