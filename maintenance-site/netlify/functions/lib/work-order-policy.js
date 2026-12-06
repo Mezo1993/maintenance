@@ -80,17 +80,53 @@ function closeWorkOrder({ actor, workOrder, closure, resourceSiteIds } = {}) {
   });
   if (!decision.allowed) return decision;
 
+  const previousCycles = workOrder.cycles === undefined ? [] : workOrder.cycles;
+  if (!Array.isArray(previousCycles) ||
+      !previousCycles.every((cycle, index) =>
+        cycle && typeof cycle === "object" &&
+        Number.isInteger(cycle.cycleNumber) && cycle.cycleNumber === index + 1
+      )) {
+    return { allowed: false, reason: "invalid_cycle_history" };
+  }
+  const currentCycleNumber = workOrder.currentCycleNumber === undefined
+    ? previousCycles.length + 1
+    : workOrder.currentCycleNumber;
+  if (!Number.isSafeInteger(currentCycleNumber) || currentCycleNumber < 1) {
+    return { allowed: false, reason: "cycle_number_mismatch" };
+  }
+  const closureSnapshot = {
+    ...closure,
+    ...(Array.isArray(closure.partsUsed) ? { partsUsed: [...closure.partsUsed] } : {}),
+    ...(Array.isArray(closure.attachments) ? { attachments: [...closure.attachments] } : {}),
+  };
+  let closedCycles;
+  if (previousCycles.length === currentCycleNumber - 1) {
+    closedCycles = [...previousCycles, {
+      cycleNumber: currentCycleNumber,
+      status: "closed",
+      closure: closureSnapshot,
+    }];
+  } else if (previousCycles.length === currentCycleNumber) {
+    const activeCycle = previousCycles[currentCycleNumber - 1];
+    if (!activeCycle || activeCycle.status === "closed") {
+      return { allowed: false, reason: "cycle_number_mismatch" };
+    }
+    closedCycles = previousCycles.map((cycle, index) => index === currentCycleNumber - 1
+      ? { ...cycle, status: "closed", closure: closureSnapshot }
+      : cycle);
+  } else {
+    return { allowed: false, reason: "cycle_number_mismatch" };
+  }
+
   return {
     allowed: true,
     reason: "allowed",
     workOrder: {
       ...workOrder,
       status: "closed",
-      closure: {
-        ...closure,
-        ...(Array.isArray(closure.partsUsed) ? { partsUsed: [...closure.partsUsed] } : {}),
-        ...(Array.isArray(closure.attachments) ? { attachments: [...closure.attachments] } : {}),
-      },
+      currentCycleNumber,
+      cycles: closedCycles,
+      closure: closureSnapshot,
     },
   };
 }
@@ -159,7 +195,7 @@ function reopenWorkOrder({ actor, workOrder, reason, reopenedAt, resourceSiteIds
     }];
   } else if (previousCycles.length === currentCycleNumber) {
     const activeCycle = previousCycles[currentCycleNumber - 1];
-    if (!activeCycle || activeCycle.status === "closed") {
+    if (!activeCycle) {
       return { allowed: false, reason: "cycle_number_mismatch" };
     }
     closedCycles = previousCycles.map((cycle, index) => index === currentCycleNumber - 1
