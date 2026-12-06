@@ -161,3 +161,45 @@ A separate aggregate-only SELECT returned:
 No Auth user, identity, or session records were read. This confirms that the current production application accounts are not represented in Supabase Auth at the time of this check. The legacy application account collection remains in `app_storage`; the normalized `public.users` table has one row, while the aggregate `app_storage` collection inventory records nine application users. Do not assume these are directly mappable without a controlled ID/role/site reconciliation.
 
 **Migration consequence:** enabling a Supabase Auth-only login path now would not authenticate the existing application users. Account provisioning, secure activation/reset, stable ID mapping, role/site mapping, and a staged compatibility bridge are prerequisites. No Auth account was created or modified.
+
+
+### 9.7 Current app_storage collection and attachment-key inventory
+
+A follow-up SELECT-only query inspected only each row's key, JSON type, array length, stored byte size, and update timestamp. No JSON payload, user record, credential, or image data was selected.
+
+The 56 rows are composed of:
+
+| Key group | Keys | Aggregate stored bytes |
+|---|---:|---:|
+| Application collection keys | 11 | 76,662 |
+| Invoice image keys (`invimg-*`) | 42 | 8,386,658 |
+| Spare-part image keys (`spimg-*`) | 3 | 682,861 |
+| **Total** | **56** | **9,146,181** |
+
+The 11 collection keys and current JSON array lengths are:
+
+| Collection | Array items |
+|---|---:|
+| `activitylog` | 109 |
+| `equipment` | 967 |
+| `invoices` | 51 |
+| `pmplans` | 212 |
+| `purchaserequests` | 24 |
+| `roles` | 4 |
+| `sites` | 17 |
+| `spareparts` | 97 |
+| `transfers` | 5 |
+| `users` | 9 |
+| `workorders` | 30 |
+
+All 56 values are JSON arrays at this inspection time; each image key contains one array item. The application collection keys account for 11 rows, while the remaining 45 rows are separately keyed image payloads. Aggregate stored bytes are PostgreSQL column-size measurements, not exported file sizes.
+
+**Important preservation consequence:** the absence of Supabase Storage buckets/objects does not mean attachments are absent. The live application has at least 45 separately keyed image records in `app_storage`, with approximately 9.07 MB of aggregate PostgreSQL value storage across those image-key rows. Any backup, clone, migration, or future Storage transition must preserve both collection rows and every dynamic image key, and must verify exact key/count/byte parity without exposing payloads. Do not migrate or delete these rows as part of the current audit.
+
+The timestamps show ongoing production writes: `activitylog`, `invoices`, and `spareparts` were updated on 2026-12-06; image keys include updates through 2026-12-03. These timestamps are point-in-time evidence only and can change.
+
+### 9.8 Safety and next design constraint
+
+This was an aggregate-only SELECT review. No writes, locks, exports, payload reads, migrations, or deployment actions were performed.
+
+Before any future data migration, design a concurrency-safe snapshot/delta or transactional cutover method. A one-time export of whole JSON arrays is insufficient because production writes may continue during extraction and can be overwritten by a stale full-array save. The isolated validation must include dynamic image keys and byte-for-byte or cryptographic payload parity, while keeping the production app online. No production migration is authorized by this finding.
