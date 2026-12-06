@@ -1022,3 +1022,16 @@ Keep the transfer as a lifecycle record with explicit states and immutable event
 ### 24.5 Execution status
 
 No production SQL, DML, RLS, grants, migration, application endpoint change, merge, or deployment was performed for this audit. The source review and this design entry are documentation only.
+
+
+## 25. Synthetic equipment-transfer lifecycle reference and tests
+
+**Status:** Implemented on the isolated remediation branch as a pure design-stage module; not connected to production UI, endpoint, database, or migration.
+
+Added `maintenance-site/netlify/functions/lib/equipment-transfer-policy.js` and `maintenance-site/test/equipment-transfer-policy.test.js`.
+
+The pure state model requires source-site scope to request a transfer; Maintenance Manager approval/rejection across both sites; source handover only after approval; destination receipt only after handover; and changes the returned asset location only after successful receipt. Asset ID and barcode are preserved. Rejection/cancellation require reasons; cancellation is allowed only before handover. Unknown, duplicate, stale, and out-of-order transitions fail closed, and inputs are not mutated.
+
+Synthetic tests cover role and site boundaries, transition ordering, stale asset site, unchanged location before receipt, identity/barcode preservation, cancellation/rejection, duplicate transitions, immutability, and unknown events.
+
+**Limitations:** This is an in-memory reference, not a transaction or durable audit log. Atomic persistence, idempotency, concurrency locking, trusted authentication, server-side role/site lookup, and immutable event storage remain production gates. Do not wire it into the existing generic save callback. Preserve legacy transfer records and do not invent missing historical evidence.
