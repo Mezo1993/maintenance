@@ -625,3 +625,54 @@ Read-only static inspection of the current browser bundle found:
 5. Neutralize spreadsheet formula prefixes in CSV output using a documented spreadsheet-safe export strategy, and add tests for formula prefixes, whitespace/control-prefix variants, quotes, commas, CR/LF, and Arabic text.
 6. Keep CSV escaping and HTML escaping as separate output-context protections.
 7. Implement and test these changes on an isolated branch first. No production data, audit entries, CSV exports, database schema, permissions, or deployment were modified in this review.
+
+
+### 18. Fresh read-only inventory of the normalized public schema
+
+A fresh Supabase `list_tables(verbose=true)` inspection on 2026-12-06 confirmed the following structure in the production `public` schema. This is schema metadata only; no row payloads, credentials, or attachment bodies were read.
+
+**Tables and structural coverage**
+- `sites`: integer site ID, name, barcode prefix, location.
+- `roles`: integer role ID, role name, JSONB permissions.
+- `users`: integer user ID, full name, unique username, password_hash, role FK, one nullable site FK, active flag.
+- `equipment`: integer ID, unique barcode, name/type, site FK, manufacturer/model, purchase date, status, meter reading, notes.
+- `equipment_transfers`: equipment FK, source/destination site FKs, date, reason.
+- `work_orders`: equipment FK, type, priority, status, reported-by and assigned-to user FKs, opened/closed timestamps, description, resolution.
+- `preventive_maintenance_plans`: equipment FK, frequency type, numeric interval, last/next due dates, flexible flag.
+- `spare_parts`: part number/name/unit, site FK, current/minimum stock, unit cost.
+- `work_order_parts`: composite key (work order, part), quantity used.
+- `suppliers`: name and contact information.
+- `purchase_requests`: part, quantity, requester, supplier, status, request/approval/receipt dates.
+- `employees`: name, job title, site FK, hire date.
+- `attendance`: employee FK, date, check-in/out, regular/overtime hours, optional work-order FK.
+- `app_storage`: key primary key, JSONB value, updated timestamp.
+
+**Relationships confirmed by declared foreign keys**
+- Equipment, users, employees, and spare parts refer to sites.
+- Work orders refer to equipment and users for reporter/assignee.
+- Transfer rows refer to equipment and source/destination sites.
+- Preventive plans refer to equipment.
+- Work-order parts bridge work orders and spare parts.
+- Purchase requests refer to parts, requesters, and suppliers.
+- Attendance refers to employees and optionally work orders.
+
+**Important gaps relative to the approved operating model**
+- The normalized `users` table has one `site_id` field, not a user-to-many-sites membership relation. This does not represent users authorized for multiple sites without an additional design.
+- The current schema has no explicit per-site engineer assignment relation, technician specialty/certification model, or explicit site warehouse entity/stock-movement ledger.
+- The normalized work-order table has an assignee and resolution field, but no dedicated work execution cycle/history, reopen reason/history, closure actor, post-repair test, work performed, diagnosis/action, suspension/wait intervals, or structured labor evidence.
+- The normalized PM table is a basic schedule record; it has no checklist/task detail, assignment, execution result, or approval history.
+- Inventory stores current/minimum stock on the part row and a work-order usage bridge, but no auditable receipts/issues/returns/count adjustments/stock ledger.
+- Transfer table has source/destination/date/reason only; it does not represent the approved request/approval/source handover/destination receipt stages.
+- Purchase requests have dates/status and foreign keys, but no explicit multi-step approval history, line-item audit, or receiving evidence.
+- `roles.permissions` is a JSONB field, but its presence alone does not prove a complete six-role permission matrix or enforce it.
+- The normalized tables are structurally present but the earlier exact read-only count queries found the operational records in `app_storage`; do not treat the empty normalized tables as a source for reconstructing live records. The row-count estimates included in the schema listing are not used as authoritative counts here.
+
+**Security state**
+- The fresh schema listing again reports RLS disabled on all 14 public tables.
+- The earlier read-only privilege inspection recorded broad table grants for `anon` and `authenticated`. Together these are a critical confirmed database security configuration issue; no exploit was attempted.
+- Do not simply enable RLS across these tables as an isolated quick fix: without correctly designed policies and a staged data-access transition, legitimate application access can break. No remediation SQL was run.
+
+**Migration boundary**
+- These tables are a potential target data model, not a verified live application data source. Before any migration, each app_storage collection and image key must be mapped field-by-field, with stable identifiers, relationship resolution, duplicate/orphan handling, and exact pre/post parity.
+- A migration must be additive and staged: dual-read/dual-write or a controlled cutover plan, idempotent batches, version/concurrency protection, reconciliation reports, and a tested rollback that does not discard writes made after the snapshot.
+- No schema, data, grants, RLS, roles, or application behavior were changed during this inventory.
