@@ -879,3 +879,50 @@ A conditional REST upsert alone is not assumed to provide the required atomic co
 - **Recommendation:** prioritize atomic version checks before any live multi-user workflow expansion or schema migration.
 - **No implementation performed:** no Netlify handler change, SQL, RPC, table/column, migration, grant, RLS policy, production write, merge, or deployment.
 - **Branch scope:** this is documentation and design only. The existing isolated tests do not prove the live endpoint is concurrency-safe.
+
+
+## 23. Attachment/image persistence and migration safety
+
+**Evidence reviewed.** Static inspection of the shipped browser bundle, including the image conversion, image-key save helper, invoice creation path, and the administrative image-relocation routine. No production image payload or row content was read and no image was moved.
+
+### 23.1 Current attachment representation
+- Invoice and spare-part images are converted in the browser to JPEG data URLs, with a maximum dimension of 1,000 pixels and JPEG quality 0.7.
+- Image data is stored as a separate `app_storage` array under keys shaped like `invimg-INV-XXXXXXX` and `spimg-SP-XXXXXXX`; the associated invoice/part object stores an `image_key` reference.
+- The administrative relocation routine scans invoice `image` and spare-part `invoice_image` inline data URLs, writes each image under a separate key, then prepares parent records with inline image content cleared and `image_key` set.
+- The routine writes the updated `invoices` collection and then the updated `spareparts` collection as separate operations. It does not use one transaction spanning image keys and both parent collections.
+- The current generic save helper verifies array length after a write, not byte-for-byte image content or a cryptographic digest. It does not provide a transactional commit across related keys.
+
+### 23.2 Confirmed failure modes
+1. **Orphan image key:** an image-key write may succeed, then a later image write or parent-collection write may fail. The image key can remain without a parent reference.
+2. **Partial parent update:** invoice collection update may succeed while spare-parts update fails, leaving the relocation only partly reflected in parent records.
+3. **Weak content verification:** equal array length does not prove the saved data URL/image bytes match the submitted bytes.
+4. **Retry ambiguity:** the relocation process reuses deterministic keys based on invoice/part IDs, which helps overwrite the same target key on retry, but there is no durable migration ledger recording source hash, target hash, parent-reference completion, or final verification.
+5. **Backup incompleteness:** the browser clipboard export of collection arrays does not include the separately keyed image bytes; a text export of parent collections alone is not a complete attachment backup.
+6. **Size constraint:** the browser save helper rejects a serialized collection above approximately 5.4 million characters. Separate image keys reduce parent collection size, but each image-key value still travels through the same whole-array endpoint and can encounter request/body or service limits.
+
+### 23.3 Existing production evidence and interpretation
+- A previous metadata-only production inventory found 45 separate image keys (42 invoice-image keys and 3 spare-part-image keys), totaling approximately 9.07 MB of stored image payload bytes. No image content was inspected.
+- This confirms separately stored image objects exist in the current production snapshot; it does not prove that every invoice/part reference resolves correctly.
+- Do not infer orphaned images or broken references without a metadata-only reference/key reconciliation. Do not read image payloads merely to count or map references.
+
+### 23.4 Safe migration protocol (proposal only)
+1. Keep current source keys and parent records unchanged while inventorying the source-to-parent references using metadata only.
+2. For each source image, compute a cryptographic digest in an isolated process and record source key, parent record ID, expected byte length, and digest in a migration ledger. Avoid copying image contents into logs.
+3. Write the destination object idempotently to a new key/location; read it back in the isolated/test environment and compare digest and byte length.
+4. Update the parent reference only after destination verification; use an atomic, version-checked parent update so a concurrent user edit cannot be overwritten.
+5. Record explicit per-object states: discovered, copied, verified, parent-linked, parity-verified, and approved-for-cutover. A failed step remains retryable and visible.
+6. Verify both directions: every source reference resolves to a verified target, and every target object is either referenced or recorded as an intentionally retained orphan candidate.
+7. Run repeated parity checks while users continue writing. Capture changes since the previous pass with a reliable change/version mechanism; the current collection-level `updated_at` is not sufficient for per-record concurrent change capture.
+8. Retain source image keys and original parent values through the agreed rollback window. No automatic orphan deletion or source cleanup during the migration.
+9. Only after full parity, restore rehearsal, operational sign-off, and explicit approval may a separate cutover/retention proposal be considered.
+
+### 23.5 Required synthetic tests
+- Failure after writing one image but before the next image write; retry completes without duplicate parent records or loss of source.
+- Invoice parent update succeeds and spare-parts parent update fails; retry reconciles both and reports partial state.
+- Destination object has the correct length but altered bytes; digest check rejects it.
+- Parent record changes concurrently during image migration; stale reference update is rejected rather than overwriting the user's edit.
+- Existing image key is already present and matches the expected digest; retry is idempotent.
+- Existing image key is present but digest differs; migration stops for review and never overwrites blindly.
+- Every legacy image reference is checked against the exact image-key namespace and parent ID before cutover.
+
+**Status:** design/documentation only. No image read, copy, delete, migration, endpoint change, SQL, DDL/DML, permissions, merge, or deployment performed.
