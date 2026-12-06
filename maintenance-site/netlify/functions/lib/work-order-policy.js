@@ -132,24 +132,54 @@ function reopenWorkOrder({ actor, workOrder, reason, reopenedAt, resourceSiteIds
       )) {
     return { allowed: false, reason: "invalid_cycle_history" };
   }
-  const closedCycleNumber = previousCycles.length + 1;
-  if (workOrder.currentCycleNumber !== undefined &&
-      workOrder.currentCycleNumber !== closedCycleNumber) {
+
+  const inferredCurrentCycle = previousCycles.length || 0;
+  const currentCycleNumber = workOrder.currentCycleNumber === undefined
+    ? inferredCurrentCycle + 1
+    : workOrder.currentCycleNumber;
+  if (!Number.isSafeInteger(currentCycleNumber) || currentCycleNumber < 1) {
     return { allowed: false, reason: "cycle_number_mismatch" };
   }
-  const previousClosure = {
-    ...workOrder.closure,
-    ...(Array.isArray(workOrder.closure.partsUsed)
-      ? { partsUsed: [...workOrder.closure.partsUsed] } : {}),
-    ...(Array.isArray(workOrder.closure.attachments)
-      ? { attachments: [...workOrder.closure.attachments] } : {}),
-  };
-  const newCycleNumber = closedCycleNumber + 1;
-  const closedCycle = {
-    cycleNumber: closedCycleNumber,
-    status: "closed",
-    closure: previousClosure,
-  };
+
+  // A reopened cycle is already present as the final non-closed cycle.
+  // Close that entry in place before appending the next cycle. Legacy records
+  // may have only prior closed cycles, in which case append the current closure.
+  let closedCycles;
+  if (previousCycles.length === currentCycleNumber - 1) {
+    closedCycles = [...previousCycles, {
+      cycleNumber: currentCycleNumber,
+      status: "closed",
+      closure: {
+        ...workOrder.closure,
+        ...(Array.isArray(workOrder.closure.partsUsed)
+          ? { partsUsed: [...workOrder.closure.partsUsed] } : {}),
+        ...(Array.isArray(workOrder.closure.attachments)
+          ? { attachments: [...workOrder.closure.attachments] } : {}),
+      },
+    }];
+  } else if (previousCycles.length === currentCycleNumber) {
+    const activeCycle = previousCycles[currentCycleNumber - 1];
+    if (!activeCycle || activeCycle.status === "closed") {
+      return { allowed: false, reason: "cycle_number_mismatch" };
+    }
+    closedCycles = previousCycles.map((cycle, index) => index === currentCycleNumber - 1
+      ? {
+          ...cycle,
+          status: "closed",
+          closure: {
+            ...workOrder.closure,
+            ...(Array.isArray(workOrder.closure.partsUsed)
+              ? { partsUsed: [...workOrder.closure.partsUsed] } : {}),
+            ...(Array.isArray(workOrder.closure.attachments)
+              ? { attachments: [...workOrder.closure.attachments] } : {}),
+          },
+        }
+      : cycle);
+  } else {
+    return { allowed: false, reason: "cycle_number_mismatch" };
+  }
+
+  const newCycleNumber = currentCycleNumber + 1;
   const newCycle = {
     cycleNumber: newCycleNumber,
     status: "approved",
