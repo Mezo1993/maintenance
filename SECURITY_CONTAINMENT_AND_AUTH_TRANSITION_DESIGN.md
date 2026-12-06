@@ -1118,3 +1118,13 @@ The authorization reference previously required assignment for `WORK_ORDER_EXECU
 The reference now requires the trusted assigned-technician ID to equal the authenticated technician for all three actions: read, execute, and technical update. Missing assignment context fails closed. The server must resolve assignment from the persisted work order; client-supplied assignment fields are not trusted.
 
 Synthetic tests cover all three actions for assigned, differently assigned, and missing assignment contexts. This is a policy-reference correction only, not a production authorization control.
+
+
+## 29. Latest isolated CI verification (2026-12-06)
+
+- Added workflow path coverage for `maintenance-site/netlify/functions/lib/**`, so edits to the authorization and lifecycle policy libraries trigger the same isolated test suite.
+- Latest code-bearing test commit: `2347b040a4f6a596675a5d907c2f11c08c1166c1`.
+- Push run [47661376009](https://github.com/Mezo1993/maintenance/actions/runs/47661376009): success.
+- Pull-request run [47661380496](https://github.com/Mezo1993/maintenance/actions/runs/47661380496): success.
+- Verified test output: **58 passed, 0 failed**.
+- These are Node.js tests using synthetic fixtures and mocked upstream requests. They do not prove production identity, RLS, site isolation, durable audit, transaction safety, browser compatibility, or Netlify/Supabase integration.
