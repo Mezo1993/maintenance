@@ -124,10 +124,19 @@ function reopenWorkOrder({ actor, workOrder, reason, reopenedAt, resourceSiteIds
   });
   if (!decision.allowed) return decision;
 
-  const previousCycles = Array.isArray(workOrder.cycles) ? workOrder.cycles : [];
-  const closedCycleNumber = Number.isInteger(workOrder.currentCycleNumber)
-    ? workOrder.currentCycleNumber
-    : previousCycles.length + 1;
+  const previousCycles = workOrder.cycles === undefined ? workOrder.cycles = [] : workOrder.cycles;
+  if (!Array.isArray(previousCycles) ||
+      !previousCycles.every((cycle, index) =>
+        cycle && typeof cycle === "object" &&
+        Number.isInteger(cycle.cycleNumber) && cycle.cycleNumber === index + 1
+      )) {
+    return { allowed: false, reason: "invalid_cycle_history" };
+  }
+  const closedCycleNumber = previousCycles.length + 1;
+  if (workOrder.currentCycleNumber !== undefined &&
+      workOrder.currentCycleNumber !== closedCycleNumber) {
+    return { allowed: false, reason: "cycle_number_mismatch" };
+  }
   const previousClosure = {
     ...workOrder.closure,
     ...(Array.isArray(workOrder.closure.partsUsed)
