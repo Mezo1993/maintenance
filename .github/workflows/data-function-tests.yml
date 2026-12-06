@@ -37,5 +37,5 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run isolated data-function tests
-        run: node --test maintenance-site/test/data-function.test.js
+      - name: Run isolated data-function and authorization-policy tests
+        run: node --test maintenance-site/test/*.test.js
