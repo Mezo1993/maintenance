@@ -1303,3 +1303,18 @@ The register requires independent identity and recovery-channel verification, ex
 - Production RLS remains disabled across the 14 public tables at the last verified inspection.
 
 No account values were read in this task. No Auth user was created, invited, disabled, or modified. No password or role/site assignment changed. No SQL, RLS, grants, production endpoint, deployment, merge, or data migration was executed.
+
+## 39. Table-by-table RLS and site-isolation matrix
+
+Added `RLS_POLICY_MATRIX_DESIGN.md` as a separate design artifact. It records the target scope source and SELECT/INSERT/UPDATE/DELETE intent for all 14 existing public tables, cross-table invariants, missing model capabilities, isolated implementation order, and mandatory negative tests.
+
+Important design decisions captured:
+- `app_storage` cannot be isolated by simple row-level policies because each JSON array contains records from multiple sites. Direct browser access must ultimately be replaced by an authenticated server boundary that filters individual records and performs atomic version-checked writes; no shortcut policy on the collection key is safe.
+- Work-order scope follows linked equipment; technician access additionally requires trusted assignment.
+- Work-order parts must validate both work-order and inventory site.
+- Transfers require both source and destination scopes and a manager-only final approval; asset location changes only after accepted destination receipt.
+- The current single `users.site_id` cannot represent multiple/temporary memberships or per-site engineer assignment.
+- Supplier visibility needs an explicit shared-vendor rule because the inspected table has no site column.
+- RLS rollout must follow Auth mapping, data model reconciliation, and isolated policy tests; never enable RLS with no tested policies.
+
+This is design only. No SQL, table, policy, grant, trigger, function, Auth account, production endpoint, or deployment was changed.
