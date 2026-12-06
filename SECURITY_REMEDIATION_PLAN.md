@@ -99,9 +99,9 @@ Existing files on this branch:
 
 The suite uses Node's built-in `node:test` runner and a mocked HTTPS transport; it does not contact Supabase or Netlify. It covers OPTIONS, allowlist rejection for GET/POST, valid GET including Arabic UTF-8, valid POST, non-array POST rejection, and unsupported methods.
 
-**Verified CI result:** GitHub Actions run `47646993537` for PR commit `ac47458bd281dd74f022e738e64dadc2b1a2d1a6` completed successfully with 7 tests passed and 0 failed. After that run, an eighth test was added to assert byte-for-byte parity between the two data-function copies, and workflow path filters were expanded to cover both copies. The new eighth test is awaiting its own CI result; do not count it as passed yet.
+**Verified CI result:** GitHub Actions run `47647357439` for PR commit `609d75cb17005fa251c374c94776a5d9d5ea39bf` completed successfully. The job log records **8 tests passed, 0 failed**, including the new byte-for-byte parity test. The workflow runs Node.js 22 and uses mocked HTTPS; no Supabase or Netlify request is made.
 
-The passing seven-test run is isolated unit-test evidence only. It does not verify live Supabase permissions, authentication, site isolation, production data, or Netlify deployment.
+This is isolated unit-test evidence only. It does not verify live Supabase permissions, authentication, site isolation, production data, browser behavior, or Netlify deployment.
 
 ## 4. Change already made on this branch
 
@@ -178,7 +178,7 @@ Before any schema/security change:
 
 1. **Completed (narrow mitigation):** remove hard-coded fallback administrator creation.
 2. **Current:** document architecture, duplicate deployment files, and repository tooling constraints.
-3. **Partially completed, narrow verification only:** the original seven focused data-function tests passed in run `47646993537`; an eighth test now checks parity between the two handler copies and awaits CI. This does not test authentication, RLS, site isolation, the browser app, or production. Establish a maintainable source/build path only after verifying the original bundle/source correspondence.
+3. **Completed, narrow verification only:** all eight focused data-function tests passed in run `47647357439`, including handler-copy parity. This does not test authentication, RLS, site isolation, the browser app, or production. Establish a maintainable source/build path only after verifying the original bundle/source correspondence.
 4. **Next, design:** specify server-verified authentication and a compatibility bridge for current users.
 5. **Next, isolated environment:** implement and test the auth bridge and typed API against a non-production copy.
 6. **Next, isolated database:** implement and test RLS/authorization against a verified schema snapshot.
@@ -202,5 +202,5 @@ Before any schema/security change:
 | 2026-12-06 | Created isolated remediation branch | GitHub branch `maintenance/security-remediation-2026-12-06` | None |
 | 2026-12-06 | Removed fallback administrator from both load paths | Commits `3e49622`, `8d832c8`; static scan | None; branch only |
 | 2026-12-06 | Added allowlist validation to both data-function copies | PR #1 diff; focused GET/POST rejection tests | None; branch only |
-| 2026-12-06 | Added isolated data-function tests and GitHub Actions workflow | Run `47646993537` passed for PR commit `ac47458` | None; branch only |
+| 2026-12-06 | Added isolated data-function tests and GitHub Actions workflow | Run `47647357439`: 8 passed, 0 failed | None; branch only |
 | 2026-12-06 | Opened draft PR #1 | GitHub PR #1 | None; not merged |
