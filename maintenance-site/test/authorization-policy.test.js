@@ -61,7 +61,7 @@ test("maintenance officer can manage requests but cannot close work orders", () 
 
 test("global system administration does not require an operational site assignment", () => {
   const admin = actor(ROLE.SYSTEM_ADMIN, [], "ADMIN-1");
-  for (const action of [ACTION.USER_ROLE_MANAGE, ACTION.SECURITY_MANAGE, ACTION.USER_ACCOUNT_MANAGE]) {
+  for (const action of [ACTION.USER_ROLE_MANAGE, ACTION.SECURITY_MANAGE, ACTION.SECURITY_AUDIT_READ, ACTION.USER_ACCOUNT_MANAGE]) {
     assert.deepEqual(authorize({ actor: admin, action }), { allowed: true, reason: "allowed" });
   }
   assert.deepEqual(authorize({
