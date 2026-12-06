@@ -358,3 +358,24 @@ It does not include `مدير النظام` or `مشرف الصيانة`. The us
 5. The role editor currently exposes a password field and uses a generic editable record component. The existing login checks the loaded client-side user array. This reinforces the previously documented need for a staged authentication transition and a dedicated, server-authorized account-management path.
 
 **Next design-only work:** produce a canonical role dictionary and a user-to-site membership model that supports multiple site assignments where approved, without changing current records. Before any implementation, map every existing user ID and current `site_id` to the actual site records, identify invalid/orphan references using aggregate-safe checks, and agree a no-data-loss transition. Do not add or modify accounts, role labels, role definitions, or site assignments as part of this audit.
+
+
+### 12.4 User-site value format and UI impact cross-check
+
+A further aggregate-only comparison classified each user's stored `site_id` value against both `sites.site_id` and `sites.site_name`:
+
+| Role label | Users | Matches site ID | Matches site name only | Matches neither |
+|---|---:|---:|---:|---:|
+| `أدمن` | 1 | 1 | 0 | 0 |
+| `فني` | 1 | 0 | 0 | 1 |
+| `مسؤول صيانة` | 4 | 2 | 2 | 0 |
+| `مهندس صيانة` | 3 | 0 | 3 | 0 |
+| **Total** | **9** | **3** | **5** | **1** |
+
+Static inspection of the shipped bundle shows that the current site selector values are built from `sites.site_id`, while the current user's scope is taken directly from `user.site_id`. Equipment and most operational collection filters compare those values as exact strings. The UI's broad site bypass applies only at role level 3 or higher (currently the maintenance-manager and admin labels in the bundle).
+
+**Likely functional impact, based on the aggregate values and code path:** the three engineers whose stored assignment values match site names rather than site IDs will not match equipment records' site IDs in the current site-scoped UI filter; the technician's assignment matches neither a site ID nor a site name and also cannot resolve to a valid site through this path. Two of the four officers have site-ID-compatible values, while the other two have site-name-only values. This is a code/data consistency finding, not a live login/session test; exact screens visible to each account were not tested.
+
+**Important security distinction:** the site filtering described above is browser-side filtering. The data endpoint's lack of verified actor authorization remains a separate security issue. A UI filter mismatch may hide records from a user's view, but it must not be treated as server-side isolation or data protection.
+
+No assignments were corrected, no user/site records were edited, and no data was backfilled. Before any fix, establish a verified mapping for the six non-ID-compatible assignments, including the one unmatched value, then plan a controlled compatibility transition preserving each user's intended site. Do not use role labels, guessed site names, or broad manager/admin bypass to infer the missing mapping.
