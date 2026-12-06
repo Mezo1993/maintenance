@@ -1146,3 +1146,16 @@ After the CSV mitigation and test were added:
 - Push run [47661636882](https://github.com/Mezo1993/maintenance/actions/runs/47661636882): success.
 - Pull-request run [47661640736](https://github.com/Mezo1993/maintenance/actions/runs/47661640736): success.
 - **62 tests passed, 0 failed.**
+
+
+## 31. Baseline static response security headers
+
+Static review found no existing Netlify `_headers` file or equivalent header configuration in `maintenance-site/netlify.toml`. Added `maintenance-site/_headers` on the isolated branch with:
+
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `X-Frame-Options: DENY`
+- `Permissions-Policy` disabling unused camera, microphone, and geolocation browser access
+- `Strict-Transport-Security: max-age=31536000`
+
+Added a static configuration test. These settings are not confirmed live until an isolated Netlify deploy and response-header inspection. No Content Security Policy was added: `index.html` currently contains inline style and script blocks, and the bundle's resource requirements have not yet been fully inventoried. A restrictive CSP must be introduced only after nonce/hash strategy and all required connect/image/font/style sources are mapped and tested. This is branch-only and has not been deployed.
