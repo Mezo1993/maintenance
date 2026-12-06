@@ -88,3 +88,10 @@ The connected Supabase account currently lists a separate project named `mainten
 This project is **not a restored production clone** and contains no operational dataset at the time of inspection. It is useful as an empty schema-level sandbox, but it cannot prove migration parity, legacy login compatibility, attachment preservation, or existing-user/site authorization. The production project is PostgreSQL 17.6.1.166 while the test project is 17.12.0.002; both are PostgreSQL 17, but version differences should be noted in test evidence.
 
 No test-project writes, policies, migrations, or seed data were created during this inspection.
+
+
+## 8. GitHub test evidence scope
+
+A successful GitHub Actions run (`47647427620`) exists for the earlier branch commit `9dc6ee547c46e83ac8c17f5b198b46af15103201`. A subsequent comparison from that commit to the current branch shows later changes to both data-function copies and to `maintenance-site/test/data-function.test.js`. Therefore, the earlier green run **does not prove that the current expanded test suite passes**. The later commits in this continuation were documentation-only, but the code/test changes that occurred after the successful run still require a fresh CI run before the branch is considered verified.
+
+No manual production or test-project request was used to compensate for the missing CI evidence.
