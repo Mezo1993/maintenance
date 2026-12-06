@@ -246,3 +246,12 @@ All production inspection above used metadata and aggregate row counts only. No 
 ### Branch correction arising from live inventory
 
 The first allowlist version omitted the application's existing per-record image namespaces. This would have broken image retrieval and new image writes if deployed. Both handler copies and focused tests have now been corrected on this isolated branch to allow only the observed generated formats. No production deployment occurred.
+
+
+## 11. Follow-on architecture design
+
+A separate design-only document now captures the staged production containment and authentication transition, including the current relational schema, site-scope implications, migration safety gates, and six-role authorization requirements:
+
+- `SECURITY_CONTAINMENT_AND_AUTH_TRANSITION_DESIGN.md`
+
+It does not authorize production SQL, migrations, grants, RLS changes, account changes, Netlify secret changes, merge, or deployment.
