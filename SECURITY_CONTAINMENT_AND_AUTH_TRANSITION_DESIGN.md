@@ -1334,3 +1334,15 @@ Added `UI_MODERNIZATION_BLUEPRINT.md` to define a safe page-by-page redesign pat
 The blueprint records that the historical readable JSX can be recovered from Git commit `f381a7b` (embedded in the historical `maintenance-site/index.html`), but it is a React 18.2/Babel reference and the current shipped bundle contains React 19.2.8. It must not be wired back into production without reproducible-build proof. The historical ImportPanel path remains excluded pending a separate review.
 
 No page, source file, component, dependency, or bundle was changed for this design. No deployment occurred.
+
+## 42. Test Supabase environment readiness review
+
+Added `TEST_ENVIRONMENT_READINESS_2026-12-06.md` following a fresh read-only inspection of `maintenance-test` (`fjmjvehivjcodevqhihe`).
+
+Confirmed: project active on PostgreSQL 17.12; all 14 public tables exist and are empty; RLS enabled on all 14; zero public policies; inspected table privileges present for service_role but not anon/authenticated; migration history empty; no Edge Functions; no application functions or project-specific event triggers observed.
+
+**Readiness decision:** this is not a production clone and is not ready for production-data or account-migration rehearsal. Its schema provenance is unclear because tables exist while the migration registry is empty. Preserve it unchanged until provenance is established. It can potentially host synthetic policy experiments after explicit schema-change approval.
+
+Also recorded the current Netlify handler boundary: key allowlist and array validation exist, but no end-user token/session verification, trusted role/site derivation, or atomic expected-version check exists; wildcard CORS remains. The API key in the handler is a publishable/public key, not a service-role secret. The missing authentication and site enforcement—not the public key's mere presence—are the security concerns.
+
+No test or production SQL writes, migrations, grants, policies, Auth changes, resets, or deployments were performed.
