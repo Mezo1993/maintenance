@@ -1159,3 +1159,11 @@ Static review found no existing Netlify `_headers` file or equivalent header con
 - `Strict-Transport-Security: max-age=31536000`
 
 Added a static configuration test. These settings are not confirmed live until an isolated Netlify deploy and response-header inspection. No Content Security Policy was added: `index.html` currently contains inline style and script blocks, and the bundle's resource requirements have not yet been fully inventoried. A restrictive CSP must be introduced only after nonce/hash strategy and all required connect/image/font/style sources are mapped and tested. This is branch-only and has not been deployed.
+
+
+### CI verification for CSV and headers
+
+The latest test-bearing commit `dbcee0752ce7fe0a60bf2e0a27fc18068da20389` passed:
+- Push run [47661759383](https://github.com/Mezo1993/maintenance/actions/runs/47661759383)
+- Pull-request run [47661764068](https://github.com/Mezo1993/maintenance/actions/runs/47661764068)
+- **63 passed, 0 failed.**
