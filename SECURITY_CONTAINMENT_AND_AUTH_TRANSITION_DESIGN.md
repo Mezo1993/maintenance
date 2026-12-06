@@ -969,3 +969,56 @@ A conditional REST upsert alone is not assumed to provide the required atomic co
 - Asset ID and barcode remain unchanged throughout the lifecycle.
 
 **Status:** confirmed static finding and design proposal only. No application code, production record, role, permission, database object, SQL, migration, merge, or deployment was changed.
+
+
+## 24. Equipment transfer lifecycle — source-code audit
+
+**Status:** Static source finding on the remediation branch; production behavior was not exercised and no live data was read or changed.
+
+### 24.1 Confirmed current behavior
+
+The shipped browser bundle wires the `transfers` collection to the generic `Bl` table editor:
+
+- A transfer record contains the equipment or accessory reference, `from_site_id`, `to_site_id`, `transfer_date`, and `reason`.
+- Validation requires an equipment or accessory and a destination site. It does not require an approval record, dispatch/handover evidence, destination receipt, or receiving actor.
+- `onBeforeSave` fills a missing source site from the current equipment/accessory site and supplies a date.
+- The generic save routine writes the full `transfers` array first, updates local state, and then invokes `onAfterSave`.
+- The transfer `onAfterSave` callback immediately changes the equipment/accessory `site_id` to `to_site_id` when the transfer record is saved. There is no intervening manager approval, source handover, or destination receipt step in this path.
+- The generic table delete handler removes the transfer from the array and saves it. It does not reverse the equipment/accessory site change or create a compensating event.
+- The transfer view filter is client-side and uses the source/destination/current asset site values. It is not a server-side authorization boundary.
+
+### 24.2 Risk assessment
+
+1. **Premature location change — confirmed code-path weakness.** Saving a transfer record immediately changes the asset's current site, although the agreed business workflow requires manager approval, source handover, and destination receipt before the current site changes.
+2. **Unapproved transfer — confirmed missing workflow controls in this UI path.** No approval status/actor/time is required before the post-save site update.
+3. **Deletion inconsistency — confirmed code-path weakness.** Removing a transfer row does not roll back or reconcile the already-updated asset location; the transfer history can disappear while the changed site remains.
+4. **Partial write — confirmed architectural risk.** The transfer array and equipment/accessory array are separate full-array writes. If one succeeds and the next fails, the two collections can disagree. This also compounds the previously documented stale-write race.
+5. **Authorization — not server-enforced in this path.** The UI's `canEdit` and site filter do not provide trusted identity, role, or site-scope enforcement at the data endpoint.
+
+These findings establish code behavior and design gaps, not evidence that a real transfer was mishandled.
+
+### 24.3 Required target workflow (approved business design)
+
+Keep the transfer as a lifecycle record with explicit states and immutable event history:
+
+1. Request created with asset ID, source site, destination site, reason, requester, and timestamp.
+2. Maintenance Manager approves or rejects; rejection requires a reason.
+3. Source-site handover records the releasing actor, timestamp, and condition/evidence.
+4. Destination-site receipt records the receiving actor, timestamp, and condition/evidence.
+5. Only after successful destination receipt does the authoritative asset `site_id` change.
+6. Preserve the asset's original unique ID and barcode throughout.
+7. Cancellation/reversal is a separately authorized, audited compensating action; never erase a completed transfer history.
+8. Enforce each transition on the server using verified identity, approved role, and authorized site membership. The Maintenance Manager alone has final transfer approval, as previously agreed.
+
+### 24.4 Safe implementation sequence
+
+- First implement and test a pure lifecycle/state-transition model using synthetic records only; do not wire it into the live UI or endpoint yet.
+- Define explicit event fields and reconcile them with the actual legacy transfer objects before designing additive persistence.
+- Design an atomic server-side transition that validates expected asset/site state and writes the transfer event plus asset location change together. Reject stale or out-of-order transitions.
+- Add tests for unauthorized approval, wrong source site, receipt before approval/handover, duplicate receipt, stale asset location, cancellation, retry after timeout, and concurrent transfers of the same asset.
+- Preserve all existing five legacy transfer records and all equipment/accessory IDs. Do not infer or fabricate historical approvals, handovers, or receipts; mark legacy evidence as unavailable where it is not present.
+- Reconcile transfer deletion behavior without deleting historical production records. No production changes until backup/restore, test-environment parity, and explicit execution approval are established.
+
+### 24.5 Execution status
+
+No production SQL, DML, RLS, grants, migration, application endpoint change, merge, or deployment was performed for this audit. The source review and this design entry are documentation only.
