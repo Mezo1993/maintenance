@@ -267,3 +267,27 @@ A focused review of the current data handler found two avoidable information-dis
 Both handler copies now return generic client-safe error messages for upstream and internal failures, and malformed JSON returns 400 before any upstream request. Tests verify that representative internal error details are not echoed and that malformed JSON is rejected without contacting Supabase.
 
 This does not address the fundamental unauthenticated endpoint, broad CORS, missing role/site authorization, or database RLS/grant exposure. It is a narrow error-surface mitigation only.
+
+
+## 13. Data API boundary review — confirmed from branch source
+
+The current Netlify handler was reviewed directly after the error-surface changes. The following behaviors remain in the source and are not fixed by the allowlist:
+
+| Area | Current behavior | Risk / required next control |
+|---|---|---|
+| Identity | No bearer-token/session verification before GET or POST | Any caller reaching the function can request allowed keys or submit writes; require verified identity before data access |
+| Authorization | No role, user, operation, or site checks | Enforce server-side role/action/site policy; never trust client-provided role/site |
+| GET scope | Returns the complete JSON array for an allowed collection key | Filter at a trusted API boundary; current mixed-site JSON arrays cannot be protected by per-row RLS |
+| POST scope | Accepts any array for an allowed key and sends an upsert for that key | A caller can replace the entire collection value; implement per-record authorized operations and concurrency-safe updates before production rollout |
+| Schema validation | Validates only that `value` is an array, not its item schema or allowed fields | Validate typed records, immutable identifiers, site references, status transitions, and field-level permissions |
+| Concurrency | Uses `resolution=merge-duplicates` for the whole JSON value without an expected-version/CAS check | Concurrent whole-array writers can overwrite each other's changes; migrate to atomic record-level operations or a tested compare-and-swap strategy |
+| CORS | `Access-Control-Allow-Origin: *` | Restrict browser origins after confirming production domains, but do not mistake CORS for authentication |
+| Payload size | No explicit request-body size limit in the handler | Establish a limit based on verified existing image/record sizes and Netlify platform limits; reject oversized requests before upstream writes |
+| Error handling | Now returns generic 502/500 messages and 400 for malformed JSON | Narrow mitigation tested; server-side logs/monitoring still need a safe design |
+| Cache | Sends no-store/no-cache response headers | Retain for user/business data |
+
+The endpoint's allowlist reduces arbitrary key selection but does not limit the authority over the contents of allowed collections. In particular, allowing the `users` key while no identity boundary exists means the collection is still not protected by the allowlist.
+
+### Required release blocker
+
+Do not deploy the current handler as a security solution. The API remains unauthenticated and permits whole-collection reads and writes. The next functional security milestone is an authenticated server-side compatibility layer with identity mapping and site-aware, operation-level authorization, tested against an isolated production clone.
