@@ -255,3 +255,15 @@ A separate design-only document now captures the staged production containment a
 - `SECURITY_CONTAINMENT_AND_AUTH_TRANSITION_DESIGN.md`
 
 It does not authorize production SQL, migrations, grants, RLS changes, account changes, Netlify secret changes, merge, or deployment.
+
+
+## 12. API error-surface hardening
+
+A focused review of the current data handler found two avoidable information-disclosure/response-quality issues:
+
+- Upstream Supabase error response bodies were returned to the browser in 502 responses.
+- Unexpected handler exceptions returned their raw message in 500 responses; malformed POST JSON also fell through to the generic exception path and returned 500.
+
+Both handler copies now return generic client-safe error messages for upstream and internal failures, and malformed JSON returns 400 before any upstream request. Tests verify that representative internal error details are not echoed and that malformed JSON is rejected without contacting Supabase.
+
+This does not address the fundamental unauthenticated endpoint, broad CORS, missing role/site authorization, or database RLS/grant exposure. It is a narrow error-surface mitigation only.
