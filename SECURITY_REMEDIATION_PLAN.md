@@ -32,7 +32,19 @@ File: `maintenance-site/app.js`
 - The bundle still performs client-side password comparison. This is not an acceptable authentication boundary and remains an open critical issue.
 - The bundle is minified and no maintained source/build pipeline or package manifest is currently present in the repository tree.
 
-### 2.2 Netlify data function
+### 2.2 Existing credential and session flow — confirmed from bundle
+
+The browser's initial startup requests all 12 collections in one `Promise.all`, including `users`, before a user is authenticated. The login component then searches the downloaded user array and compares `username` and `password` in browser JavaScript. The users management form also contains a `password` field. No use of `localStorage` or `sessionStorage` was found in the current bundle; the signed-in user appears to be held in application memory and is lost on reload.
+
+Consequences:
+- User credential values are sent to every browser that can retrieve the `users` collection, before login. This is a confirmed source-level critical design flaw; it is not evidence that a specific third party has accessed them.
+- Removing the fallback administrator did not fix credential disclosure or client-side authentication.
+- Do not simply remove the `users` collection from the initial load or change the login component alone: that would prevent all current users from signing in.
+- A safe migration needs account inventory, secure password reset/credential migration, stable user-ID mapping, role/site-scope preservation, and a tested staged cutover.
+
+The current bundle also defines a numeric role hierarchy for only five legacy role labels: `فني` (0), `مسؤول صيانة` (1), `مهندس صيانة` (2), `مدير الصيانة` (3), and `أدمن` (4). The approved six-role model includes `مشرف الصيانة`, which is absent from this hierarchy. This confirms a role-model mismatch in the inspected bundle; it does not establish the exact live user assignments.
+
+### 2.3 Netlify data function
 
 Files:
 - `maintenance-site/netlify/functions/data.js`
@@ -49,7 +61,7 @@ Observed behavior:
 - The actual impact depends on live Supabase grants/RLS and must not be overstated without read-only verification.
 - The duplicate `maintenance-site/data.js` is in the static publish directory according to `netlify.toml`; verify whether it is served as a static asset before changing or removing it. Do not remove it merely because it duplicates the function.
 
-### 2.3 Data collection inventory and narrow allowlist mitigation
+### 2.4 Data collection inventory and narrow allowlist mitigation
 
 The current browser bundle's initial load and collection-save call sites were inspected. The 12 collection keys in use are:
 
@@ -59,7 +71,7 @@ Both copies of the Netlify data handler now reject keys outside this exact set f
 
 **Important limitation:** this does not authenticate callers, authorize roles, isolate sites, or protect any of the 12 allowed collections from an unauthorized caller if the underlying database grants/RLS permit access. It is defense-in-depth only. If a future application version introduces a new collection, its key must be reviewed and deliberately added to the allowlist on both copies.
 
-### 2.4 Deployment configuration
+### 2.5 Deployment configuration
 
 File: `maintenance-site/netlify.toml`
 
@@ -67,13 +79,13 @@ File: `maintenance-site/netlify.toml`
 - Publish directory: `.` (the `maintenance-site` directory when deployed from that base)
 - This confirms the Netlify function path and means root-level files under the publish directory may be served statically.
 
-### 2.5 Historical source recovery
+### 2.6 Historical source recovery
 
 - Git history contains an earlier readable React/Babel application in `maintenance-site/index.html` at commit `f381a7b31eaf3d3bc1c5af490023186ecb11f9e8` (file blob `8856bf5d16752977c721ef37f5307cad89fbe3c6`).
 - The historical file loads React 18.2.0 and Babel Standalone 7.24.7 from CDNs and is not identical to the current React 19 minified `app.js`.
 - The historical file is a recovery/reference source, not a safe drop-in replacement. Do not restore it over the current application. Any source reconstruction must preserve all current behavior and be verified against the shipped bundle.
 
-### 2.6 Repository tooling
+### 2.7 Repository tooling
 
 - No `package.json` was found in the inspected repository tree.
 - No test suite or CI workflow was found in the inspected repository tree.
