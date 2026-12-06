@@ -1346,3 +1346,17 @@ Confirmed: project active on PostgreSQL 17.12; all 14 public tables exist and ar
 Also recorded the current Netlify handler boundary: key allowlist and array validation exist, but no end-user token/session verification, trusted role/site derivation, or atomic expected-version check exists; wildcard CORS remains. The API key in the handler is a publishable/public key, not a service-role secret. The missing authentication and site enforcement—not the public key's mere presence—are the security concerns.
 
 No test or production SQL writes, migrations, grants, policies, Auth changes, resets, or deployments were performed.
+
+## 43. Isolated verified-auth boundary prototype
+
+Added `maintenance-site/netlify/functions/lib/auth-boundary.js` and `maintenance-site/test/auth-boundary.test.js`.
+
+The helper requires two injected server-side dependencies:
+- `verifyAccessToken(token)`, which must verify the bearer token with Supabase Auth rather than decode an unverified JWT locally;
+- `resolvePrincipal(authSubject)`, which must resolve the existing business user, active state, approved role, and site memberships from trusted server-side records.
+
+The helper rejects missing/malformed/invalid tokens, resolver failures, unmapped subjects, Auth-subject mismatches, disabled accounts, unknown roles, and malformed site membership. It returns only the minimum actor context and deliberately ignores request-body identity/role/site claims. It never returns the bearer token, email, password fields, or raw JWT claims.
+
+The module is **not connected to the live data handler**. The current test project has no Auth users or mapping records, so the callbacks are dependency-injected in unit tests; no real token, account, or database query was used. A future implementation must use the actual Supabase Auth user-verification endpoint/client and a reviewed trusted mapping store, then pass integration and negative tests before any handler rollout.
+
+The test suite is included by the existing GitHub Actions glob `maintenance-site/test/*.test.js`. The latest commit's push and PR workflows have completed the syntax-check and test command successfully; final run status is being checked before declaring CI green.
