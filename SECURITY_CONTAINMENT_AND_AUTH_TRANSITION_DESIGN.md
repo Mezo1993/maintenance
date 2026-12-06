@@ -1276,3 +1276,30 @@ The history validator now rejects:
 Added a regression test for forged approval, rejected receipt, reversed event time, and altered completion version. GitHub Actions Push run `47663340490` and PR run `47663342992` both completed successfully on commit `fea6a01c7ac497956aae24da26b7e3d90296bd69`. The workflow also passed `node --check maintenance-site/app.js`.
 
 **Limitations:** this remains a pure design/test reference and is not wired to the application, Netlify endpoint, Supabase, or RLS. Role names stored in events are not cryptographic proof of actor identity or site membership; a future server implementation must derive actors and memberships from verified authentication and trusted records, and must persist lifecycle transitions atomically. No production data, SQL, permissions, deployment, or merge changed.
+
+## 38. Authentication scope and account reconciliation readiness — 2026-12-06
+
+### 38.1 Policy prototype correction
+
+Review of the design-stage authorization helper found that its common site-scope guard also required a resource site for global system-administration actions. That would incorrectly block a system administrator with no operational site assignment from managing global roles/security settings or global account profiles.
+
+The prototype now treats `USER_ROLE_MANAGE` and `SECURITY_MANAGE` as global actions (still granted only to `مدير النظام` by the role matrix), and permits `مدير النظام` to manage account profiles globally. `مدير الصيانة` account management remains site-scoped. Operational reads and writes remain site-scoped, including system-administrator work-order visibility unless explicit site membership is supplied.
+
+Regression tests cover global administrator actions with an empty operational site list and verify that maintenance-manager account management remains site-scoped. This is a correction to the isolated reference policy, not a production authorization change.
+
+### 38.2 Account mapping register
+
+Added `AUTH_ACCOUNT_RECONCILIATION_TEMPLATE.md`. It provides nine blank slots corresponding only to the previously observed count of nine legacy application-user records. It contains no usernames, IDs, password fields, hashes, recovery secrets, or actual user values.
+
+The register requires independent identity and recovery-channel verification, explicit active/disabled decisions, one of the six approved role names, primary and additional site memberships, one-to-one Auth UUID mapping, owner approval, and a blocked state for unresolved accounts. It prohibits fuzzy role mapping, username-only identity matching, automatic account merging, and copying credentials into the register.
+
+### 38.3 Current blockers remain
+
+- Supabase Auth had zero users/identities/sessions at the last metadata-only production inspection.
+- The live browser application still loads the legacy user collection before login.
+- The Netlify data endpoint still accepts collection GET/POST without verifying an end-user session, role, or site scope.
+- Legacy role/site values have not been read or reconciled account-by-account in this phase.
+- No recovery-channel verification or one-to-one Auth mapping exists yet.
+- Production RLS remains disabled across the 14 public tables at the last verified inspection.
+
+No account values were read in this task. No Auth user was created, invited, disabled, or modified. No password or role/site assignment changed. No SQL, RLS, grants, production endpoint, deployment, merge, or data migration was executed.
