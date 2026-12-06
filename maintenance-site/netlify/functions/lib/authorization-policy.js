@@ -138,7 +138,8 @@ function authorize({ actor, action, resourceSiteIds = [], assignedToUserId } = {
   // Assignment must be resolved by the trusted server, never from client claims.
   if (actor.role === ROLE.TECHNICIAN &&
       [ACTION.WORK_ORDER_READ, ACTION.WORK_ORDER_EXECUTE, ACTION.TECHNICAL_UPDATE,
-        ACTION.WORK_ORDER_TECHNICAL_COMPLETE, ACTION.PM_EXECUTE].includes(action) &&
+        ACTION.WORK_ORDER_WAIT_RECORD, ACTION.WORK_ORDER_TECHNICAL_COMPLETE,
+        ACTION.PM_EXECUTE].includes(action) &&
       assignedToUserId !== actor.userId) {
     return { allowed: false, reason: "not_assigned_to_actor" };
   }
