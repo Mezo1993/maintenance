@@ -1,0 +1,31 @@
+name: Data function tests
+
+on:
+  pull_request:
+    paths:
+      - "maintenance-site/netlify/functions/data.js"
+      - "maintenance-site/test/**"
+      - ".github/workflows/data-function-tests.yml"
+  push:
+    branches:
+      - maintenance/security-remediation-2026-12-06
+    paths:
+      - "maintenance-site/netlify/functions/data.js"
+      - "maintenance-site/test/**"
+      - ".github/workflows/data-function-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  data-function:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run isolated data-function tests
+        run: node --test maintenance-site/test/data-function.test.js
