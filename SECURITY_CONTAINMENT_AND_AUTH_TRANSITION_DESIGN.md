@@ -1388,3 +1388,11 @@ Added the pure design-stage helper `maintenance-site/netlify/functions/lib/versi
 The design specifies a server-side transaction that authenticates/authorizes, locks the collection version, checks idempotency, compares expected version, writes the value and increments version, records operation metadata, and commits atomically. It also defines a staged immutable image upload + parent-reference commit workflow and orphan/broken-reference reconciliation without automatic deletion.
 
 No SQL, schema, RPC, trigger, endpoint, browser bundle, image, data, storage, deployment, or production/test write was performed.
+
+## 47. Online migration and cutover strategy
+
+Added `ONLINE_DATA_MIGRATION_AND_CUTOVER_PLAN.md` to address continued writes while the live system is being migrated. The plan keeps `app_storage` authoritative, establishes a read-only baseline, requires atomic per-key version/change markers before online copying, copies into additive shadow targets, catches up dirty keys while users continue working, compares shadow reads, and uses an explicit cutover barrier. Rollback must reconcile writes made after cutover; restoring an old backup is not an acceptable rollback if it loses newer user changes.
+
+The plan explicitly retains all current collection/image keys, IDs, references, and image bytes; preserves unknown fields until mapped; prohibits copying from empty normalized tables as the source; and requires no unresolved marker, relationship, or image reference before cutover.
+
+No data was copied and no source or target database changes were made.
