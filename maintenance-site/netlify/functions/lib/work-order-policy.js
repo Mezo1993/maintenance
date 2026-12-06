@@ -196,7 +196,7 @@ function reopenWorkOrder({ actor, workOrder, reason, reopenedAt, resourceSiteIds
       status: "approved",
       currentCycleNumber: newCycleNumber,
       closure: null,
-      cycles: [...previousCycles, closedCycle, newCycle],
+      cycles: [...closedCycles, newCycle],
     },
   };
 }
