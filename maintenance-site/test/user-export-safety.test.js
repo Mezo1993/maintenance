@@ -39,5 +39,5 @@ test("clipboard export applies the sanitizer and does not claim to export passwo
   const end = appSource.indexOf("function ", start + 15);
   const component = appSource.slice(start, end);
   assert.ok(component.includes("users:safeUserExport(u)"));
-  assert.ok(component.includes("كلمات المرور"));
+  assert.ok(component.includes("\\u0643\\u0644\\u0645\\u0627\\u062A \\u0627\\u0644\\u0645\\u0631\\u0648\\u0631"));
 });
