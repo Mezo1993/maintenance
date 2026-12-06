@@ -93,7 +93,7 @@ function approveTransfer({ transfer, actor, at } = {}) {
 
   return {
     ok: true,
-    transfer: appendEvent({ ...transfer }, "approved", actor, at),
+    transfer: appendEvent({ ...transfer, status: "approved" }, "approved", actor, at),
   };
 }
 
