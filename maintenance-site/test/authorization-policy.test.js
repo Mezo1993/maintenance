@@ -180,7 +180,14 @@ test("priority reporting, recommendation, setting, and critical approval follow 
 });
 
 test("work-order waiting and technical completion follow role and assignment boundaries", () => {
-  assert.equal(allowed(ROLE.TECHNICIAN, ACTION.WORK_ORDER_WAIT_RECORD), true);
+  assert.equal(authorize({
+    actor: actor(ROLE.TECHNICIAN), action: ACTION.WORK_ORDER_WAIT_RECORD,
+    resourceSiteIds: ["SITE-A"], assignedToUserId: "U-1",
+  }).allowed, true);
+  assert.equal(authorize({
+    actor: actor(ROLE.TECHNICIAN), action: ACTION.WORK_ORDER_WAIT_RECORD,
+    resourceSiteIds: ["SITE-A"], assignedToUserId: "U-2",
+  }).allowed, false);
   assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.WORK_ORDER_WAIT_REVIEW), true);
   assert.equal(authorize({
     actor: actor(ROLE.TECHNICIAN), action: ACTION.WORK_ORDER_TECHNICAL_COMPLETE,
