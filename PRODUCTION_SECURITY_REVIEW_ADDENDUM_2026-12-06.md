@@ -203,3 +203,37 @@ The timestamps show ongoing production writes: `activitylog`, `invoices`, and `s
 This was an aggregate-only SELECT review. No writes, locks, exports, payload reads, migrations, or deployment actions were performed.
 
 Before any future data migration, design a concurrency-safe snapshot/delta or transactional cutover method. A one-time export of whole JSON arrays is insufficient because production writes may continue during extraction and can be overwritten by a stale full-array save. The isolated validation must include dynamic image keys and byte-for-byte or cryptographic payload parity, while keeping the production app online. No production migration is authorized by this finding.
+
+
+### 9.9 Browser authentication and collection-loading code trace
+
+A read-only source inspection of the current branch's deployed browser bundle (`maintenance-site/app.js`) traced the login and startup flow:
+
+1. On application startup, the browser issues parallel GET requests for all 12 allowlisted collections, including `users`, before the login screen is shown.
+2. The login component compares the entered username and password directly against `users` records in browser memory (`username === input` and `password === input`). This is client-side authentication, not a trusted server authentication boundary.
+3. The complete users collection is therefore delivered to an unauthenticated browser as part of normal startup. The code's users management UI also includes a password field in its user form definition.
+4. The Netlify data function does not validate a session or JWT and accepts GET/POST for every allowlisted key. It forwards the request using a publishable key. Its allowlist limits key names but does not establish who is making the request or what site/operation they may access.
+5. The browser save helper performs a read-before-write comparison for ordinary saves, then POSTs the entire array. This is a best-effort stale-state guard, not an atomic compare-and-swap: two clients can both read the same version, both pass the comparison, and the later full-array POST can overwrite the earlier write. The special bypass flag skips the pre-write comparison for selected flows.
+6. The browser's post-write verification compares array length, not a server-side version token or full persisted content. Equal-length but different content is not detected by that check.
+
+**Classification:** confirmed critical architectural defects in the inspected branch code; this is not evidence that a particular account or record has been accessed by an attacker. The code trace did not make live unauthenticated requests or retrieve user/password payloads.
+
+**Immediate implication:** the previous branch hardening (removing the hardcoded fallback account and validating allowed storage keys) is only a narrow containment improvement. It does not make the application authenticated or site-isolated. Do not describe the current branch as a completed security fix and do not deploy it as such.
+
+### 9.10 Required compatibility-bridge sequencing
+
+The safest next implementation step is not a UI-only login change or a direct Supabase Auth cutover. Build a separately testable server-side bridge that can:
+
+- authenticate a user before returning any application collection;
+- return a minimal safe user profile, never the full user/password collection;
+- derive role and site assignments from trusted server-side records, not request parameters;
+- enforce per-operation and per-site authorization before reads and writes;
+- preserve legacy IDs and existing data while account mapping is reconciled;
+- introduce versioned/atomic mutation semantics (or record-level operations) so concurrent clients cannot overwrite an entire stale collection;
+- keep a narrowly controlled, temporary compatibility path for existing sessions/workflows during isolated testing.
+
+The current normalized `users` table has one row and Supabase Auth has zero users at the last production check, so neither is ready to replace the nine legacy application users without an explicit reconciliation and account-activation plan. No account data was read for this code trace.
+
+### 9.11 Code-review safety and scope
+
+This was a read-only GitHub source inspection. No application code was changed in this section, and no production endpoint was called. The next code changes should be limited to isolated bridge prototypes and tests on this branch, with no production credentials, live data, merge, or deployment. The existing production browser application must remain untouched until a separately approved rollout plan exists.
