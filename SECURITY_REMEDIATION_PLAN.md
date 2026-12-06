@@ -88,7 +88,7 @@ File: `maintenance-site/netlify.toml`
 ### 2.7 Repository tooling
 
 - No `package.json` was found in the inspected repository tree.
-- No test suite or CI workflow was found in the inspected repository tree.
+- The baseline `main` tree had no test suite or CI workflow. This remediation branch now adds a focused Node test suite and a read-only GitHub Actions workflow; it does not yet establish a full application build/test pipeline.
 - Do not introduce a framework/build migration as part of the security patch without a separate compatibility assessment.
 
 ## 3. Isolated data-function test harness
@@ -113,9 +113,9 @@ Commit: `3e49622ba91aba77183600c0167602c41ec054ce` and `8d832c8f9191449493764b5f
 - A static scan of the resulting bundle found zero occurrences of `username:"admin",password:"admin123"`.
 - No browser runtime test has yet been run. This mitigation is not sufficient to secure authentication and must not be treated as a complete fix.
 
-## 4. Required target architecture (design; not implemented)
+## 5. Required target architecture (design; not implemented)
 
-### 4.1 Authentication
+### 5.1 Authentication
 
 - Use a supported server-verified identity/session mechanism.
 - Password verification must occur in the trusted authentication provider, never by downloading password values/hashes to the browser.
@@ -124,7 +124,7 @@ Commit: `3e49622ba91aba77183600c0167602c41ec054ce` and `8d832c8f9191449493764b5f
 - Session revocation and disabled-user behavior must be tested.
 - Do not silently migrate current users or reset passwords. Inventory the existing account model first and design a staged account-linking process that preserves user IDs and role/site assignments.
 
-### 4.2 Authorization
+### 5.2 Authorization
 
 - Enforce authorization on the server and in database RLS; UI visibility is not a security boundary.
 - Derive the actor identity from the verified session, never from caller-supplied `user_id`, `role`, or `site_id`.
@@ -139,7 +139,7 @@ Commit: `3e49622ba91aba77183600c0167602c41ec054ce` and `8d832c8f9191449493764b5f
   6. مسؤول الصيانة
 - Preserve the approved work-order, transfer, stock-adjustment, and user-administration boundaries in `MAINTENANCE_SYSTEM_MASTER.md` and validate them against the live schema before implementation.
 
-### 4.3 Data API
+### 5.3 Data API
 
 - Replace arbitrary-key arbitrary-array access with a typed, allowlisted operation contract.
 - Validate request size, shape, IDs, relationships, allowed state transitions, and site scope.
@@ -148,7 +148,7 @@ Commit: `3e49622ba91aba77183600c0167602c41ec054ce` and `8d832c8f9191449493764b5f
 - Return minimal safe errors; never echo database internals or secrets.
 - CORS should allow only verified application origins; CORS is defense-in-depth, not authentication.
 
-### 4.4 Database and RLS
+### 5.4 Database and RLS
 
 Before any schema/security change:
 1. Capture a fresh read-only inventory of production schema, constraints, indexes, grants, RLS flags/policies, functions, triggers, and storage policies.
@@ -157,16 +157,6 @@ Before any schema/security change:
 4. Design policies against actual tables and actual relationships.
 5. Test anonymous denial, authenticated allowed paths, cross-site denial, role-specific denial, and concurrent writes in an isolated environment.
 6. Prepare additive migration and rollback scripts, review them, and obtain explicit approval before execution.
-
-## 5. Added isolated data-function regression tests
-
-Files:
-- `maintenance-site/test/data-function.test.js`
-- `.github/workflows/data-function-tests.yml`
-
-Seven Node built-in tests were added with mocked HTTPS requests; they do not contact Supabase and do not need credentials. They cover OPTIONS, unsupported collection rejection for GET/POST, UTF-8 Arabic GET response, valid POST payload construction, non-array POST rejection, and unsupported HTTP methods.
-
-The workflow is configured for pull requests and pushes to the remediation branch, with read-only repository permissions and Node.js 22. The workflow definition and test source were re-read from the branch. **Execution is not yet verified:** GitHub returned no workflow run for the latest commit at the time of inspection, so these tests must not be described as passed. A runtime run is still required before treating the handler patch as tested.
 
 ## 6. Mandatory security test matrix
 
@@ -188,7 +178,7 @@ The workflow is configured for pull requests and pushes to the remediation branc
 
 1. **Completed (narrow mitigation):** remove hard-coded fallback administrator creation.
 2. **Current:** document architecture, duplicate deployment files, and repository tooling constraints.
-3. **Partially completed, code-only:** added isolated Node regression tests and a read-only GitHub Actions workflow for the data handler; execution remains unverified. Establish a maintainable source/build path only after verifying the original bundle/source correspondence.
+3. **Completed, narrow verification only:** the focused data-function Node test suite and read-only GitHub Actions workflow passed in run `47646993537` for PR commit `ac47458bd281dd74f022e738e64dadc2b1a2d1a6`. This does not test authentication, RLS, site isolation, the browser app, or production. Establish a maintainable source/build path only after verifying the original bundle/source correspondence.
 4. **Next, design:** specify server-verified authentication and a compatibility bridge for current users.
 5. **Next, isolated environment:** implement and test the auth bridge and typed API against a non-production copy.
 6. **Next, isolated database:** implement and test RLS/authorization against a verified schema snapshot.
@@ -200,7 +190,7 @@ The workflow is configured for pull requests and pushes to the remediation branc
 - Live production schema, grants, RLS policies, user table semantics, and storage policies have not been freshly verified in this branch.
 - Existing password handling and account lifecycle are not yet mapped sufficiently to migrate users safely.
 - No isolated test deployment or browser runtime test has been executed from this GitHub-only workflow.
-- No automated test/build pipeline exists in the inspected repository tree.
+- No full application build/test pipeline exists yet; the new CI covers only the isolated data-function contract.
 - The publish domain/origin allowlist has not been verified.
 - The static duplicate data file's live serving behavior has not been tested.
 - Therefore, do not replace the data function with an assumed Supabase Auth implementation, do not change RLS/grants, and do not deploy.
@@ -211,4 +201,6 @@ The workflow is configured for pull requests and pushes to the remediation branc
 |---|---|---|---|
 | 2026-12-06 | Created isolated remediation branch | GitHub branch `maintenance/security-remediation-2026-12-06` | None |
 | 2026-12-06 | Removed fallback administrator from both load paths | Commits `3e49622`, `8d832c8`; static scan | None; branch only |
+| 2026-12-06 | Added allowlist validation to both data-function copies | PR #1 diff; focused GET/POST rejection tests | None; branch only |
+| 2026-12-06 | Added isolated data-function tests and GitHub Actions workflow | Run `47646993537` passed for PR commit `ac47458` | None; branch only |
 | 2026-12-06 | Opened draft PR #1 | GitHub PR #1 | None; not merged |
