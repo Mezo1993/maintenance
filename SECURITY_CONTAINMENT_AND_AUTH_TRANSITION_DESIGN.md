@@ -215,3 +215,17 @@ Requires a separate explicit approval. Use a small, reversible deployment with m
 This document is design only. No production SQL, DDL, DML, GRANT, REVOKE, RLS changes, event-trigger changes, user changes, password changes, Auth provisioning, Netlify secret changes, merge, deployment, restore, or data migration has been performed or authorized by this document.
 
 The existing `app_storage` data and historical files must remain intact. Any execution phase requires a separate, explicit approval describing the exact operation, target environment, affected objects, expected user impact, validation, and rollback.
+
+
+## 10. Isolated authorization-policy reference prototype (2026-12-06)
+
+Two branch-only files were added as a design/test artifact:
+
+- `maintenance-site/netlify/functions/lib/authorization-policy.js`
+- `maintenance-site/test/authorization-policy.test.js`
+
+The reference helper expresses the six approved Arabic role names and a deliberately small action matrix for work-order read/open/close/reopen/assignment/execution, request management, user-role administration, security administration, transfer approval, and inventory-adjustment approval. It fails closed for malformed actor context, unknown roles/actions, missing resource site scope, out-of-scope sites, and technicians not assigned to the work order. Cross-site approval requires explicit actor assignment to every involved site.
+
+The helper is **not imported by the live data function, not wired to any route, and not an authentication implementation**. Its actor object must only be created by a future server component after verifying a signed identity and loading current trusted role/site assignments. It must never be populated from request-body claims. The prototype does not yet encode every business workflow or every field-level rule; it is a focused first policy slice.
+
+The CI workflow was expanded to run every test file under `maintenance-site/test/*.test.js`, including the existing data-function suite and the new policy tests. The workflow result must be checked before claiming the new tests pass. No production files, Supabase permissions, user accounts, RLS policies, Netlify deployment, or main branch were changed.
