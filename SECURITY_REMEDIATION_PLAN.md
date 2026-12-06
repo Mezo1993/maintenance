@@ -224,6 +224,17 @@ Read-only schema and metadata inspection found:
 - No Supabase Edge Functions were listed in the production project.
 - The Security Advisor also reported 18 unindexed foreign keys (performance INFO findings); these are recorded for later workload-aware review and are not being changed now.
 
+### Application data versus normalized relational tables
+
+A second aggregate-only query compared row counts in `public.app_storage` with the normalized relational tables. It did not read any JSON values or account credentials.
+
+- The `app_storage` arrays currently contain: equipment 967, preventive plans 212, work orders 30, purchase requests 24, spare parts 97, invoices 51, transfers 5, activity log 109, users 9, roles 4, and sites 17.
+- The corresponding normalized tables currently contain: equipment 0, preventive plans 0, work orders 0, purchase requests 0, spare parts 0, invoices have no corresponding normalized invoice table in the inspected public schema, transfers 0, users 1, roles 4, and sites 1.
+- The relational `roles` catalog currently contains only four legacy role labels: مدير الصيانة، مهندس صيانة، مسؤول صيانة، فني. The approved six-role model is not represented in this catalog as inspected.
+- The normalized `users` table has one active account assignment in role_id 1 and site_id 1. The separate application `users` array contains nine records; no user details, names, or password fields were read.
+
+This confirms that the active application dataset is primarily stored in JSON arrays in `app_storage`, while the relational schema is incomplete or not yet populated in parallel. A migration must therefore preserve and reconcile the live arrays and their per-record image keys; copying only normalized tables would omit most current operational records. The 17 application site records also differ from the single relational site row. Do not infer the exact mapping or modify either representation until a field-level, ID-preserving reconciliation is designed and verified.
+
 ### Security interpretation
 
 The combination of disabled RLS and broad `anon`/ `authenticated` table privileges is a confirmed high/critical exposure condition at the database authorization layer. It means these database roles are not constrained by row policies on the 14 public tables. This inspection did not perform an anonymous HTTP/API request or retrieve user/credential rows, so it does not claim that a specific unauthorized party accessed data. A safe, separately authorized runtime verification should be performed only after a containment and continuity plan is approved.
