@@ -503,3 +503,24 @@ Supabase Auth was found empty at the last read-only production inventory (0 user
 - No SQL DDL/DML, migration, account provisioning, password reset, deployment, merge, or credential deletion was performed.
 
 **Decision:** continue with design and isolated tests only. The existing login must not be abruptly disabled because it would lock out active users. The target is server-verified authentication plus trusted authorization, introduced incrementally and account-by-account.
+
+
+### 14.6 User-administration UI compatibility and credential exposure
+
+Read-only static inspection of the current branch's shipped `maintenance-site/app.js` confirms:
+- The login component searches the browser-loaded `users` array and compares `username` and `password` locally.
+- The user-management generic table is configured for the `users` collection and exposes `username`, `full_name`, `role_name`, and `site_id` columns.
+- Its editor field definition includes a `password` field alongside profile, role, and site fields. This is consistent with the existing legacy data shape; it is not an acceptable target design for credential administration.
+- Role options are supplied by the existing legacy UI role list and the authorization UI continues to use numeric role levels. The approved six-role model is not yet represented as a complete, explicit user-administration policy in the shipped UI.
+- The table's generic editor is configured with `canEdit: true`; the generic CRUD component must therefore be reviewed as a whole for who can reach the users section, whether account disable/archive is supported, and whether any delete callback can remove user records. This static inspection alone does not establish which live users can access those controls.
+
+Required target behavior (design only):
+1. Never return passwords, password hashes, recovery secrets, or activation tokens to the browser; remove password from all user profile/list/editor payloads.
+2. Password creation/reset must use a trusted authentication provider's invite, recovery, or password-update flow; never read or display an existing password.
+3. Preserve the approved split: system administrator and maintenance manager may create/edit profile/disable accounts; only system administrator may change roles/permissions, issue activation tokens, and manage general security/session controls. Neither may view credentials.
+4. Replace generic user deletion with reversible account deactivation and auditable reactivation; preserve stable user IDs and historical references.
+5. Represent the six approved role names explicitly. Do not infer authorization from numeric role rank or allow unknown role labels to fall back to technician.
+6. Resolve and verify each user's canonical site membership before changing any mapping. Duplicate display names and unmatched values remain unresolved; never map by display name alone.
+7. Enforce all actions in the server after validating the Auth identity and loading trusted role/site membership. UI visibility is supplementary only.
+
+No user record, password, role, site assignment, production function, database permission, or deployment was changed during this inspection. This section documents code-level findings and a design target; it is not a claim that the target controls are implemented.
