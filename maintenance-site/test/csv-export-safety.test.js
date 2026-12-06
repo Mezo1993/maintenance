@@ -40,3 +40,23 @@ test("the CSV builder applies the safety helper to exported headers and data cel
   assert.ok(csvBuilder.includes("safeCsvCell(No(u,n))"));
   assert.ok(csvBuilder.includes(".join(`\\r\\n`)"));
 });
+
+
+test("the actual CSV builder emits formula-safe cells with UTF-8 BOM and CRLF rows", () => {
+  const start = appSource.indexOf("function V0(");
+  const end = appSource.indexOf("function K0(", start);
+  const csvSource = appSource.slice(start, end);
+  const buildCsv = vm.runInNewContext(`${helperSource}
+    function No(column, row) { const value = column.text ? column.text(row) : row[column.key]; return value == null ? "" : value; }
+    ${csvSource}
+    V0
+  `);
+  const output = buildCsv([{ label: "Asset", key: "asset" }], [
+    { asset: "=1+1" },
+    { asset: "Normal" },
+  ]);
+  assert.ok(output.startsWith("\\uFEFF"));
+  assert.ok(output.includes("\\r\\n"));
+  assert.ok(output.includes("\"'=1+1\""));
+  assert.ok(output.includes("\"Normal\""));
+});
