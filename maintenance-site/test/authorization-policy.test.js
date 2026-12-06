@@ -341,7 +341,12 @@ test("technician may read and technically update only assigned work orders", () 
 
 
 test("spare-part usage is restricted to technicians within their assigned site", () => {
-  assert.equal(allowed(ROLE.TECHNICIAN, ACTION.SPARE_PART_USE), true);
+  assert.deepEqual(authorize({
+    actor: actor(ROLE.TECHNICIAN, ["SITE-A"], "TECH-1"),
+    action: ACTION.SPARE_PART_USE,
+    resourceSiteIds: ["SITE-A"],
+    assignedToUserId: "TECH-1",
+  }), { allowed: true, reason: "allowed" });
   for (const role of [
     ROLE.SYSTEM_ADMIN, ROLE.MAINTENANCE_MANAGER, ROLE.MAINTENANCE_ENGINEER,
     ROLE.MAINTENANCE_SUPERVISOR, ROLE.MAINTENANCE_OFFICER,
