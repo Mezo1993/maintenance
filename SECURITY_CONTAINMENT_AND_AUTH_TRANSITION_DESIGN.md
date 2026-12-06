@@ -1215,3 +1215,41 @@ This does not create archive/retire/cancel workflows, does not remove every poss
 Added `maintenance-site/test/generic-delete-safety.test.js` to verify that the actual generic table component no longer renders the destructive control and still retains Edit.
 
 Latest test-bearing commit `fdcb0cda1a6bb6885ec363d3e08f6ad4afe4dad0` passed Push run [47662410853](https://github.com/Mezo1993/maintenance/actions/runs/47662410853): **69 passed, 0 failed**, including the shipped bundle syntax check.
+
+
+## 36. Fresh production read-only revalidation (2026-12-06)
+
+**Method:** Supabase project metadata, Security Advisor, table inventory, and SELECT-only aggregate/metadata queries. No application payloads, names, credentials, image bytes, or business-record field values were read. No SQL writes, DDL, DML, GRANT/REVOKE, function invocation, or production configuration changes were performed.
+
+### 36.1 Production status and live data location
+
+- Production project `ccypshhswmzsyevprzyt` reports `ACTIVE_HEALTHY`, PostgreSQL 17.6.1.
+- `public.app_storage`: **56 rows**, all JSON arrays. Latest metadata inventory remains 11 collection keys plus 45 separate image keys.
+- Collection item counts remain: equipment 967; PM plans 212; work orders 30; spare parts 97; invoices 51; purchase requests 24; sites 17; transfers 5; users 9; roles 4; activity log 109.
+- Image keys: 42 invoice images and 3 spare-part images; each image key contains one array item. Payloads were not read.
+- Normalized tables remain largely empty: `public.equipment`, `work_orders`, `preventive_maintenance_plans`, `spare_parts`, `purchase_requests`, and `equipment_transfers` each count 0. `public.users` count 1, `public.sites` count 1, `public.roles` count 4.
+- Supabase Auth remains unused at this snapshot: `auth.users`, `auth.identities`, and `auth.sessions` each count 0.
+- These counts confirm that the current operational dataset remains in `app_storage`; do not migrate from normalized tables alone or seed over the existing collections.
+
+### 36.2 Current RLS and table grants
+
+- Security Advisor again reports **14 critical RLS-disabled findings** across all 14 public tables.
+- Direct catalog inspection confirms `relrowsecurity=false` and `relforcerowsecurity=false` for every public table.
+- `anon` and `authenticated` each retain seven table privileges on every one of the 14 public tables: SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, and TRIGGER (196 role/table/privilege entries total).
+- This is a confirmed high-severity configuration exposure. It is not proof that a particular attacker accessed or altered data. Do not apply the Advisor's blanket ENABLE RLS SQL: without complete tested policies it could block the live application. Any containment requires a separately approved, table-by-table policy and access transition.
+
+### 36.3 SECURITY DEFINER event-trigger function warning
+
+Fresh Security Advisor output now explicitly reports `public.rls_auto_enable()` as callable by `anon` and `authenticated` through the PostgREST RPC route. Read-only catalog inspection confirms:
+
+- Function return type: `event_trigger`.
+- `SECURITY DEFINER`, owner `postgres`, fixed `search_path=pg_catalog`.
+- ACL contains EXECUTE for PUBLIC, `anon`, `authenticated`, `service_role`, and `postgres`.
+- Active event trigger `ensure_rls` invokes this function on `ddl_command_end` for `CREATE TABLE`, `CREATE TABLE AS`, and `SELECT INTO`.
+- Function body enables RLS on newly created public tables and logs failures; it does not create policies and does not retroactively enable RLS on the 14 existing tables.
+
+**Classification:** Confirmed excessive EXECUTE grants and a Security Advisor RPC exposure warning. A successful direct PostgREST invocation was **not** tested; do not infer successful exploitation from the warning alone. The function was not invoked. Its event-trigger-only return type and invocation semantics require careful validation before selecting the least disruptive containment. Do not drop/replace the function or event trigger, and do not revoke privileges without explicit approval and a tested plan.
+
+### 36.4 Operational decision
+
+The production security blockers remain unresolved and unchanged. The branch-only UI/export containment does not protect the live deployment until separately approved and deployed. Preserve `app_storage` and all 45 image keys. The next production-security step is a reviewed, reversible containment proposal covering the unauthenticated Netlify endpoint, public table grants/RLS, and `rls_auto_enable()`, with exact rollback and application-compatibility tests. No such production step is authorized by this read-only audit.
