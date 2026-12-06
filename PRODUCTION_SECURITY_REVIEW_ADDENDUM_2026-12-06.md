@@ -148,3 +148,16 @@ All SQL statements in this verification were SELECT-only. No anonymous runtime p
 ### 9.5 Current branch test status
 
 The current branch contains an expanded isolated Node test suite (14 test cases in the checked file). The earlier green Actions run predates the expanded suite and must not be treated as current verification. This addendum update is included in the workflow's path filters and should trigger a fresh pull-request Actions run; report its actual result before claiming the current suite passes.
+
+
+### 9.6 Supabase Auth baseline
+
+A separate aggregate-only SELECT returned:
+
+- `auth.users`: 0 rows
+- `auth.identities`: 0 rows
+- `auth.sessions`: 0 rows
+
+No Auth user, identity, or session records were read. This confirms that the current production application accounts are not represented in Supabase Auth at the time of this check. The legacy application account collection remains in `app_storage`; the normalized `public.users` table has one row, while the aggregate `app_storage` collection inventory records nine application users. Do not assume these are directly mappable without a controlled ID/role/site reconciliation.
+
+**Migration consequence:** enabling a Supabase Auth-only login path now would not authenticate the existing application users. Account provisioning, secure activation/reset, stable ID mapping, role/site mapping, and a staged compatibility bridge are prerequisites. No Auth account was created or modified.
