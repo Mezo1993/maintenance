@@ -1,0 +1,112 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const https = require("node:https");
+const { EventEmitter } = require("node:events");
+
+const { handler } = require("../netlify/functions/data.js");
+
+function withMockedHttps(statusCode, responseBody, run) {
+  const originalRequest = https.request;
+  let captured = null;
+  https.request = (options, callback) => {
+    captured = { options, body: "" };
+    const req = new EventEmitter();
+    req.setTimeout = () => req;
+    req.write = (chunk) => { captured.body += chunk; };
+    req.end = () => {
+      const res = new EventEmitter();
+      res.statusCode = statusCode;
+      callback(res);
+      queueMicrotask(() => {
+        if (responseBody) res.emit("data", Buffer.from(responseBody, "utf8"));
+        res.emit("end");
+      });
+    };
+    return req;
+  };
+
+  return Promise.resolve()
+    .then(() => run(() => captured))
+    .finally(() => { https.request = originalRequest; });
+}
+
+function event(method, { key, body } = {}) {
+  return {
+    httpMethod: method,
+    queryStringParameters: key === undefined ? {} : { key },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  };
+}
+
+test("OPTIONS preflight returns without contacting Supabase", async () => {
+  await withMockedHttps(200, "", async (getRequest) => {
+    const result = await handler(event("OPTIONS"));
+    assert.equal(result.statusCode, 200);
+    assert.equal(getRequest(), null);
+  });
+});
+
+test("GET rejects a collection key outside the application allowlist", async () => {
+  await withMockedHttps(200, "[]", async (getRequest) => {
+    const result = await handler(event("GET", { key: "unrecognized_collection" }));
+    assert.equal(result.statusCode, 400);
+    assert.deepEqual(JSON.parse(result.body), { error: "unsupported key" });
+    assert.equal(getRequest(), null);
+  });
+});
+
+test("POST rejects a collection key outside the application allowlist", async () => {
+  await withMockedHttps(201, "", async (getRequest) => {
+    const result = await handler(event("POST", {
+      body: { key: "unrecognized_collection", value: [] },
+    }));
+    assert.equal(result.statusCode, 400);
+    assert.deepEqual(JSON.parse(result.body), { error: "unsupported key" });
+    assert.equal(getRequest(), null);
+  });
+});
+
+test("GET returns valid collection data and preserves Arabic UTF-8", async () => {
+  const payload = JSON.stringify([{ value: [{ label: "معدة اختبار" }], updated_at: "2026-12-06T00:00:00Z" }]);
+  await withMockedHttps(200, payload, async (getRequest) => {
+    const result = await handler(event("GET", { key: "equipment" }));
+    assert.equal(result.statusCode, 200);
+    assert.deepEqual(JSON.parse(result.body).value, [{ label: "معدة اختبار" }]);
+    assert.equal(JSON.parse(result.body).fn_version, 3);
+    assert.equal(getRequest().options.method, "GET");
+  });
+});
+
+test("POST accepts a known collection and sends the requested array", async () => {
+  await withMockedHttps(201, "", async (getRequest) => {
+    const value = [{ equipment_id: "EQ-001", name: "مضخة" }];
+    const result = await handler(event("POST", { body: { key: "equipment", value } }));
+    assert.equal(result.statusCode, 200);
+    assert.equal(JSON.parse(result.body).count, 1);
+    const request = getRequest();
+    assert.equal(request.options.method, "POST");
+    assert.deepEqual(JSON.parse(request.body).value, value);
+    assert.equal(JSON.parse(request.body).key, "equipment");
+  });
+});
+
+test("POST rejects non-array values before contacting Supabase", async () => {
+  await withMockedHttps(201, "", async (getRequest) => {
+    const result = await handler(event("POST", {
+      body: { key: "equipment", value: { unexpected: true } },
+    }));
+    assert.equal(result.statusCode, 400);
+    assert.deepEqual(JSON.parse(result.body), { error: "value must be an array" });
+    assert.equal(getRequest(), null);
+  });
+});
+
+test("unsupported HTTP methods return 405", async () => {
+  await withMockedHttps(200, "", async (getRequest) => {
+    const result = await handler(event("DELETE"));
+    assert.equal(result.statusCode, 405);
+    assert.equal(getRequest(), null);
+  });
+});
