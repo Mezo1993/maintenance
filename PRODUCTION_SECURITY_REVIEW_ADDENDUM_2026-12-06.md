@@ -95,3 +95,56 @@ No test-project writes, policies, migrations, or seed data were created during t
 A successful GitHub Actions run (`47647427620`) exists for the earlier branch commit `9dc6ee547c46e83ac8c17f5b198b46af15103201`. A subsequent comparison from that commit to the current branch shows later changes to both data-function copies and to `maintenance-site/test/data-function.test.js`. Therefore, the earlier green run **does not prove that the current expanded test suite passes**. The later commits in this continuation were documentation-only, but the code/test changes that occurred after the successful run still require a fresh CI run before the branch is considered verified.
 
 No manual production or test-project request was used to compensate for the missing CI evidence.
+
+
+## 9. Latest point-in-time verification — 2026-12-06 15:45 +03:00
+
+A further read-only verification was performed against production project `ccypshhswmzsyevprzyt`. It used metadata queries and exact aggregate row counts only; no business record contents, credentials, hashes, or image payloads were selected.
+
+### 9.1 Exact public table counts
+
+Exact `COUNT(*)` results at this inspection time:
+
+| Table | Rows |
+|---|---:|
+| `app_storage` | 56 |
+| `roles` | 4 |
+| `sites` | 1 |
+| `users` | 1 |
+| `attendance` | 0 |
+| `employees` | 0 |
+| `equipment` | 0 |
+| `equipment_transfers` | 0 |
+| `preventive_maintenance_plans` | 0 |
+| `purchase_requests` | 0 |
+| `spare_parts` | 0 |
+| `suppliers` | 0 |
+| `work_order_parts` | 0 |
+| `work_orders` | 0 |
+
+These are exact counts at the query time, not estimates. The live application dataset remains in the 56 `app_storage` rows; the empty normalized tables are not a source from which to reconstruct the operational application. Counts can change while production is live.
+
+### 9.2 RLS and grants re-confirmed
+
+The same query independently reconfirmed `relrowsecurity=false` and `relforcerowsecurity=false` on all 14 public tables.
+
+For both `anon` and `authenticated`, the current table grants include all seven privileges on every public table: `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`, `REFERENCES`, and `TRIGGER` (98 grant entries per role; 196 total). This is broader than ordinary CRUD. In particular, `TRUNCATE` is a high-impact destructive capability. No such operation was attempted or executed.
+
+The `public.rls_auto_enable()` metadata remains: SECURITY DEFINER, owner `postgres`, fixed `search_path=pg_catalog`, event-trigger return type, ACL includes PUBLIC/anon/authenticated/service_role, and enabled event trigger `ensure_rls`. This remains a hardening concern; direct external invocation through ordinary RPC is not established.
+
+### 9.3 Storage and deployment-adjacent database inventory
+
+- `storage.buckets` returned no rows.
+- `storage.objects` exact count returned 0.
+- This does not mean the application has no images: the current application stores image payloads in the JSON values of `app_storage` dynamic keys. Those payloads were not read.
+- Production Supabase Edge Functions inventory returned none.
+- Supabase migration history inventory returned no migration entries.
+- No changes were made to any of these objects.
+
+### 9.4 Scope and safety
+
+All SQL statements in this verification were SELECT-only. No anonymous runtime probing, business-row reads, DML, DDL, GRANT, REVOKE, RLS/policy change, function/event-trigger change, account operation, restore, merge, or deployment was performed.
+
+### 9.5 Current branch test status
+
+The current branch contains an expanded isolated Node test suite (14 test cases in the checked file). The earlier green Actions run predates the expanded suite and must not be treated as current verification. This addendum update is included in the workflow's path filters and should trigger a fresh pull-request Actions run; report its actual result before claiming the current suite passes.
