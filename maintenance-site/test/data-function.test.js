@@ -118,3 +118,28 @@ test("unsupported HTTP methods return 405", async () => {
     assert.equal(getRequest(), null);
   });
 });
+
+test("GET accepts existing per-record invoice and spare-part image keys", async () => {
+  await withMockedHttps(200, JSON.stringify([{ value: ["data:image/jpeg;base64,AA=="] }]), async (getRequest) => {
+    for (const key of ["invimg-INV-0KR76N1", "spimg-SP-2R9NKL5"]) {
+      const result = await handler(event("GET", { key }));
+      assert.equal(result.statusCode, 200);
+      assert.equal(getRequest().options.method, "GET");
+    }
+  });
+});
+
+test("POST accepts generated per-record image keys but rejects malformed image namespaces", async () => {
+  await withMockedHttps(201, "", async (getRequest) => {
+    for (const key of ["invimg-INV-0KR76N1", "spimg-SP-2R9NKL5"]) {
+      const result = await handler(event("POST", { body: { key, value: ["data:image/jpeg;base64,AA=="] } }));
+      assert.equal(result.statusCode, 200);
+      assert.equal(JSON.parse(getRequest().body).key, key);
+    }
+
+    for (const key of ["invimg-anything", "spimg-SP-../../x", "invimg-INV-TOO-LONG-123"]) {
+      const result = await handler(event("POST", { body: { key, value: [] } }));
+      assert.equal(result.statusCode, 400);
+    }
+  });
+});
