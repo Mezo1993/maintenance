@@ -274,3 +274,14 @@ A read-only inspection of `maintenance-site/app.js` on this branch confirms that
 The inspected work-order form configuration does not expose assigned technician, diagnosis/action, work performed, post-repair test, operational state, parts/labor evidence, closure actor, reopen reason, or cycle history. It also allows status selection in the generic form. This is a code-level observation of the shipped bundle, not a read of live work-order payloads.
 
 **Implication:** the new closure/reopen helper is intentionally a future policy reference, not a drop-in implementation. Integrating it directly into the existing generic editor would change the live data shape and status behavior, and could affect existing records. Before implementation, the current `app_storage.workorders` records must be inventoried by metadata/field-presence only, then a backward-compatible transition and compatibility tests designed. No work-order data was read or changed during this inspection.
+
+
+### 10.5 Production work-order field-presence inventory (read-only, 2026-12-06)
+
+A metadata-only `SELECT` expanded the existing `public.app_storage` row where `key = 'workorders'` and counted field presence across the 30 JSON objects. No business-field values, descriptions, identities, or timestamps were selected.
+
+All 30 objects contain: `wo_id`, `equipment_id`, `type`, `description`, `status`, `priority`, `opened_at`, `reported_by`, and `cost`.
+
+No object in this point-in-time sample contains: `closed_at`, `site_id`, `fault_category`, or an explicit technician-assignment field. The app bundle's editor configuration can create/use some of these fields in future edits, but they are not present in the current 30-record inventory.
+
+This is a field-presence snapshot, not a guarantee that records will remain unchanged; the application is live and writes may continue. Site scope may be derived through related equipment or other logic and must be traced before any data-model change. Do not backfill, rewrite, or infer missing values. Any future change must preserve the 30 existing records and concurrent new writes, and must first establish the actual site-resolution and authorization path.
