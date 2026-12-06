@@ -55,8 +55,8 @@ test("the actual CSV builder emits formula-safe cells with UTF-8 BOM and CRLF ro
     { asset: "=1+1" },
     { asset: "Normal" },
   ]);
-  assert.ok(output.startsWith("\\uFEFF"));
-  assert.ok(output.includes("\\r\\n"));
+  assert.ok(output.startsWith("\uFEFF"));
+  assert.ok(output.includes("\r\n"));
   assert.ok(output.includes("\"'=1+1\""));
   assert.ok(output.includes("\"Normal\""));
 });
