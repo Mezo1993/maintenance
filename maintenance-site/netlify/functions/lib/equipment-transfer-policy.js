@@ -32,15 +32,30 @@ function validTime(value) {
 }
 
 function validTransfer(transfer) {
-  return !!transfer && typeof transfer === "object" && !Array.isArray(transfer) &&
-    typeof transfer.transferId === "string" && transfer.transferId.trim() !== "" &&
-    typeof transfer.assetId === "string" && transfer.assetId.trim() !== "" &&
-    typeof transfer.fromSiteId === "string" && transfer.fromSiteId.trim() !== "" &&
-    typeof transfer.toSiteId === "string" && transfer.toSiteId.trim() !== "" &&
-    transfer.fromSiteId !== transfer.toSiteId &&
-    Number.isInteger(transfer.sourceAssetVersion) && transfer.sourceAssetVersion >= 0 &&
-    typeof transfer.reason === "string" && transfer.reason.trim() !== "" &&
-    Array.isArray(transfer.events) && transfer.events.length > 0;
+  if (!transfer || typeof transfer !== "object" || Array.isArray(transfer) ||
+      typeof transfer.transferId !== "string" || !transfer.transferId.trim() ||
+      typeof transfer.assetId !== "string" || !transfer.assetId.trim() ||
+      typeof transfer.fromSiteId !== "string" || !transfer.fromSiteId.trim() ||
+      typeof transfer.toSiteId !== "string" || !transfer.toSiteId.trim() ||
+      transfer.fromSiteId === transfer.toSiteId ||
+      !Number.isInteger(transfer.sourceAssetVersion) || transfer.sourceAssetVersion < 0 ||
+      typeof transfer.reason !== "string" || !transfer.reason.trim() ||
+      !Array.isArray(transfer.events)) return false;
+
+  const sequences = {
+    requested: ["requested"],
+    approved: ["requested", "approved"],
+    in_transit: ["requested", "approved", "source_handover"],
+    received: ["requested", "approved", "source_handover", "destination_receipt"],
+    completed: ["requested", "approved", "source_handover", "destination_receipt", "completed"],
+  };
+  const expected = sequences[transfer.status];
+  if (!expected || transfer.events.length !== expected.length) return false;
+  return transfer.events.every((item, index) =>
+    item && typeof item === "object" && item.type === expected[index] &&
+    typeof item.actorId === "string" && item.actorId.trim() !== "" &&
+    KNOWN_ROLES.has(item.actorRole) && validTime(item.at)
+  );
 }
 
 function appendEvent(transfer, type, actor, at, details = {}) {
