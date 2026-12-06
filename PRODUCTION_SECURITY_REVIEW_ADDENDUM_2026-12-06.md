@@ -237,3 +237,14 @@ The current normalized `users` table has one row and Supabase Auth has zero user
 ### 9.11 Code-review safety and scope
 
 This was a read-only GitHub source inspection. No application code was changed in this section, and no production endpoint was called. The next code changes should be limited to isolated bridge prototypes and tests on this branch, with no production credentials, live data, merge, or deployment. The existing production browser application must remain untouched until a separately approved rollout plan exists.
+
+
+## Fresh revalidation — 2026-12-06
+
+A further read-only Supabase check confirms the production project is active, the live operational data remains in 56 `app_storage` array rows (11 collections +45 image keys), and the normalized operational tables remain empty. Current counts remain 967 equipment items, 212 PM plans, 30 work orders, 97 spare parts, 51 invoices, 24 purchase requests, 17 sites, 9 app users, and 5 transfers. Supabase Auth users, identities, and sessions remain 0.
+
+Security Advisor again reports 14 critical public-table RLS-disabled findings. Catalog inspection confirms RLS and FORCE RLS are false for all 14 tables, and `anon` plus `authenticated` each have seven privileges (SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER) on every table.
+
+Security Advisor now explicitly warns that `public.rls_auto_enable()` is callable by `anon` and `authenticated` through the PostgREST RPC route. Read-only catalog inspection confirms it is a `SECURITY DEFINER` event-trigger function, owned by postgres, fixed search_path `pg_catalog`, with EXECUTE granted to PUBLIC, anon, authenticated, service_role, and postgres. The active `ensure_rls` event trigger calls it on DDL command end for CREATE TABLE / CREATE TABLE AS / SELECT INTO. The function enables RLS on new public tables but does not create policies and does not retroactively enable RLS on existing tables.
+
+No direct RPC invocation was attempted; successful invocation/exploitability is not established by the warning alone. Do not invoke the function, alter the event trigger, or change ACLs without a separately approved and tested plan. No production writes, DDL, GRANT/REVOKE, RLS change, or account change occurred.
