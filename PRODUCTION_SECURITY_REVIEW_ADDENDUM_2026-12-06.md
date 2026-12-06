@@ -248,3 +248,8 @@ Security Advisor again reports 14 critical public-table RLS-disabled findings. C
 Security Advisor now explicitly warns that `public.rls_auto_enable()` is callable by `anon` and `authenticated` through the PostgREST RPC route. Read-only catalog inspection confirms it is a `SECURITY DEFINER` event-trigger function, owned by postgres, fixed search_path `pg_catalog`, with EXECUTE granted to PUBLIC, anon, authenticated, service_role, and postgres. The active `ensure_rls` event trigger calls it on DDL command end for CREATE TABLE / CREATE TABLE AS / SELECT INTO. The function enables RLS on new public tables but does not create policies and does not retroactively enable RLS on existing tables.
 
 No direct RPC invocation was attempted; successful invocation/exploitability is not established by the warning alone. Do not invoke the function, alter the event trigger, or change ACLs without a separately approved and tested plan. No production writes, DDL, GRANT/REVOKE, RLS change, or account change occurred.
+
+
+### Qualification on RPC invocation
+
+The production server is PostgreSQL 17. PostgreSQL's official documentation explains that the special return type `event_trigger` marks a function to be invoked as an event trigger: https://www.postgresql.org/docs/17/event-trigger-definition.html#EVENT-TRIGGER-DEFINITION. Therefore, the Advisor's RPC-route warning and the broad EXECUTE ACL establish a privilege-review issue, but do not by themselves prove that an ordinary PostgREST RPC call can successfully execute this event-trigger function. No invocation was attempted. Successful direct RPC execution remains unverified and must not be tested against production.
