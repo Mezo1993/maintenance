@@ -1368,3 +1368,11 @@ Added `AUTH_IDENTITY_AND_SITE_MEMBERSHIP_SCHEMA_DESIGN.md`. It defines a one-to-
 The design preserves legacy business `user_id` values, prohibits copying legacy passwords/hashes into the mapping, treats unresolved accounts as blocked, and separates global system-administration powers from operational site access. It explicitly retains the existing `users.site_id` compatibility field until all readers/writers and rollback paths are proven.
 
 No DDL, migration, table, index, Auth user, invitation, account mapping, membership, or production change was created.
+
+## 45. Historical UI source recovery security gate
+
+A read-only scan of the historical JSX embedded in `maintenance-site/index.html` at commit `f381a7b` found a hard-coded fallback administrator credential pattern and the historical `ImportPanel` path absent from the current shipped bundle. It also confirms the historical React 18.2/Babel runtime differs from the current React 19.2.8 bundle.
+
+The historical JSX is therefore not safe to copy into the active source tree or wire into the live app as-is. The fallback path must be removed, ImportPanel kept excluded pending review, and a reproducible build plus source/bundle parity demonstrated first. The inspected JSX segment did not match a service-role key, Supabase secret key, or JWT-shaped credential in a limited scan; this is not a complete secret audit.
+
+This is a finding about a historical Git revision, not proof that the current shipped bundle still contains that fallback. The current remediation branch already removed the fallback path from the shipped bundle. No historical source was copied or changed.
