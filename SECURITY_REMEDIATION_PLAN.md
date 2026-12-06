@@ -49,7 +49,17 @@ Observed behavior:
 - The actual impact depends on live Supabase grants/RLS and must not be overstated without read-only verification.
 - The duplicate `maintenance-site/data.js` is in the static publish directory according to `netlify.toml`; verify whether it is served as a static asset before changing or removing it. Do not remove it merely because it duplicates the function.
 
-### 2.3 Deployment configuration
+### 2.3 Data collection inventory and narrow allowlist mitigation
+
+The current browser bundle's initial load and collection-save call sites were inspected. The 12 collection keys in use are:
+
+`users`, `equipment`, `workorders`, `pmplans`, `purchaserequests`, `transfers`, `sites`, `spareparts`, `activitylog`, `invoices`, `accessories`, and `readings`.
+
+Both copies of the Netlify data handler now reject keys outside this exact set for GET and POST. This is a compatibility-preserving input restriction for the currently inspected bundle and reduces arbitrary namespace access through this endpoint.
+
+**Important limitation:** this does not authenticate callers, authorize roles, isolate sites, or protect any of the 12 allowed collections from an unauthorized caller if the underlying database grants/RLS permit access. It is defense-in-depth only. If a future application version introduces a new collection, its key must be reviewed and deliberately added to the allowlist on both copies.
+
+### 2.4 Deployment configuration
 
 File: `maintenance-site/netlify.toml`
 
