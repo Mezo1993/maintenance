@@ -134,7 +134,17 @@ Before any schema/security change:
 5. Test anonymous denial, authenticated allowed paths, cross-site denial, role-specific denial, and concurrent writes in an isolated environment.
 6. Prepare additive migration and rollback scripts, review them, and obtain explicit approval before execution.
 
-## 5. Mandatory security test matrix
+## 5. Added isolated data-function regression tests
+
+Files:
+- `maintenance-site/test/data-function.test.js`
+- `.github/workflows/data-function-tests.yml`
+
+Seven Node built-in tests were added with mocked HTTPS requests; they do not contact Supabase and do not need credentials. They cover OPTIONS, unsupported collection rejection for GET/POST, UTF-8 Arabic GET response, valid POST payload construction, non-array POST rejection, and unsupported HTTP methods.
+
+The workflow is configured for pull requests and pushes to the remediation branch, with read-only repository permissions and Node.js 22. The workflow definition and test source were re-read from the branch. **Execution is not yet verified:** GitHub returned no workflow run for the latest commit at the time of inspection, so these tests must not be described as passed. A runtime run is still required before treating the handler patch as tested.
+
+## 6. Mandatory security test matrix
 
 | Area | Required positive test | Required negative test |
 |---|---|---|
@@ -150,18 +160,18 @@ Before any schema/security change:
 | Logging | Actor and timestamps are recorded | Client cannot forge audit actor or erase history |
 | Deployment | Preview environment passes smoke tests | Production remains unchanged until separately approved |
 
-## 6. Safe implementation sequence
+## 7. Safe implementation sequence
 
 1. **Completed (narrow mitigation):** remove hard-coded fallback administrator creation.
 2. **Current:** document architecture, duplicate deployment files, and repository tooling constraints.
-3. **Next, code-only:** establish a maintainable source/build/test path without changing runtime behavior; only after verifying the original bundle/source correspondence.
+3. **Partially completed, code-only:** added isolated Node regression tests and a read-only GitHub Actions workflow for the data handler; execution remains unverified. Establish a maintainable source/build path only after verifying the original bundle/source correspondence.
 4. **Next, design:** specify server-verified authentication and a compatibility bridge for current users.
 5. **Next, isolated environment:** implement and test the auth bridge and typed API against a non-production copy.
 6. **Next, isolated database:** implement and test RLS/authorization against a verified schema snapshot.
 7. **Next, preview:** validate all workflows, six roles, site isolation, Arabic UI, concurrency, attachments, and rollback.
 8. **Final gate:** explicit approval for production migration/deployment; then staged rollout and post-deployment verification.
 
-## 7. Explicit blockers — do not bypass
+## 8. Explicit blockers — do not bypass
 
 - Live production schema, grants, RLS policies, user table semantics, and storage policies have not been freshly verified in this branch.
 - Existing password handling and account lifecycle are not yet mapped sufficiently to migrate users safely.
@@ -171,7 +181,7 @@ Before any schema/security change:
 - The static duplicate data file's live serving behavior has not been tested.
 - Therefore, do not replace the data function with an assumed Supabase Auth implementation, do not change RLS/grants, and do not deploy.
 
-## 8. Change log
+## 9. Change log
 
 | Date | Change | Evidence | Production impact |
 |---|---|---|---|
