@@ -406,3 +406,10 @@ The authorization reference now separates three distinct capabilities:
 This preserves the approved separation: the maintenance manager cannot change roles/permissions or issue activation tokens; the system administrator does not gain work-order open/close/reopen authority through administrative status. No passwords or password hashes may be displayed or retrievable by either role.
 
 A focused test was added for these boundaries. The helper remains design-only and disconnected from the live function. Account creation, password reset, disablement, activation tokens, and session management still require a separate verified-identity implementation design, audit logging, and approval. No accounts, passwords, roles, sessions, or permissions were changed.
+
+
+### 13.1 Verification of account-administration policy refinement
+
+GitHub Actions run [47656042851](https://github.com/Mezo1993/maintenance/actions/runs/47656042851), triggered by commit `e5fdf9ad4ca24293cdce29af834d115e64877292`, completed successfully: **41 tests passed, 0 failed**. The added test verifies that system administrator and maintenance manager can manage user accounts, while only system administrator can change roles or security settings; the other four roles are denied these actions.
+
+The tested authorization module remains a disconnected design reference. CI is isolated Node.js testing with mocked HTTPS, not a live authentication, browser, Netlify, Supabase, or production authorization test.
