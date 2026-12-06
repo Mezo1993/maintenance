@@ -26,10 +26,8 @@ const ACTION = Object.freeze({
   SECURITY_MANAGE: "security.manage",
   TRANSFER_APPROVE: "equipment_transfer.approve",
   INVENTORY_ADJUST_APPROVE: "inventory_adjustment.approve",
-  TRANSFER_REQUEST: "equipment_transfer.request",
-  TRANSFER_HANDOFF: "equipment_transfer.source_handoff",
-  TRANSFER_RECEIVE: "equipment_transfer.destination_receive",
   SPARE_PART_REQUEST: "spare_part.request",
+  SPARE_PART_APPROVE: "spare_part.manager_approval",
   SPARE_PART_REVIEW: "spare_part.engineering_review",
   SPARE_PART_SUPERVISOR_REVIEW: "spare_part.supervisor_review",
   SPARE_PART_RECEIVE: "spare_part.receive",
@@ -44,8 +42,7 @@ const ROLE_ACTIONS = new Map([
   [ROLE.MAINTENANCE_MANAGER, new Set([
     ACTION.WORK_ORDER_READ, ACTION.WORK_ORDER_OPEN, ACTION.WORK_ORDER_CLOSE,
     ACTION.WORK_ORDER_REOPEN, ACTION.TRANSFER_APPROVE, ACTION.INVENTORY_ADJUST_APPROVE,
-    ACTION.TRANSFER_REQUEST, ACTION.TRANSFER_HANDOFF, ACTION.TRANSFER_RECEIVE,
-    ACTION.SPARE_PART_REVIEW, ACTION.SPARE_PART_SUPERVISOR_REVIEW,
+    ACTION.SPARE_PART_APPROVE,
     ACTION.SPARE_PART_COORDINATE, ACTION.PURCHASE_REQUEST_APPROVE,
   ])],
   [ROLE.MAINTENANCE_ENGINEER, new Set([
