@@ -79,7 +79,11 @@ function authorize({ actor, action, resourceSiteIds = [], assignedToUserId } = {
     return { allowed: false, reason: "role_action_denied" };
   }
 
-  if (action === ACTION.WORK_ORDER_EXECUTE && assignedToUserId !== actor.userId) {
+  // Technicians may only read, execute, or update a work order assigned to them.
+  // Assignment must be resolved by the trusted server, never from client claims.
+  if (actor.role === ROLE.TECHNICIAN &&
+      [ACTION.WORK_ORDER_READ, ACTION.WORK_ORDER_EXECUTE, ACTION.TECHNICAL_UPDATE].includes(action) &&
+      assignedToUserId !== actor.userId) {
     return { allowed: false, reason: "not_assigned_to_actor" };
   }
 
