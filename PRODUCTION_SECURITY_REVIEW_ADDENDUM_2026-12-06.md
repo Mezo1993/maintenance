@@ -73,3 +73,18 @@ The event trigger does execute automatically for matching DDL events. Its behavi
 ## 6. Change safety statement
 
 No SQL write, DDL, DML, GRANT, REVOKE, RLS change, event-trigger change, account change, data migration, merge, or deployment was performed during this review. All production queries used for this addendum were SELECT-only metadata queries.
+
+
+## 7. Separate test project verification
+
+The connected Supabase account currently lists a separate project named `maintenance-test` (`fjmjvehivjcodevqhihe`), status `ACTIVE_HEALTHY`, PostgreSQL 17.12.0.002. A read-only verbose inventory showed:
+
+- The same 14 public table names and broadly matching relational structure.
+- All 14 test tables have RLS enabled.
+- No RLS policies exist on those tables.
+- All 14 tables report zero rows, including `app_storage`.
+- No Supabase development branches are currently listed for this project.
+
+This project is **not a restored production clone** and contains no operational dataset at the time of inspection. It is useful as an empty schema-level sandbox, but it cannot prove migration parity, legacy login compatibility, attachment preservation, or existing-user/site authorization. The production project is PostgreSQL 17.6.1.166 while the test project is 17.12.0.002; both are PostgreSQL 17, but version differences should be noted in test evidence.
+
+No test-project writes, policies, migrations, or seed data were created during this inspection.
