@@ -1,99 +1,156 @@
 "use strict";
 
-// Synthetic/design-stage transfer lifecycle reference.
+// Design-stage equipment-transfer lifecycle reference only.
 // NOT wired to the production UI, Netlify handler, database, or RLS.
-// Production callers must authenticate the actor and authorize site scope
-// using trusted server-side identity/membership data.
-const MANAGER = "مدير الصيانة";
+// Production callers must derive actor.role and actor.siteIds from a verified
+// identity and trusted server-side memberships, never from request payloads.
+const { ROLE } = require("./authorization-policy");
+
+const KNOWN_ROLES = new Set(Object.values(ROLE));
 
 function fail(reason) {
   return { ok: false, reason };
 }
 
-function event(type, actor, at, details = {}) {
-  return { type, actorId: actor.userId, at, ...details };
+function validActor(actor) {
+  return !!actor &&
+    typeof actor.userId === "string" && actor.userId.trim() !== "" &&
+    KNOWN_ROLES.has(actor.role) &&
+    Array.isArray(actor.siteIds) &&
+    actor.siteIds.length > 0 &&
+    actor.siteIds.every((id) => typeof id === "string" && id.trim() !== "");
 }
 
-function requestTransfer({ asset, destinationSiteId, reason, actor, at, transferId } = {}) {
-  if (!asset || typeof asset.assetId !== "string" || !asset.assetId ||
-      typeof asset.siteId !== "string" || !asset.siteId ||
-      typeof asset.version !== "number" || !Number.isInteger(asset.version) ||
-      typeof destinationSiteId !== "string" || !destinationSiteId ||
-      destinationSiteId === asset.siteId ||
-      typeof reason !== "string" || !reason.trim() ||
-      !actor || typeof actor.userId !== "string" || !actor.userId ||
-      typeof at !== "string" || !at || typeof transferId !== "string" || !transferId) {
-    return fail("invalid_request");
-  }
+function hasSite(actor, siteId) {
+  return validActor(actor) && typeof siteId === "string" &&
+    siteId.length > 0 && actor.siteIds.includes(siteId);
+}
+
+function validTime(value) {
+  return typeof value === "string" && value.trim() !== "" &&
+    !Number.isNaN(Date.parse(value));
+}
+
+function validTransfer(transfer) {
+  return !!transfer && typeof transfer === "object" && !Array.isArray(transfer) &&
+    typeof transfer.transferId === "string" && transfer.transferId.trim() !== "" &&
+    typeof transfer.assetId === "string" && transfer.assetId.trim() !== "" &&
+    typeof transfer.fromSiteId === "string" && transfer.fromSiteId.trim() !== "" &&
+    typeof transfer.toSiteId === "string" && transfer.toSiteId.trim() !== "" &&
+    transfer.fromSiteId !== transfer.toSiteId &&
+    Number.isInteger(transfer.sourceAssetVersion) && transfer.sourceAssetVersion >= 0 &&
+    typeof transfer.reason === "string" && transfer.reason.trim() !== "" &&
+    Array.isArray(transfer.events) && transfer.events.length > 0;
+}
+
+function appendEvent(transfer, type, actor, at, details = {}) {
   return {
-    ok: true,
-    asset, // deliberately unchanged
-    transfer: {
-      transferId, assetId: asset.assetId, fromSiteId: asset.siteId,
-      toSiteId: destinationSiteId, sourceAssetVersion: asset.version,
-      reason: reason.trim(), status: "requested",
-      events: [event("requested", actor, at)],
-    },
+    ...transfer,
+    events: [...transfer.events, {
+      type, actorId: actor.userId, actorRole: actor.role, at, ...details,
+    }],
   };
 }
 
+function requestTransfer({ asset, destinationSiteId, reason, actor, at, transferId } = {}) {
+  if (!asset || typeof asset !== "object" || Array.isArray(asset) ||
+      typeof asset.assetId !== "string" || !asset.assetId.trim() ||
+      typeof asset.siteId !== "string" || !asset.siteId.trim() ||
+      !Number.isInteger(asset.version) || asset.version < 0 ||
+      typeof destinationSiteId !== "string" || !destinationSiteId.trim() ||
+      destinationSiteId === asset.siteId ||
+      typeof reason !== "string" || !reason.trim() ||
+      !validActor(actor) || !hasSite(actor, asset.siteId) ||
+      !validTime(at) || typeof transferId !== "string" || !transferId.trim()) {
+    return fail("invalid_request_or_source_scope");
+  }
+
+  const transfer = {
+    transferId: transferId.trim(),
+    assetId: asset.assetId,
+    fromSiteId: asset.siteId,
+    toSiteId: destinationSiteId,
+    sourceAssetVersion: asset.version,
+    reason: reason.trim(),
+    status: "requested",
+    events: [{
+      type: "requested", actorId: actor.userId, actorRole: actor.role, at,
+    }],
+  };
+  return { ok: true, asset, transfer };
+}
+
 function approveTransfer({ transfer, actor, at } = {}) {
-  if (!transfer || transfer.status !== "requested") return fail("invalid_state");
-  if (!actor || actor.role !== MANAGER || !actor.userId || !at) return fail("manager_approval_required");
+  if (!validTransfer(transfer)) return fail("invalid_transfer");
+  if (transfer.status !== "requested") return fail("invalid_state");
+  if (!validActor(actor) || actor.role !== ROLE.MAINTENANCE_MANAGER) {
+    return fail("manager_approval_required");
+  }
+  if (!hasSite(actor, transfer.fromSiteId) || !hasSite(actor, transfer.toSiteId)) {
+    return fail("manager_scope_must_cover_both_sites");
+  }
+  if (!validTime(at)) return fail("invalid_event_time");
+
   return {
     ok: true,
-    transfer: {
-      ...transfer, status: "approved",
-      events: [...transfer.events, event("approved", actor, at)],
-    },
+    transfer: appendEvent({ ...transfer }, "approved", actor, at),
   };
 }
 
 function recordHandover({ transfer, actor, at, notes = "" } = {}) {
-  if (!transfer || transfer.status !== "approved") return fail("invalid_state");
-  if (!actor || !actor.userId || actor.siteId !== transfer.fromSiteId || !at) {
-    return fail("source_handover_scope_denied");
-  }
+  if (!validTransfer(transfer)) return fail("invalid_transfer");
+  if (transfer.status !== "approved") return fail("invalid_state");
+  if (!hasSite(actor, transfer.fromSiteId)) return fail("source_handover_scope_denied");
+  if (!validTime(at) || typeof notes !== "string") return fail("invalid_handover_evidence");
+
   return {
     ok: true,
-    transfer: {
-      ...transfer, status: "in_transit",
-      events: [...transfer.events, event("source_handover", actor, at, { notes })],
-    },
+    transfer: appendEvent({ ...transfer, status: "in_transit" },
+      "source_handover", actor, at, { notes: notes.trim() }),
   };
 }
 
 function recordReceipt({ transfer, actor, at, notes = "", accepted = true } = {}) {
-  if (!transfer || transfer.status !== "in_transit") return fail("invalid_state");
-  if (!actor || !actor.userId || actor.siteId !== transfer.toSiteId || !at) {
-    return fail("destination_receipt_scope_denied");
-  }
+  if (!validTransfer(transfer)) return fail("invalid_transfer");
+  if (transfer.status !== "in_transit") return fail("invalid_state");
+  if (!hasSite(actor, transfer.toSiteId)) return fail("destination_receipt_scope_denied");
+  if (!validTime(at) || typeof notes !== "string") return fail("invalid_receipt_evidence");
   if (accepted !== true) return fail("destination_receipt_not_accepted");
+
   return {
     ok: true,
-    transfer: {
-      ...transfer, status: "received",
-      events: [...transfer.events, event("destination_receipt", actor, at, { notes, accepted: true })],
-    },
+    transfer: appendEvent({ ...transfer, status: "received" },
+      "destination_receipt", actor, at, { notes: notes.trim(), accepted: true }),
   };
 }
 
 function completeTransfer({ transfer, asset, actor, at } = {}) {
-  if (!transfer || transfer.status !== "received") return fail("receipt_required");
-  if (!asset || asset.assetId !== transfer.assetId ||
+  if (!validTransfer(transfer)) return fail("invalid_transfer");
+  if (transfer.status !== "received") return fail("receipt_required");
+  if (!asset || typeof asset !== "object" || Array.isArray(asset) ||
+      asset.assetId !== transfer.assetId ||
       asset.siteId !== transfer.fromSiteId ||
       asset.version !== transfer.sourceAssetVersion) {
     return fail("stale_or_mismatched_asset");
   }
-  if (!actor || !actor.userId || !at) return fail("invalid_completion_actor");
+  const receiptEvent = transfer.events[transfer.events.length - 1];
+  if (!receiptEvent || receiptEvent.type !== "destination_receipt" ||
+      !receiptEvent.accepted || typeof receiptEvent.actorId !== "string") {
+    return fail("valid_destination_receipt_required");
+  }
+  if (!validActor(actor) || actor.userId !== receiptEvent.actorId ||
+      !hasSite(actor, transfer.toSiteId)) {
+    return fail("completion_must_match_destination_receiver");
+  }
+  if (!validTime(at)) return fail("invalid_event_time");
+
   const updatedAsset = { ...asset, siteId: transfer.toSiteId, version: asset.version + 1 };
-  const completedTransfer = {
-    ...transfer, status: "completed",
-    events: [...transfer.events, event("completed", actor, at, {
-      fromSiteId: transfer.fromSiteId, toSiteId: transfer.toSiteId,
+  const completedTransfer = appendEvent({ ...transfer, status: "completed" },
+    "completed", actor, at, {
+      fromSiteId: transfer.fromSiteId,
+      toSiteId: transfer.toSiteId,
       resultingAssetVersion: updatedAsset.version,
-    })],
-  };
+    });
   return { ok: true, asset: updatedAsset, transfer: completedTransfer };
 }
 
