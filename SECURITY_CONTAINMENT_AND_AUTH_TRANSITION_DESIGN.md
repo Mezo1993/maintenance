@@ -590,3 +590,38 @@ Read-only inspection of the browser bundle and Netlify function found:
 8. Do not add SQL functions, tables, triggers, RLS policies, or production migrations until a concrete design, isolated proof, backup/restore evidence, and separate explicit approval exist.
 
 No production rows, image keys, attachments, activity records, database schema, permissions, or deployment were modified during this review.
+
+
+### 17. Activity history and export safety review
+
+Read-only static inspection of the current browser bundle found:
+
+**Activity history**
+- The client creates activity entries with an ID, browser timestamp, username/full name from the currently loaded client-side user object, section, action, and a record reference/value supplied by the caller.
+- New entries are prepended to the in-memory activity array and the array is truncated with `.slice(0, 500)` before the complete array is written back to the single `activitylog` collection.
+- The write is invoked with the bypass flag that skips the ordinary pre-save comparison. Consequently, simultaneous activity writes can overwrite each other, and every new event beyond the retained 500 can permanently evict the oldest event from the live collection.
+- The actor identity and timestamp are generated in the browser, not established by a trusted server identity or server clock. They are therefore application history entries, not tamper-resistant audit evidence.
+- The activity save failure is caught and ignored by the logging helper. A business operation can therefore appear successful in the UI while its corresponding activity event failed to persist.
+- Production metadata at the 2026-12-06 inspection recorded 109 activity entries. This is only a point-in-time count; no activity payloads were read.
+
+**CSV and printable output**
+- The CSV serializer quotes cells and doubles embedded quotation marks, but it does not neutralize spreadsheet formula prefixes such as `=`, `+`, `-`, or `@` (including leading whitespace/control characters before them).
+- This confirms a CSV formula-injection weakness in exported fields when a recipient opens the CSV in spreadsheet software. It does not establish that any existing production record contains a malicious value.
+- The HTML print path escapes HTML special characters in titles and cell values. That is useful output encoding for the inspected path; it does not address CSV formula interpretation.
+
+**Classification**
+- Confirmed: activity history is capped at 500 entries in the browser write path.
+- Confirmed: activity actor attribution is client-supplied and not cryptographically/server verified.
+- Confirmed: logging errors are swallowed by the helper.
+- Confirmed: activity updates use a full-array replacement and bypass the normal stale-data guard.
+- Confirmed: CSV cells are not protected against spreadsheet formula execution.
+- Not established: a specific missing audit event, malicious CSV value, or actual formula execution. No production payloads were inspected and no CSV was opened in spreadsheet software.
+
+**Safe target design**
+1. Treat the current `activitylog` as operational history, not a compliance-grade audit trail.
+2. Do not increase or change retention by simply replacing the existing array. Preserve the current collection and produce a verified export/backup before any retention transition.
+3. Design append-only server-side audit events with trusted actor identity, server timestamp, immutable event ID, target record ID, action, outcome, and correlation/request ID. Persist each event atomically and do not silently swallow persistence failures for security-sensitive actions.
+4. Define retention, archival, and access rules before changing the 500-entry behavior. Any archival must preserve event order and integrity and be tested against concurrent writes.
+5. Neutralize spreadsheet formula prefixes in CSV output using a documented spreadsheet-safe export strategy, and add tests for formula prefixes, whitespace/control-prefix variants, quotes, commas, CR/LF, and Arabic text.
+6. Keep CSV escaping and HTML escaping as separate output-context protections.
+7. Implement and test these changes on an isolated branch first. No production data, audit entries, CSV exports, database schema, permissions, or deployment were modified in this review.
