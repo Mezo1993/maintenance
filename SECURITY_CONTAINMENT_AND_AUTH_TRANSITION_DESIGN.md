@@ -926,3 +926,46 @@ A conditional REST upsert alone is not assumed to provide the required atomic co
 - Every legacy image reference is checked against the exact image-key namespace and parent ID before cutover.
 
 **Status:** design/documentation only. No image read, copy, delete, migration, endpoint change, SQL, DDL/DML, permissions, merge, or deployment performed.
+
+
+## 24. Equipment transfer workflow and asset-location integrity
+
+**Evidence reviewed.** Static inspection of the shipped browser bundle's transfers screen, generic record editor integration, and transfer post-save callback. No production transfer or equipment payload was read; no transfer was created or edited.
+
+### 24.1 Confirmed current behavior
+- The current `transfers` screen uses the generic `Bl` record-management component with `storageKey:"transfers"`, `canEdit:fl`, generic `onBeforeSave`, and `onAfterSave:iv`.
+- The form validates that an equipment or accessory is selected and that `to_site_id` is supplied. It can infer `from_site_id` from the current equipment/accessory site when the field is empty.
+- The transfer record is saved to the `transfers` collection by the generic editor. After that save, callback `iv` updates the equipment's `site_id` to `to_site_id`; an accessory's `site_id` is also updated when selected.
+- This path has no distinct request, manager-approval, source handover, or destination receipt stages. The asset location update is triggered by record save, not by confirmed destination receipt.
+- The generic record editor exposes edit and delete callbacks for its records when editing is enabled. The transfer screen does not supply a dedicated immutable-history workflow or a transfer-specific delete prohibition.
+- The transfer fields currently shown include equipment/accessory, source site, destination site, transfer date, and reason. No source handover actor/time or destination receipt actor/time is collected by this form.
+
+### 24.2 Impact and classification
+**Confirmed design/control gap:** the current UI flow does not implement the approved transfer lifecycle. Saving/editing a transfer record can trigger a location change without the separately approved handover/receipt sequence. Generic editing/deletion also risks changing or removing the historical transfer record.
+
+**Not established:** no evidence here proves that a particular production asset was moved incorrectly, that a user exploited the path, or that a transfer record was actually deleted. The review is static and does not execute the UI.
+
+### 24.3 Approved target workflow
+1. **Request:** create a transfer request with stable transfer ID, asset ID, current source site, proposed destination site, reason, requester, and timestamp. Creating a request does not change the asset's site.
+2. **Manager approval:** only the Maintenance Manager may give final approval. Rejection requires a reason. Approval does not itself change the asset's site.
+3. **Source handover:** record source-site handover actor, timestamp, condition/notes, and optional evidence. Asset remains associated with the source site while in transit; lifecycle status may be shown as in-transfer only through the approved state transition.
+4. **Destination receipt:** record destination-site receiver, timestamp, condition/notes, and discrepancies. An incomplete or rejected receipt must not silently update the asset's site.
+5. **Atomic completion:** only after valid receipt, update the asset's site to the destination in the same atomic server-side operation that completes the transfer and appends immutable history. Preserve the asset ID, serial number, and barcode.
+6. **Audit and reversal:** retain request, approval/rejection, handover, receipt, and completion actors/timestamps. Corrections use a new compensating event with reason and authorization; never delete or rewrite the prior history.
+7. **Concurrency:** compare the asset's current site/version with the source site/version captured at request/approval. Reject stale completion if the asset has since moved or another transfer is active.
+8. **Scope:** enforce source/destination site permissions and role authority on the server/database. UI visibility is not an authorization boundary.
+
+### 24.4 Required synthetic test cases
+- Saving a request leaves the equipment and accessory `site_id` unchanged.
+- A non-manager cannot approve; only the Maintenance Manager can final-approve.
+- Approval alone leaves the asset at the source site.
+- Handover alone leaves the asset at the source site.
+- Destination receipt is required before location update.
+- Missing/invalid receipt, rejected receipt, or mismatched asset/site blocks completion.
+- Completion updates asset location and transfer state/history atomically, or changes neither.
+- Concurrent transfer or stale source-site version is rejected.
+- Completed transfer cannot be edited/deleted through generic CRUD; correction is a separately authorized compensating event.
+- Cross-site unauthorized request/approval/handover/receipt attempts are rejected server-side.
+- Asset ID and barcode remain unchanged throughout the lifecycle.
+
+**Status:** confirmed static finding and design proposal only. No application code, production record, role, permission, database object, SQL, migration, merge, or deployment was changed.
