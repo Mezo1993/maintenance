@@ -38,6 +38,14 @@ const ACTION = Object.freeze({
   PURCHASE_REQUEST_APPROVE: "purchase_request.maintenance_approve",
 });
 
+// These administrative actions are intentionally global. They must not be
+// blocked merely because a system administrator has no operational site
+// assignment. Maintenance-manager account operations remain site-scoped.
+const GLOBAL_ACTIONS = new Set([
+  ACTION.USER_ROLE_MANAGE,
+  ACTION.SECURITY_MANAGE,
+]);
+
 const ROLE_ACTIONS = new Map([
   [ROLE.SYSTEM_ADMIN, new Set([ACTION.WORK_ORDER_READ, ACTION.USER_ACCOUNT_MANAGE, ACTION.USER_ROLE_MANAGE, ACTION.SECURITY_MANAGE])],
   [ROLE.MAINTENANCE_MANAGER, new Set([
@@ -87,8 +95,17 @@ function authorize({ actor, action, resourceSiteIds = [], assignedToUserId } = {
     return { allowed: false, reason: "not_assigned_to_actor" };
   }
 
-  // All site-scoped operations fail closed. Cross-site operations require
-  // explicit access to every involved site, not merely one of them.
+  // System administration is global by design. A system administrator
+  // may manage account profiles globally; role/security administration is
+  // global-only and remains denied to every other role by ROLE_ACTIONS.
+  const globalAccountAdmin =
+    actor.role === ROLE.SYSTEM_ADMIN && action === ACTION.USER_ACCOUNT_MANAGE;
+  if (GLOBAL_ACTIONS.has(action) || globalAccountAdmin) {
+    return { allowed: true, reason: "allowed" };
+  }
+
+  // All operational and maintenance-manager account operations fail closed
+  // without explicit site scope. Cross-site actions require every site.
   if (resourceSiteIds.length === 0) {
     return { allowed: false, reason: "missing_resource_scope" };
   }
