@@ -39,5 +39,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Syntax-check shipped browser bundle
+        run: node --check maintenance-site/app.js
       - name: Run isolated data-function and authorization-policy tests
         run: node --test maintenance-site/test/*.test.js
