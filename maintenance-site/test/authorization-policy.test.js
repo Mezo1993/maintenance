@@ -158,6 +158,81 @@ test("purchase request workflow separates creation, technical review, and manage
   assert.equal(allowed(ROLE.SYSTEM_ADMIN, ACTION.PURCHASE_REQUEST_APPROVE), false);
 });
 
+test("maintenance request creation is available to operational roles but not system administrator", () => {
+  for (const role of [
+    ROLE.MAINTENANCE_MANAGER, ROLE.MAINTENANCE_ENGINEER,
+    ROLE.MAINTENANCE_SUPERVISOR, ROLE.TECHNICIAN, ROLE.MAINTENANCE_OFFICER,
+  ]) assert.equal(allowed(role, ACTION.REQUEST_CREATE), true);
+  assert.equal(allowed(ROLE.SYSTEM_ADMIN, ACTION.REQUEST_CREATE), false);
+});
+
+test("priority reporting, recommendation, setting, and critical approval follow separation of duties", () => {
+  assert.equal(allowed(ROLE.TECHNICIAN, ACTION.FAULT_OBSERVATION), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_OFFICER, ACTION.FAULT_COORDINATE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.TECHNICAL_DIAGNOSIS), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.SEVERITY_ASSESS), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.PRIORITY_RECOMMEND), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.OPERATIONAL_TRIAGE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.PRIORITY_SET), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.PRIORITY_APPROVE_CRITICAL), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_OFFICER, ACTION.PRIORITY_SET), false);
+  assert.equal(allowed(ROLE.TECHNICIAN, ACTION.PRIORITY_APPROVE_CRITICAL), false);
+});
+
+test("work-order waiting and technical completion follow role and assignment boundaries", () => {
+  assert.equal(allowed(ROLE.TECHNICIAN, ACTION.WORK_ORDER_WAIT_RECORD), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.WORK_ORDER_WAIT_REVIEW), true);
+  assert.equal(authorize({
+    actor: actor(ROLE.TECHNICIAN), action: ACTION.WORK_ORDER_TECHNICAL_COMPLETE,
+    resourceSiteIds: ["SITE-A"], assignedToUserId: "U-1",
+  }).allowed, true);
+  assert.equal(authorize({
+    actor: actor(ROLE.TECHNICIAN), action: ACTION.WORK_ORDER_TECHNICAL_COMPLETE,
+    resourceSiteIds: ["SITE-A"], assignedToUserId: "U-2",
+  }).allowed, false);
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.WORK_ORDER_TECHNICAL_COMPLETE), false);
+});
+
+test("preventive maintenance responsibilities follow the approved role matrix", () => {
+  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.PM_DEFINE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.PM_APPROVE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.PM_DISTRIBUTE), true);
+  assert.equal(authorize({
+    actor: actor(ROLE.TECHNICIAN), action: ACTION.PM_EXECUTE,
+    resourceSiteIds: ["SITE-A"], assignedToUserId: "U-1",
+  }).allowed, true);
+  assert.equal(authorize({
+    actor: actor(ROLE.TECHNICIAN), action: ACTION.PM_EXECUTE,
+    resourceSiteIds: ["SITE-A"], assignedToUserId: "U-2",
+  }).allowed, false);
+  assert.equal(allowed(ROLE.MAINTENANCE_OFFICER, ACTION.PM_SCHEDULE_TRACK), true);
+  assert.equal(allowed(ROLE.TECHNICIAN, ACTION.PM_APPROVE), false);
+});
+
+test("inventory count, technical review, coordination, and final adjustment approval are separated", () => {
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.INVENTORY_COUNT_RECORD), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.INVENTORY_TECHNICAL_REVIEW), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_OFFICER, ACTION.INVENTORY_COORDINATE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.INVENTORY_ADJUST_APPROVE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.INVENTORY_ADJUST_APPROVE), false);
+});
+
+test("purchase request justification and tracking remain separate from final manager approval", () => {
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.PURCHASE_REQUEST_JUSTIFY), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_OFFICER, ACTION.PURCHASE_REQUEST_TRACK), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.PURCHASE_REQUEST_APPROVE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.PURCHASE_REQUEST_APPROVE), false);
+});
+
+test("supplier evaluation and feedback follow role responsibilities", () => {
+  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.SUPPLIER_TECHNICAL_EVALUATE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.SUPPLIER_MANAGEMENT_DECIDE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.SUPPLIER_DELIVERY_FEEDBACK), true);
+  assert.equal(allowed(ROLE.TECHNICIAN, ACTION.SUPPLIER_FIELD_FEEDBACK), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_OFFICER, ACTION.SUPPLIER_REGISTER_TRACK), true);
+  assert.equal(allowed(ROLE.TECHNICIAN, ACTION.SUPPLIER_MANAGEMENT_DECIDE), false);
+});
+
 test("multi-site engineers can act only within their explicitly assigned sites", () => {
   const result = authorize({
     actor: actor(ROLE.MAINTENANCE_ENGINEER, ["SITE-A", "SITE-C"]),
