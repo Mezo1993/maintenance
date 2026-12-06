@@ -7,9 +7,11 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const appSource = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
-const helperMatch = appSource.match(/function safeCsvCell\\(t\\)\\{[^}]+\\}/);
-assert.ok(helperMatch, "CSV safety helper must exist in the shipped browser bundle");
-const safeCsvCell = vm.runInNewContext(`${helperMatch[0]}; safeCsvCell`);
+const helperStart = appSource.indexOf("function safeCsvCell(");
+const helperEnd = appSource.indexOf("}function V0(", helperStart);
+assert.ok(helperStart >= 0 && helperEnd > helperStart, "CSV safety helper must exist in the shipped browser bundle");
+const helperSource = appSource.slice(helperStart, helperEnd + 1);
+const safeCsvCell = vm.runInNewContext(`${helperSource}; safeCsvCell`);
 
 test("CSV export neutralizes formula-leading strings", () => {
   for (const value of ["=1+1", "+SUM(A1:A2)", "-1+cmd|' /C calc'!A0", "@SUM(1,1)", "＝1+1", "＋1+1", "－1+1", "＠SUM(1,1)"]) {
@@ -29,12 +31,12 @@ test("CSV export preserves ordinary text and numeric values", () => {
   }
 });
 
-test("the CSV builder applies the safety helper to every exported data cell", () => {
+test("the CSV builder applies the safety helper to exported headers and data cells", () => {
   const start = appSource.indexOf("function V0(");
   const end = appSource.indexOf("function K0(", start);
   assert.ok(start >= 0 && end > start, "CSV builder must exist");
   const csvBuilder = appSource.slice(start, end);
-  assert.match(csvBuilder, /safeCsvCell\\(No\\(u,n\\)\\)/);
-  assert.match(csvBuilder, /safeCsvCell\\(n\\.label\\)/);
-  assert.match(csvBuilder, /join\\(\`,\\r\\n\`\\)/);
+  assert.ok(csvBuilder.includes("safeCsvCell(n.label)"));
+  assert.ok(csvBuilder.includes("safeCsvCell(No(u,n))"));
+  assert.ok(csvBuilder.includes(".join(`\\r\\n`)"));
 });
