@@ -1326,3 +1326,11 @@ Added `FUTURE_EQUIPMENT_TELEMETRY_ARCHITECTURE.md` as a conceptual reference for
 The design explicitly prohibits direct device writes to the browser-facing `app_storage` endpoint, shared fleet credentials, privileged keys in firmware, trusting payload-supplied asset/site IDs, or silently rewriting historical readings. It also defines how delayed data, device offline states, alert deduplication, and device reassignment should be handled.
 
 No device, protocol, broker, endpoint, table, queue, extension, key, alert, or integration was created. Protocol selection awaits actual device models and vendor capability evidence.
+
+## 41. Enterprise UI modernization blueprint
+
+Added `UI_MODERNIZATION_BLUEPRINT.md` to define a safe page-by-page redesign path for the live Arabic RTL application. It covers source recovery, a restrained enterprise visual system, role-oriented dashboards for the six approved roles, navigation, shared components, localization/accessibility, page sequencing, and regression gates.
+
+The blueprint records that the historical readable JSX can be recovered from Git commit `f381a7b` (embedded in the historical `maintenance-site/index.html`), but it is a React 18.2/Babel reference and the current shipped bundle contains React 19.2.8. It must not be wired back into production without reproducible-build proof. The historical ImportPanel path remains excluded pending a separate review.
+
+No page, source file, component, dependency, or bundle was changed for this design. No deployment occurred.
