@@ -676,3 +676,41 @@ A fresh Supabase `list_tables(verbose=true)` inspection on 2026-12-06 confirmed 
 - These tables are a potential target data model, not a verified live application data source. Before any migration, each app_storage collection and image key must be mapped field-by-field, with stable identifiers, relationship resolution, duplicate/orphan handling, and exact pre/post parity.
 - A migration must be additive and staged: dual-read/dual-write or a controlled cutover plan, idempotent batches, version/concurrency protection, reconciliation reports, and a tested rollback that does not discard writes made after the snapshot.
 - No schema, data, grants, RLS, roles, or application behavior were changed during this inventory.
+
+
+### 19. Authentication, role mapping, and site-scope review
+
+Read-only inspection of the current browser bundle and data endpoint confirms:
+
+**Authentication**
+- The application loads the complete `users` collection through the general collection endpoint before login.
+- Login compares the entered username and password directly against the loaded user objects in browser JavaScript (`username` and `password` fields).
+- The browser therefore receives the user collection, including the legacy password field, before authenticating the person. The password input being visually masked does not protect the stored/transmitted data.
+- The login decision is client-side; the Netlify data endpoint does not validate a session or bearer token before returning collections or accepting writes.
+- The current production Auth inventory previously returned zero Supabase Auth users, identities, and sessions. A direct cutover to Supabase Auth without account mapping and recovery preparation would lock out existing users or create mismatched identities.
+
+**Role model**
+- The shipped browser bundle maps only five labels to numeric levels: technician (0), maintenance officer (1), maintenance engineer (2), maintenance manager (3), and admin (4).
+- The approved role `مشرف الصيانة` is absent from that map. Any unrecognized role falls back to level 0 in the inspected helper.
+- UI permissions are broad numeric thresholds, not a six-role action/resource policy. Generic data tables expose edit/delete controls based on UI flags; these checks are not enforced by the server endpoint.
+- The normalized `roles` table currently has four rows according to the earlier point-in-time count, while the browser bundle has five labels and the approved operating model has six roles. These are three different representations and must not be reconciled by guessing.
+
+**Site scope**
+- The normalized `users` table has one nullable site FK, while the browser user records use a legacy `site_id` value. Prior metadata-only reconciliation found mixed formats (some values match IDs, others match site names, including ambiguous duplicate site names and one unmatched value).
+- A single site field cannot represent multi-site authorization where that is required. A name-to-ID conversion is unsafe where names are duplicated or unmatched.
+- The browser applies site filtering and role-level bypasses. The endpoint does not derive the actor's trusted site memberships or enforce site scope on each read/write.
+- Work orders without a resolvable equipment/site relationship require an explicit safe-access rule; do not silently expose them to all users or discard them.
+
+**Classification**
+- Confirmed critical architectural weaknesses: browser-delivered password data, client-side credential comparison, no verified server identity on the collection endpoint, incomplete five-role numeric UI mapping, missing supervisor role, unknown-role fallback to technician level, and client-only site restrictions.
+- No evidence was gathered that a specific account was compromised or that an unauthorized person accessed records. No login attempt, credential test, role mutation, or site reassignment was performed.
+
+**Required staged transition**
+1. Preserve the existing nine application user records and all stable user IDs; do not modify passwords or site assignments as part of inventory.
+2. Reconcile each account privately against an authoritative person, approved role, active status, and verified recovery channel. Resolve duplicate/ambiguous/unmatched site values manually with the authorized owner.
+3. Define explicit six-role permissions and site membership rules, including multiple-site access and temporary assignments. No numeric fallback for unknown roles.
+4. Establish Supabase Auth identities one-to-one with legacy user IDs using a verified recovery/invitation flow. Never migrate or expose legacy plaintext passwords; require password reset or secure invitation.
+5. Build an authenticated server-side profile lookup that returns only non-secret profile fields and trusted role/site memberships. Remove `users` from the general collection endpoint only after the new path is proven and deployed through an approved cutover.
+6. Enforce authorization and site scope server-side for every read/write; add positive and negative tests for all six roles, cross-site access, unassigned technicians, disabled users, orphan work orders, and multi-site users.
+7. Rehearse account-by-account cutover and rollback in an isolated environment. Do not disable the legacy login globally until all accounts are mapped and the new authentication path is proven.
+8. No account, password, role, site assignment, endpoint, RLS, schema, or production configuration was changed during this review.
