@@ -91,7 +91,16 @@ File: `maintenance-site/netlify.toml`
 - No test suite or CI workflow was found in the inspected repository tree.
 - Do not introduce a framework/build migration as part of the security patch without a separate compatibility assessment.
 
-## 3. Change already made on this branch
+## 3. Isolated data-function test harness
+
+File: `maintenance-site/netlify/functions/data.test.js`
+
+- Added Node's built-in `node:test` tests with a mocked HTTPS transport; tests do not contact Supabase or Netlify.
+- Coverage includes allowlisted GET/POST behavior, rejection of unsupported keys and non-array payloads, OPTIONS, unsupported HTTP methods, and upstream error handling.
+- Run from the repository root with: `node --test maintenance-site/netlify/functions/data.test.js`.
+- The test file has been committed to the isolated remediation branch, but the test runner has not been executed in this GitHub-only workflow. Do not mark the tests as passing until they are run and the output is reviewed.
+
+## 4. Change already made on this branch
 
 Commit: `3e49622ba91aba77183600c0167602c41ec054ce` and `8d832c8f9191449493764b5f95d8ee5581b950c4`
 
