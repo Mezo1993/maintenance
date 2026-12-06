@@ -51,11 +51,38 @@ function validTransfer(transfer) {
   };
   const expected = sequences[transfer.status];
   if (!expected || transfer.events.length !== expected.length) return false;
-  return transfer.events.every((item, index) =>
-    item && typeof item === "object" && item.type === expected[index] &&
+  const eventsValid = transfer.events.every((item, index) =>
+    item && typeof item === "object" && !Array.isArray(item) &&
+    item.type === expected[index] &&
     typeof item.actorId === "string" && item.actorId.trim() !== "" &&
-    KNOWN_ROLES.has(item.actorRole) && validTime(item.at)
+    KNOWN_ROLES.has(item.actorRole) && validTime(item.at) &&
+    (index === 0 || Date.parse(item.at) >= Date.parse(transfer.events[index - 1].at))
   );
+  if (!eventsValid) return false;
+
+  // Approval is a reserved decision: a forged history must not bypass the
+  // manager-only check merely by presenting an "approved" status.
+  if (expected.includes("approved") &&
+      transfer.events[1].actorRole !== ROLE.MAINTENANCE_MANAGER) return false;
+
+  // A received/completed transfer must contain an explicitly accepted receipt.
+  if (expected.includes("destination_receipt")) {
+    const receipt = transfer.events[3];
+    if (receipt.accepted !== true) return false;
+  }
+
+  // Completion must be attributable to the same receiver and preserve the
+  // exact asset version transition represented by this transfer.
+  if (transfer.status === "completed") {
+    const receipt = transfer.events[3];
+    const completed = transfer.events[4];
+    if (completed.actorId !== receipt.actorId ||
+        completed.actorRole !== receipt.actorRole ||
+        completed.fromSiteId !== transfer.fromSiteId ||
+        completed.toSiteId !== transfer.toSiteId ||
+        completed.resultingAssetVersion !== transfer.sourceAssetVersion + 1) return false;
+  }
+  return true;
 }
 
 function appendEvent(transfer, type, actor, at, details = {}) {
