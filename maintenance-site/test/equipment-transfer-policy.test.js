@@ -40,7 +40,7 @@ test("request requires a valid actor, source-site membership, distinct destinati
 });
 
 test("malformed requests and invalid timestamps fail closed", () => {
-  assert.equal(makeRequest({ destinationSiteId: "SITE-A" }), undefined);
+  assert.equal(requestTransfer({\n    asset: asset(), destinationSiteId: "SITE-A", reason: "same site",\n    actor: requester, at: "2026-12-06T10:00:00Z", transferId: "TR-1",\n  }).reason, "invalid_request_or_source_scope");
   assert.equal(requestTransfer({
     asset: asset(), destinationSiteId: "SITE-B", reason: "x",
     actor: requester, at: "not-a-date", transferId: "TR-1",
