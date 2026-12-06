@@ -186,3 +186,34 @@ test("missing or corrupted transfer history fails closed", () => {
     at: "2026-12-06T11:00:00Z",
   }).reason, "invalid_transfer");
 });
+
+
+test("forged status or reordered, incomplete, or invalid event evidence is rejected", () => {
+  const validReceived = receipt().transfer;
+  const forged = {
+    ...validReceived,
+    events: [{ type: "destination_receipt", actorId: destination.userId,
+      actorRole: destination.role, at: "2026-12-06T13:00:00Z", accepted: true }],
+  };
+  assert.equal(completeTransfer({
+    transfer: forged, asset: asset(), actor: destination,
+    at: "2026-12-06T14:00:00Z",
+  }).reason, "invalid_transfer");
+  const reordered = {
+    ...validReceived,
+    events: [...validReceived.events].reverse(),
+  };
+  assert.equal(completeTransfer({
+    transfer: reordered, asset: asset(), actor: destination,
+    at: "2026-12-06T14:00:00Z",
+  }).reason, "invalid_transfer");
+  const badActor = {
+    ...validReceived,
+    events: validReceived.events.map((event, index) =>
+      index === 3 ? { ...event, actorRole: "unknown" } : event),
+  };
+  assert.equal(completeTransfer({
+    transfer: badActor, asset: asset(), actor: destination,
+    at: "2026-12-06T14:00:00Z",
+  }).reason, "invalid_transfer");
+});
