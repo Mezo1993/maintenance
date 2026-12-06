@@ -831,3 +831,51 @@ The 56 rows comprise 11 collection keys plus 45 separate image keys. The absence
 6. Do not introduce fields, tables, constraints, indexes, RLS policies, endpoint behavior, or backfills in production under this inventory. Any such change requires a separate reviewed design, isolated test evidence, backup/restore proof, and explicit production approval.
 
 **Status:** static source inventory added; no application source changed; no production payloads read; no SQL, DDL, DML, permissions, RLS, migration, merge, or deployment performed.
+
+
+## 22. Concurrency and whole-collection write analysis
+
+**Evidence reviewed.** Static inspection of the current shipped `maintenance-site/app.js` and the two byte-identical Netlify handler copies confirms the following behavior. This section does not perform a live write or concurrency test.
+
+### 22.1 Confirmed current write sequence
+1. The browser loads a collection through `GET /.netlify/functions/data?key=...`; it stores a canonicalized-content hash in client memory for a pre-save comparison.
+2. Before saving, `bo(key)` fetches the latest collection and compares its content hash with the page's earlier hash. If different, it stops the save.
+3. The check and the subsequent POST are separate network/database operations. Another user can write after step 2 but before step 4. There is no atomic compare-and-swap protecting that interval.
+4. The browser POSTs the entire array `{key,value}`; the server upserts the complete collection row using `Prefer: resolution=merge-duplicates`. It does not patch one record or require an expected version.
+5. After POST, the browser GETs the collection again and checks only that the returned array length equals the submitted array length. It does not compare the returned content hash to the submitted content. Equal-length but different content can therefore pass this particular verification.
+6. The client then updates its remembered hash from the returned array (or submitted array if no usable response was obtained). This is not a durable version token and does not prevent another concurrent writer from overwriting the collection.
+
+### 22.2 Confirmed impact and limits
+- **Confirmed design weakness:** two users editing different records in the same collection can each submit a full-array snapshot; a later write can replace the earlier user's change if it was based on a stale snapshot.
+- **Confirmed race window:** pre-save GET/hash comparison and subsequent full-array POST are not one atomic operation.
+- **Confirmed weak acknowledgement:** post-save length comparison cannot prove content parity.
+- **Not established:** no evidence from this static inspection proves that a particular production user's changes were lost. Do not describe data loss as an observed incident without audit evidence.
+- **Operational severity:** high data-integrity risk while multiple users edit shared collections, especially high-activity collections such as equipment, spare parts, invoices, and activity log.
+
+### 22.3 Safe target design (proposal only)
+Do not try to solve this by adding another browser-side GET or by comparing array length. The concurrency decision must be enforced atomically on the server/database side.
+
+Preferred target, after isolated proof and explicit approval:
+1. Introduce a monotonically increasing collection version (or a robust version token) for each storage key.
+2. Require every write to include the version it read.
+3. In one database transaction, compare the expected version and apply the write only if it still matches; otherwise return a conflict (HTTP 409) with no overwrite.
+4. Return the new committed version and exact committed content digest/metadata. The client must treat a conflict as a reload/reconcile requirement, not silently retry the stale array.
+5. Prefer record-level patch/transaction semantics for high-churn collections where feasible, while preserving legacy identifiers and references. A versioned whole-array write is an interim containment step, not the ideal normalized design.
+6. Make image-key creation and parent invoice/part reference updates recoverable/idempotent; record orphan candidates for review, never automatically delete them during migration.
+
+A conditional REST upsert alone is not assumed to provide the required atomic compare-and-swap semantics. A database transaction/RPC or equivalent server-side atomic primitive will need a separately reviewed implementation. Any new function must validate authenticated identity, trusted role and site scope, allowed collection/action, and expected version; do not expose a service credential or accept identity/role/site claims from the request body.
+
+### 22.4 Required isolated test matrix before implementation
+- Two clients read version N; client A writes successfully and receives N+1; client B's stale N write is rejected without changing A's data.
+- Concurrent writes to different records in one collection preserve both changes through a safe merge or explicit conflict/reconciliation.
+- Concurrent writes to the same record produce a visible conflict and never silently choose a stale snapshot.
+- A server timeout after commit can be retried idempotently without duplicating records or reverting newer data.
+- Equal-length but different server content is detected by digest/version, not array length.
+- A failed image upload/reference update is recoverable; no automatic destructive cleanup.
+- New collection versioning works for the existing 56-key legacy storage shape, including all 45 separate image keys, without rewriting production rows during rollout.
+
+### 22.5 Current decision and guardrails
+- **Finding:** confirmed check-then-write race and full-collection overwrite architecture.
+- **Recommendation:** prioritize atomic version checks before any live multi-user workflow expansion or schema migration.
+- **No implementation performed:** no Netlify handler change, SQL, RPC, table/column, migration, grant, RLS policy, production write, merge, or deployment.
+- **Branch scope:** this is documentation and design only. The existing isolated tests do not prove the live endpoint is concurrency-safe.
