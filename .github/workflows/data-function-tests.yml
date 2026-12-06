@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "maintenance-site/netlify/functions/data.js"
+      - "maintenance-site/data.js"
       - "maintenance-site/test/**"
       - ".github/workflows/data-function-tests.yml"
   push:
