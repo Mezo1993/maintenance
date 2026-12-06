@@ -1,4 +1,4 @@
-name: Data function tests
+name: Data function and authorization tests
 
 on:
   pull_request:
