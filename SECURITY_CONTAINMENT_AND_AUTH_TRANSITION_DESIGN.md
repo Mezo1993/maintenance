@@ -28,6 +28,36 @@ At the time of the 2026-12-06 read-only inspection:
 
 These are point-in-time observations. Production remains live and counts can change. No user records, password values, image payloads, or business record contents were read.
 
+## 2.1 Relational schema structure relevant to authorization
+
+A second metadata-only inspection captured column definitions, primary keys, foreign keys, unique constraints, and indexes. No table row values were read.
+
+- `app_storage`: primary key `key`; one JSONB `value`; `updated_at`. There is no site ID or user ownership column. The current single-row-per-collection layout cannot express per-site RLS directly.
+- `sites`: primary key `site_id`.
+- `users`: primary key `user_id`, unique `username`, `password_hash`, `role_id` FK to `roles`, `site_id` FK to `sites`, and `is_active`.
+- `roles`: primary key `role_id`, role name and JSONB permissions.
+- `equipment`: primary key `equipment_id`, unique `barcode`, `site_id` FK to `sites`.
+- `employees`: primary key `employee_id`, `site_id` FK to `sites`.
+- `work_orders`: primary key `wo_id`; references equipment, reporter user, and assigned user. Site scope is currently indirect through the equipment relationship.
+- `preventive_maintenance_plans`: primary key `pm_id`, references equipment.
+- `spare_parts`: primary key `part_id`, `site_id` FK to `sites`.
+- `purchase_requests`: primary key `pr_id`, references spare part, requesting user, and supplier.
+- `equipment_transfers`: primary key `transfer_id`, references equipment, source site, and destination site.
+- `work_order_parts`: composite primary key `(wo_id, part_id)`, references work order and spare part.
+- `attendance`: primary key `attendance_id`, references employee and optionally work order.
+- `suppliers`: primary key `supplier_id`; no site scope column was present.
+- All remaining normalized tables are included in the full schema inventory in the project database; no new schema has been proposed here.
+
+### Consequences for policy design
+
+1. `app_storage` cannot be safely isolated by site using a simple row policy because each collection key stores records for multiple sites in a single JSON array. A policy on `key` would grant or deny the entire collection, not individual records. Site filtering must occur in a trusted API layer until the data is safely decomposed into site-aware rows or equivalent secure partitions.
+2. Work-order policies must validate site scope through the referenced equipment and must also validate the assigned/reporter user relationship. A client-supplied `site_id` alone is not sufficient.
+3. PM plan scope follows its equipment; work-order parts must validate both the work order's site and the part's site. Purchase requests must validate the requesting user, part, supplier, and site consistency.
+4. Equipment transfer operations touch both source and destination site scopes and require the approved maintenance-manager final approval workflow; they cannot be implemented as a simple single-site update.
+5. The normalized `users.password_hash` column exists, but no password hashes or account records were read. It must never be returned by a general user-list endpoint or exposed to the browser. Password storage format and compatibility require separate controlled verification.
+6. `suppliers` currently has no site column. Decide whether supplier records are company-wide shared master data or require site-specific association before designing its RLS policy; do not invent a site assignment.
+7. The current normalized schema does not yet represent the full approved role/site assignment model, including multiple site assignments per engineer and temporary assignments. The design must support this without silently overwriting a primary site.
+
 ## 3. Immediate containment principles
 
 1. Preserve application availability and all current data. No bulk permission changes.
