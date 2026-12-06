@@ -413,3 +413,93 @@ A focused test was added for these boundaries. The helper remains design-only an
 GitHub Actions run [47656042851](https://github.com/Mezo1993/maintenance/actions/runs/47656042851), triggered by commit `e5fdf9ad4ca24293cdce29af834d115e64877292`, completed successfully: **41 tests passed, 0 failed**. The added test verifies that system administrator and maintenance manager can manage user accounts, while only system administrator can change roles or security settings; the other four roles are denied these actions.
 
 The tested authorization module remains a disconnected design reference. CI is isolated Node.js testing with mocked HTTPS, not a live authentication, browser, Netlify, Supabase, or production authorization test.
+
+
+## 14. Authentication architecture audit and no-lockout transition design
+
+### 14.1 Confirmed current login flow (static inspection of deployed browser bundle and function)
+
+The shipped login component:
+1. Receives the complete `users` collection as a browser prop.
+2. Finds a user by comparing the entered username and password directly against `user.username` and `user.password`.
+3. Calls the client-side login callback with the matching user object.
+4. Does not submit credentials to a dedicated server authentication endpoint and does not verify a signed session/token.
+
+The current data function's GET handler permits the `users` collection and returns its full array. Its POST handler accepts a replacement array for any allowlisted collection. The function does not inspect an Authorization bearer token, verify a Supabase Auth JWT, establish an actor identity, or authorize the requested operation against a role/site membership. CORS is `*`. The function uses a Supabase publishable key, not a service-role key; the key's public nature does not provide user authentication.
+
+This confirms a critical architecture weakness in the reviewed code: **the browser receives the application user collection, including the password field, and performs the password comparison locally.** This is a code-path finding, not evidence that a particular third party accessed or used any credential. No credential values were selected or exposed during this audit.
+
+Supabase Auth was found empty at the last read-only production inventory (0 users, 0 identities, 0 sessions). Consequently, no existing application account is currently proven to have a corresponding Supabase Auth identity.
+
+### 14.2 Transition principles
+
+- Preserve all nine current application user records, their stable application `user_id` values, role metadata, and site-assignment history.
+- Do not copy plaintext legacy passwords into a new authentication system or expose them to a migration script, report, browser, or administrator.
+- Do not delete the legacy password fields or disable the existing login until replacement authentication has been validated for every account and a rollback path is approved.
+- New authentication must verify identity server-side and issue a signed, expiring session/token. Role and site membership must be loaded from trusted server-side records, never accepted from browser request fields.
+- A successful authentication transition must not imply that legacy application authorization is safe; identity verification and authorization enforcement are separate workstreams.
+- Keep the existing business data in `app_storage` during the transition. Do not combine authentication migration with conversion of equipment/work-order collections to relational tables.
+- Do not enable RLS or revoke grants as an isolated emergency change without first proving every production access path and a safe replacement; otherwise the live application may stop working.
+
+### 14.3 Proposed staged design (not implemented)
+
+**Stage A — preparation and account recovery inventory**
+- Confirm a current recoverable production backup and test restoration in an isolated environment.
+- Inventory only non-secret account metadata needed for transition: stable application user ID, username identifier (restricted handling), active/disabled state, current role label, and intended verified site membership. Never export passwords.
+- Determine whether each account has a verified recovery channel (email/phone or an approved administrator-assisted identity check). The current app schema inspected so far does not establish that such channels exist.
+- Agree how users will set new credentials. Preferred path: individually verified invitation/password reset through Supabase Auth. Where no recovery channel exists, use an approved in-person/administrator identity-verification procedure and a one-time activation process. Do not invent email addresses or send invitations to unverified destinations.
+- Resolve the outstanding user-to-site mapping ambiguities before granting new server-side scopes.
+
+**Stage B — isolated authentication proof of concept**
+- Use a separate non-production Supabase project and test accounts only.
+- Create a server-only authentication/account-provisioning service using Supabase Auth administrative APIs. Keep the service-role key exclusively in Netlify server-side environment variables; never put it in `app.js`, HTML, GitHub, or browser requests.
+- Verify Supabase Auth access tokens server-side on every protected request.
+- Establish a trusted mapping between the Auth subject (`auth.users.id`) and the existing application `user_id`. The mapping must be unique, auditable, and non-client-editable. The final storage mechanism (dedicated relational table or another approved server-side mapping) must be selected after schema and RLS design; no table is created in this phase.
+- Resolve the actor's canonical role and explicit authorized site IDs from trusted records. Reject missing, disabled, ambiguous, or unmapped identities by default.
+- Test login, logout, expiry, revocation, account disablement, password reset, concurrent sessions, and cross-site denial without touching production.
+
+**Stage C — dual-path compatibility pilot**
+- Add a new authenticated server endpoint and a narrowly scoped feature flag in a reviewed branch. Existing users remain on the old path until individually provisioned and validated.
+- Pilot with a small, explicitly approved set of test/pilot accounts and a non-production data copy. Do not let the new path accept browser-supplied role/site claims.
+- During any production pilot, avoid simultaneous edits to the same user record or the same `app_storage` collection from two independent code paths. Use a controlled write strategy and parity checks to prevent lost updates.
+- The new path must not return the users collection or any password field to the browser. User profile responses should contain only the minimum display fields needed by the UI.
+
+**Stage D — account-by-account cutover**
+- Migrate one account at a time after identity verification and credential setup. Verify that the user can sign in, sees only approved sites, and can perform only role-approved actions.
+- Keep an explicit migration status per account (not started, invited, verified, enabled, rolled back) without storing credentials or activation secrets in application logs.
+- Preserve the old account record and its stable application ID. Do not change its role or site assignment as a side effect of identity linking.
+- Do not remove the legacy password field or old login route until all accounts are migrated, all critical workflows pass, and an approved rollback window has elapsed.
+- After the cutover is proven and separately approved, securely retire legacy plaintext credentials and disable the legacy login. Record the credential-retirement operation without retaining the old values.
+
+**Stage E — server authorization and database hardening**
+- Wire the authorization policy only after server identity verification and trusted role/site resolution exist.
+- Enforce authorization on every read and write, including collection/key access, record-level site scope, technician assignment, approval actions, and attachment access.
+- Replace full-array write semantics with concurrency-safe, record-level operations or an explicitly versioned compare-and-swap strategy before multi-user production use.
+- Design RLS policies from the actual production schema and access paths. Test anon, authenticated, service-role, and cross-site behavior in isolation first. Only then propose production grants/RLS changes for separate approval.
+- Ensure audit events record actor, action, target, scope, outcome, and timestamp without secrets or password material.
+
+### 14.4 Required acceptance gates before any production cutover
+
+1. A recent production backup is verified restorable in an isolated environment.
+2. Every current account has a verified owner and recovery/activation route.
+3. Every account has a confirmed canonical role and explicit site membership; no ambiguous site mapping remains.
+4. Every Auth identity maps to exactly one existing application user ID; duplicate and orphan mappings are rejected.
+5. Browser responses never contain passwords, password hashes, service-role keys, or activation secrets.
+6. All protected API routes reject missing, invalid, expired, disabled, and wrong-audience tokens.
+7. All six roles pass positive and negative authorization tests, including multi-site boundaries and assigned-technician checks.
+8. Existing equipment, work orders, preventive plans, purchases, transfers, parts, invoices, readings, and image-key counts/byte parity remain intact.
+9. Concurrency tests demonstrate no lost updates during simultaneous edits.
+10. Rollback is rehearsed and does not restore stale user/business data over newer live records.
+11. User communications, support process, and cutover window are approved.
+12. Separate explicit approval is obtained for each production code deployment, database migration, permission/RLS change, and legacy credential retirement.
+
+### 14.5 Current blockers and non-actions
+
+- No verified email/phone recovery channels have been established from the current user schema inventory.
+- Supabase Auth currently has no corresponding identities.
+- User-to-site values are inconsistent; duplicate site display names and one unmatched assignment remain unresolved.
+- Production backup restoration and binary attachment recovery are not yet proven.
+- No production authentication, user, role, site, RLS, grant, or password data was modified in this audit.
+- No SQL DDL/DML, migration, account provisioning, password reset, deployment, merge, or credential deletion was performed.
+
+**Decision:** continue with design and isolated tests only. The existing login must not be abruptly disabled because it would lock out active users. The target is server-verified authentication plus trusted authorization, introduced incrementally and account-by-account.
