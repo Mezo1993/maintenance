@@ -259,3 +259,18 @@ The reopen reference permits only the approved maintenance-manager and maintenan
 GitHub Actions run [47654958543](https://github.com/Mezo1993/maintenance/actions/runs/47654958543), triggered by commit `46d8d0461e37ebaa012d5e3db0616d0c217aae08`, completed successfully: **40 tests passed, 0 failed**. This includes 17 authorization-policy tests, 14 data-function tests, and 9 work-order lifecycle tests. The workflow uses isolated Node.js tests and mocked HTTPS; it does not exercise a deployed browser, Netlify runtime, Supabase database, or production data.
 
 The later commit `7202430802b32cff3c8743b8a0df26a16318ca04` only adds this documentation update and the work-order design notes; the tested code files were unchanged after the successful run.
+
+
+### 10.4 Existing work-order UI model inspected in the shipped application bundle
+
+A read-only inspection of `maintenance-site/app.js` on this branch confirms that the current work-order editor is configured through the generic `Bl` data-table/form component using:
+
+- storage key `workorders`, record ID `wo_id`;
+- fields exposed in the form: `equipment_id`, `type`, `fault_category`, `description`, `status`, and `priority`;
+- status options: `مفتوح`, `قيد التنفيذ`, `مكتمل`, and `معلق`;
+- date fields used by the list/reporting logic: `opened_at` and `closed_at`;
+- the current `onBeforeSave` hook stamps `opened_at` if absent, stamps `closed_at` when status becomes `مكتمل`, and removes `closed_at` when status is changed away from `مكتمل`.
+
+The inspected work-order form configuration does not expose assigned technician, diagnosis/action, work performed, post-repair test, operational state, parts/labor evidence, closure actor, reopen reason, or cycle history. It also allows status selection in the generic form. This is a code-level observation of the shipped bundle, not a read of live work-order payloads.
+
+**Implication:** the new closure/reopen helper is intentionally a future policy reference, not a drop-in implementation. Integrating it directly into the existing generic editor would change the live data shape and status behavior, and could affect existing records. Before implementation, the current `app_storage.workorders` records must be inventoried by metadata/field-presence only, then a backward-compatible transition and compatibility tests designed. No work-order data was read or changed during this inspection.
