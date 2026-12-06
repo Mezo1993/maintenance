@@ -1,0 +1,164 @@
+# Security Remediation Plan
+
+**Repository:** `Mezo1993/maintenance`  
+**Working branch:** `maintenance/security-remediation-2026-12-06`  
+**Baseline:** `main` at `9c3474464d6b3394dcf58acf3668ab01a6eac694`  
+**Status:** Planning and isolated code mitigation only. No production deployment, Supabase schema change, SQL, migration, permission change, or data operation has been performed.
+
+## 1. Production safety rules
+
+This application is treated as a live production system with existing users and mutable operational data.
+
+- Never drop, truncate, recreate, or bulk-delete production data or tables.
+- Do not run SQL, migrations, grants/revokes, RLS changes, or Supabase Auth migration without a separately approved and reviewed execution plan.
+- Do not deploy or merge a security change that can lock out existing users before a tested transition and rollback plan exists.
+- Preserve existing asset IDs, barcodes, work orders, histories, site assignments, stock balances, attachments, and audit records.
+- Use additive, backward-compatible transitions; dual-read/write only when explicitly designed and verified.
+- Keep service-role credentials server-side only. Never add them to browser assets or commit secrets.
+- Treat publishable/anon keys as public identifiers, not as authorization controls.
+- No claim of security is accepted without runtime tests against an isolated environment and evidence.
+
+## 2. Confirmed repository observations
+
+These findings are from source inspection on the baseline branch; they do not prove exploitation or current production database exposure.
+
+### 2.1 Browser application
+
+File: `maintenance-site/app.js`
+
+- The browser loads the `users` collection and compares `username` and `password` values locally in the login component.
+- The application bundle contained a hard-coded `admin/admin123` fallback in both the empty-users path and the data-load exception path.
+- The fallback was removed in this branch. If no user records load, the app now has no locally fabricated administrator account.
+- The bundle still performs client-side password comparison. This is not an acceptable authentication boundary and remains an open critical issue.
+- The bundle is minified and no maintained source/build pipeline or package manifest is currently present in the repository tree.
+
+### 2.2 Netlify data function
+
+Files:
+- `maintenance-site/netlify/functions/data.js`
+- `maintenance-site/data.js`
+
+The two paths have the same blob SHA on the inspected baseline.
+
+Observed behavior:
+- GET reads an arbitrary caller-supplied `key` from `app_storage`.
+- POST accepts an arbitrary caller-supplied `key` and array `value`, then upserts it.
+- No visible user-session verification or per-action authorization is implemented in this function.
+- CORS allows `*`.
+- The function uses a publishable Supabase key. It does not contain a service-role secret in the inspected source.
+- The actual impact depends on live Supabase grants/RLS and must not be overstated without read-only verification.
+- The duplicate `maintenance-site/data.js` is in the static publish directory according to `netlify.toml`; verify whether it is served as a static asset before changing or removing it. Do not remove it merely because it duplicates the function.
+
+### 2.3 Deployment configuration
+
+File: `maintenance-site/netlify.toml`
+
+- Functions directory: `netlify/functions`
+- Publish directory: `.` (the `maintenance-site` directory when deployed from that base)
+- This confirms the Netlify function path and means root-level files under the publish directory may be served statically.
+
+### 2.4 Repository tooling
+
+- No `package.json` was found in the inspected repository tree.
+- No test suite or CI workflow was found in the inspected repository tree.
+- Do not introduce a framework/build migration as part of the security patch without a separate compatibility assessment.
+
+## 3. Change already made on this branch
+
+Commit: `3e49622ba91aba77183600c0167602c41ec054ce` and `8d832c8f9191449493764b5f95d8ee5581b950c4`
+
+- Removed the two hard-coded default administrator fallback paths from `maintenance-site/app.js`.
+- Preserved the existing load-error message.
+- Static comparison against `main` confirmed these were the only content changes in the application bundle at the time of verification.
+- A static scan of the resulting bundle found zero occurrences of `username:"admin",password:"admin123"`.
+- No browser runtime test has yet been run. This mitigation is not sufficient to secure authentication and must not be treated as a complete fix.
+
+## 4. Required target architecture (design; not implemented)
+
+### 4.1 Authentication
+
+- Use a supported server-verified identity/session mechanism.
+- Password verification must occur in the trusted authentication provider, never by downloading password values/hashes to the browser.
+- The browser must receive only a session/token and safe user profile fields.
+- The server must verify token signature, issuer, audience, expiry, and user status on every protected request.
+- Session revocation and disabled-user behavior must be tested.
+- Do not silently migrate current users or reset passwords. Inventory the existing account model first and design a staged account-linking process that preserves user IDs and role/site assignments.
+
+### 4.2 Authorization
+
+- Enforce authorization on the server and in database RLS; UI visibility is not a security boundary.
+- Derive the actor identity from the verified session, never from caller-supplied `user_id`, `role`, or `site_id`.
+- Scope every query and mutation to the authenticated user's authorized sites.
+- Deny by default; explicitly allow each operation.
+- Keep the six approved roles unchanged:
+  1. مدير النظام
+  2. مدير الصيانة
+  3. مهندس الصيانة
+  4. مشرف الصيانة
+  5. الفني
+  6. مسؤول الصيانة
+- Preserve the approved work-order, transfer, stock-adjustment, and user-administration boundaries in `MAINTENANCE_SYSTEM_MASTER.md` and validate them against the live schema before implementation.
+
+### 4.3 Data API
+
+- Replace arbitrary-key arbitrary-array access with a typed, allowlisted operation contract.
+- Validate request size, shape, IDs, relationships, allowed state transitions, and site scope.
+- Use atomic targeted mutations or optimistic concurrency/version checks; never silently overwrite a newer full-array snapshot.
+- Record actor, operation, target, timestamp, reason, and before/after values where appropriate.
+- Return minimal safe errors; never echo database internals or secrets.
+- CORS should allow only verified application origins; CORS is defense-in-depth, not authentication.
+
+### 4.4 Database and RLS
+
+Before any schema/security change:
+1. Capture a fresh read-only inventory of production schema, constraints, indexes, grants, RLS flags/policies, functions, triggers, and storage policies.
+2. Verify current backup/PITR status and a tested isolated restore; this is a gate, not permission to alter production.
+3. Map existing users to the six approved roles and site scopes without changing assignments.
+4. Design policies against actual tables and actual relationships.
+5. Test anonymous denial, authenticated allowed paths, cross-site denial, role-specific denial, and concurrent writes in an isolated environment.
+6. Prepare additive migration and rollback scripts, review them, and obtain explicit approval before execution.
+
+## 5. Mandatory security test matrix
+
+| Area | Required positive test | Required negative test |
+|---|---|---|
+| Authentication | Valid active user receives a server-verifiable session | Invalid, expired, revoked, and disabled users are rejected |
+| Browser bundle | No password values/hashes or privileged secrets are shipped | No fallback/default account can authenticate |
+| API | Authenticated user can perform an explicitly allowed action | Anonymous, malformed, forged-identity, and unsupported requests are denied |
+| Role checks | Each of the six roles can perform only approved operations | Cross-role attempts are denied server-side |
+| Site isolation | User sees permitted site data | Changing site ID/key cannot reveal or modify another site |
+| Work orders | Approved transitions preserve complete history | Unauthorized open/close/reopen/delete is denied |
+| Transfers | Only authorized approval path completes transfer | Caller cannot self-approve or skip handover/receipt |
+| Inventory | Atomic issue/return/count flows preserve balances | Concurrent stale writes and unauthorized adjustments are rejected |
+| Attachments | Authorized users can access permitted files | Cross-site/private attachment access is denied |
+| Logging | Actor and timestamps are recorded | Client cannot forge audit actor or erase history |
+| Deployment | Preview environment passes smoke tests | Production remains unchanged until separately approved |
+
+## 6. Safe implementation sequence
+
+1. **Completed (narrow mitigation):** remove hard-coded fallback administrator creation.
+2. **Current:** document architecture, duplicate deployment files, and repository tooling constraints.
+3. **Next, code-only:** establish a maintainable source/build/test path without changing runtime behavior; only after verifying the original bundle/source correspondence.
+4. **Next, design:** specify server-verified authentication and a compatibility bridge for current users.
+5. **Next, isolated environment:** implement and test the auth bridge and typed API against a non-production copy.
+6. **Next, isolated database:** implement and test RLS/authorization against a verified schema snapshot.
+7. **Next, preview:** validate all workflows, six roles, site isolation, Arabic UI, concurrency, attachments, and rollback.
+8. **Final gate:** explicit approval for production migration/deployment; then staged rollout and post-deployment verification.
+
+## 7. Explicit blockers — do not bypass
+
+- Live production schema, grants, RLS policies, user table semantics, and storage policies have not been freshly verified in this branch.
+- Existing password handling and account lifecycle are not yet mapped sufficiently to migrate users safely.
+- No isolated test deployment or browser runtime test has been executed from this GitHub-only workflow.
+- No automated test/build pipeline exists in the inspected repository tree.
+- The publish domain/origin allowlist has not been verified.
+- The static duplicate data file's live serving behavior has not been tested.
+- Therefore, do not replace the data function with an assumed Supabase Auth implementation, do not change RLS/grants, and do not deploy.
+
+## 8. Change log
+
+| Date | Change | Evidence | Production impact |
+|---|---|---|---|
+| 2026-12-06 | Created isolated remediation branch | GitHub branch `maintenance/security-remediation-2026-12-06` | None |
+| 2026-12-06 | Removed fallback administrator from both load paths | Commits `3e49622`, `8d832c8`; static scan | None; branch only |
+| 2026-12-06 | Opened draft PR #1 | GitHub PR #1 | None; not merged |
