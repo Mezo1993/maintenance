@@ -53,6 +53,21 @@ The public publishable/anon key is designed to be present in browser clients; it
 | Data loss from concurrent full-array writes | Confirmed design risk | Existing read/replace model; phase-zero synthetic CAS comparison |
 | SECURITY DEFINER event-trigger function flagged by Advisor | Needs careful interpretation | Function is an event-trigger routine; ordinary direct SQL invocation is not established. Do not label it remotely exploitable without a specific valid invocation path. |
 
+## 3A. Site-isolation implications from the actual relational schema
+
+The production schema inspection shows that site ownership is not represented uniformly:
+
+- Direct `site_id`: `equipment`, `spare_parts`, `users`, `employees`.
+- Indirect through equipment: `work_orders.equipment_id → equipment.site_id`; `preventive_maintenance_plans.equipment_id → equipment.site_id`.
+- Indirect through a work order/equipment: `work_order_parts.wo_id → work_orders.equipment_id → equipment.site_id`; its `part_id` must also resolve to a spare part in the same authorized site unless an explicit approved cross-site workflow exists.
+- Indirect through a part: `purchase_requests.part_id → spare_parts.site_id`; requester identity is separately linked through `requested_by → users`.
+- Transfer records have both `from_site_id` and `to_site_id`, and require the approved source/target transfer workflow.
+- Attendance links to `employees` and optionally `work_orders`; both relationships must be checked for consistency.
+- `suppliers` has no `site_id` in the inspected schema; whether suppliers are global or need site-scoped associations is a business rule to confirm before policy design.
+- `roles` is a global catalog, not a site-owned business record.
+
+**Critical limitation:** `app_storage` stores an entire collection array in one row per key. A row policy on `app_storage` can allow or deny the whole key row, but it cannot safely isolate individual equipment/work-order/site records embedded inside the JSON array. Allowing a user to read the `equipment` or `workorders` key exposes the entire array unless a trusted server filters it after authenticating the user. Therefore, simply enabling RLS on `app_storage` does not achieve per-site isolation. A server-mediated authenticated compatibility layer or a carefully reconciled record-level data model is required.
+
 ## 4. Containment principles
 
 1. Preserve service continuity, all existing user accounts, equipment IDs/barcodes, sites, operational records, images, and audit history.
