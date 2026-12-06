@@ -1376,3 +1376,15 @@ A read-only scan of the historical JSX embedded in `maintenance-site/index.html`
 The historical JSX is therefore not safe to copy into the active source tree or wire into the live app as-is. The fallback path must be removed, ImportPanel kept excluded pending review, and a reproducible build plus source/bundle parity demonstrated first. The inspected JSX segment did not match a service-role key, Supabase secret key, or JWT-shaped credential in a limited scan; this is not a complete secret audit.
 
 This is a finding about a historical Git revision, not proof that the current shipped bundle still contains that fallback. The current remediation branch already removed the fallback path from the shipped bundle. No historical source was copied or changed.
+
+## 46. Versioned collection writes and attachment integrity
+
+Added `CONCURRENCY_AND_ATTACHMENT_SAFETY_DESIGN.md` after a fresh read-only review of the shipped browser save path and both identical Netlify handler copies.
+
+Confirmed browser behavior: the client performs a separate GET/hash check before sending a full-array POST, then performs a GET after the save but checks only array length. The endpoint has no expected-version field, atomic compare-and-swap, committed digest, or idempotency record. This leaves a time-of-check/time-of-use race where two writers can both pass the check and the later stale full-array POST can overwrite the earlier writer. This is a confirmed implementation risk; no particular historical lost update was proven.
+
+Added the pure design-stage helper `maintenance-site/netlify/functions/lib/versioned-write-policy.js` and 10 isolated tests. It evaluates expected/current version matching, 409 stale/future conflicts, idempotent replay, same operation ID with different digest, invalid metadata, and version exhaustion. It does not compute cryptographic digests, lock rows, write to a database, or provide transaction atomicity; it is not connected to the endpoint.
+
+The design specifies a server-side transaction that authenticates/authorizes, locks the collection version, checks idempotency, compares expected version, writes the value and increments version, records operation metadata, and commits atomically. It also defines a staged immutable image upload + parent-reference commit workflow and orphan/broken-reference reconciliation without automatic deletion.
+
+No SQL, schema, RPC, trigger, endpoint, browser bundle, image, data, storage, deployment, or production/test write was performed.
