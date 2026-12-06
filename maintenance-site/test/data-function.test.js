@@ -5,7 +5,15 @@ const assert = require("node:assert/strict");
 const https = require("node:https");
 const { EventEmitter } = require("node:events");
 
+const fs = require("node:fs");
+const path = require("node:path");
 const { handler } = require("../netlify/functions/data.js");
+
+test("static publish copy stays byte-for-byte identical to the Netlify function", () => {
+  const staticCopy = fs.readFileSync(path.join(__dirname, "../data.js"));
+  const functionCopy = fs.readFileSync(path.join(__dirname, "../netlify/functions/data.js"));
+  assert.deepEqual(staticCopy, functionCopy);
+});
 
 function withMockedHttps(statusCode, responseBody, run) {
   const originalRequest = https.request;
