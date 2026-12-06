@@ -252,3 +252,10 @@ The closure validator requires work performed, fault reason, diagnosis/action, a
 The reopen reference permits only the approved maintenance-manager and maintenance-engineer roles, requires a currently closed order, a documented reason, actor, timestamp, and prior closure evidence, and calls the existing site-scoped authorization reference. It returns a new work-order value with a new numbered cycle and preserves the previous closure in the closed-cycle history; it does not mutate the input object.
 
 **Limitations:** this is pure reference logic and isolated tests only. It is not imported by the live data function, does not write to Supabase, and does not implement real database transactions, audit persistence, field-level UI, or concurrent-update protection. Its cycle/status shape must be reconciled with the actual live application data model before any integration. No production operation is authorized.
+
+
+### 10.3 Verification result for the work-order lifecycle suite
+
+GitHub Actions run [47654958543](https://github.com/Mezo1993/maintenance/actions/runs/47654958543), triggered by commit `46d8d0461e37ebaa012d5e3db0616d0c217aae08`, completed successfully: **40 tests passed, 0 failed**. This includes 17 authorization-policy tests, 14 data-function tests, and 9 work-order lifecycle tests. The workflow uses isolated Node.js tests and mocked HTTPS; it does not exercise a deployed browser, Netlify runtime, Supabase database, or production data.
+
+The later commit `7202430802b32cff3c8743b8a0df26a16318ca04` only adds this documentation update and the work-order design notes; the tested code files were unchanged after the successful run.
