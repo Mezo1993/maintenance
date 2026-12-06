@@ -1260,3 +1260,19 @@ The production security blockers remain unresolved and unchanged. The branch-onl
 The production server is PostgreSQL 17. Its official documentation states that the special `event_trigger` return type signals that the function is to be invoked as an event trigger (not an ordinary application function): https://www.postgresql.org/docs/17/event-trigger-definition.html#EVENT-TRIGGER-DEFINITION. The PL/pgSQL trigger documentation likewise describes `event_trigger` as the required return type for event-trigger functions: https://www.postgresql.org/docs/17/plpgsql-trigger.html#PLPGSQL-TRIGGER.
 
 This makes the Security Advisor's RPC-route warning a reason to review the excessive EXECUTE ACL, but **does not establish that a normal PostgREST RPC call can successfully execute this event-trigger function**. No direct invocation was attempted. Record the confirmed issue as overbroad EXECUTE privileges plus Advisor warning; classify successful RPC execution as unverified and do not test it against production.
+
+## 37. Transfer lifecycle event-integrity hardening — 2026-12-06
+
+A further branch-only review strengthened the design-stage helper `maintenance-site/netlify/functions/lib/equipment-transfer-policy.js`.
+
+The history validator now rejects:
+- approval events not attributed to the `مدير الصيانة` role;
+- lifecycle event timestamps that move backwards;
+- a received/completed history without an explicitly accepted destination receipt;
+- a completed event attributed to someone other than the recorded destination receiver;
+- completion source/destination values inconsistent with the transfer;
+- a resulting asset version other than exactly `sourceAssetVersion + 1`.
+
+Added a regression test for forged approval, rejected receipt, reversed event time, and altered completion version. GitHub Actions Push run `47663340490` and PR run `47663342992` both completed successfully on commit `fea6a01c7ac497956aae24da26b7e3d90296bd69`. The workflow also passed `node --check maintenance-site/app.js`.
+
+**Limitations:** this remains a pure design/test reference and is not wired to the application, Netlify endpoint, Supabase, or RLS. Role names stored in events are not cryptographic proof of actor identity or site membership; a future server implementation must derive actors and memberships from verified authentication and trusted records, and must persist lifecycle transitions atomically. No production data, SQL, permissions, deployment, or merge changed.
