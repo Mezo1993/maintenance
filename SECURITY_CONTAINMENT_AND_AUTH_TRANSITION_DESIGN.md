@@ -780,3 +780,54 @@ The 56 rows comprise 11 collection keys plus 45 separate image keys. The absence
 - Read-only production query only; no payloads, passwords, or image bytes were selected.
 - No INSERT, UPDATE, DELETE, DDL, migration, grant, RLS change, or application write was executed.
 - GitHub Actions run for commit `c7f37fd70b66b6999729563a64e5d6fb1b239574` completed successfully; this validates the isolated repository test workflow only, not production migration or runtime behavior.
+
+
+## 21. Field-level source inventory from the shipped browser bundle (static inspection)
+
+**Scope and method.** This section records field names that are explicitly referenced by the shipped `maintenance-site/app.js` bundle on this branch. It is a code-level inventory, not a claim that every listed field is present in every live record. No production row payloads, credentials, image data, or personal values were read for this section. Where the UI only displays or edits a subset, that limitation is stated; do not treat the UI subset as a complete database schema.
+
+### 21.1 Equipment (`equipment`, record key `equipment_id`)
+- Explicitly referenced in the bundle: `equipment_id`, `name`, `desc`, `type`, `model`, `plate`, `purchaseYear`, `purchaseValue`, `asset_no`, `barcode`, `status`, `condition`, `site_id`.
+- The list/import reconciliation logic also references `aliases` on site records, but that is not evidence of an equipment field.
+- The equipment table exposes a smaller visible subset (name, description, type, status, condition, site). The broader set above is drawn from explicit bundle references, including reconciliation logic; verify actual record-level presence and semantics before mapping.
+- Preserve the existing `equipment_id`, `asset_no`, and `barcode` values exactly. Do not regenerate identifiers or normalize barcode strings as part of migration.
+
+### 21.2 Work orders (`workorders`, record key `wo_id`)
+- Current form references: `wo_id`, `equipment_id`, `type`, `fault_category`, `description`, `status`, `priority`, `opened_at`, `closed_at`; site resolution may use `site_id` or the linked equipment's `site_id`.
+- The current generic form validates only that `equipment_id` is selected. It sets `opened_at` when absent, stamps `closed_at` when status is completed, and removes `closed_at` when status is not completed.
+- Earlier metadata-only production inspection found the 30 current objects all had `wo_id`, `equipment_id`, `type`, `description`, `status`, `priority`, `opened_at`, `reported_by`, and `cost`; none had `closed_at`, `site_id`, `fault_category`, or an explicit technician-assignment field. This discrepancy between UI code references and current field presence must be resolved using a safe compatibility design, not by assuming those properties are populated.
+- No current UI fields for assignment, diagnosis, completed work, post-repair test, closure actor, reopen reason, or execution cycles were found in the generic work-order form. The isolated lifecycle helper remains design-only and does not match the legacy record shape without an approved transition.
+
+### 21.3 Preventive maintenance (`pmplans`, record key `pm_id`)
+- Explicit form fields: `pm_id`, `equipment_id`, `notes`; the generic form requires an equipment selection.
+- The current UI form does not expose a verified interval, due date, checklist, task steps, assigned technician, completion evidence, approval history, or meter-based trigger. Do not infer these fields exist merely because the application labels this section preventive maintenance.
+
+### 21.4 Purchase requests (`purchaserequests`, record key `pr_id`)
+- Explicitly referenced fields include `pr_id`, `po_number`, `part_name`, `part_no`, `quantity`, `priority`, `status`, `equipment_id`, `request_date`, `expiry`, `site_id`, and a prefill/re-request path.
+- Request defaults include date, status, and priority. The form validates a non-empty part name and a quantity greater than zero.
+- Other fields may exist in saved objects, but are not to be inferred from this partial form inspection.
+
+### 21.5 Transfers (`transfers`, record key `transfer_id`)
+- Explicit form fields: `transfer_id`, `equipment_id`, `accessory_id`, `from_site_id`, `to_site_id`, `transfer_date`, `reason`.
+- The form requires either an equipment or accessory reference and a destination site; it may derive the source site from the selected asset/accessory when absent.
+- The current form's source/destination/date/reason shape does not itself prove the approved multi-stage approval, source handover, destination receipt, or immutable transfer-history workflow exists.
+
+### 21.6 Spare parts and invoices
+- Spare-part form references: `part_id`, `part_name`, `part_no`, `qty`, `price`, `vat`, `total`, `brand`, `country`, `equipment_id`, `invoice_id`, `received_date`, `site_id`, and image references/keys.
+- Invoice entry UI initializes header fields `invoice_no`, `supplier`, `date`, `image`, `site_id`, `equipment_id`; each invoice line references `part_name`, `part_no`, `qty`, `price`, `brand`, `country`, and `equipment_id`.
+- The current invoice editor is a browser component; this static inspection does not establish a normalized invoice table or a complete invoice record schema. Production metadata inventory found invoice records and separately keyed image objects in `app_storage`; preserve image keys and references as part of any future parity check.
+
+### 21.7 Sites, users, and activity log
+- Site editor explicitly uses `site_id` and `site_name`; site resolution code also references optional `aliases`.
+- User editor explicitly references `user_id`, `username`, `password`, `full_name`, `role_name`, and `site_id`. The password field is a confirmed legacy browser-editor reference and remains a security blocker; never copy credentials into migration fixtures, reports, or tests.
+- Activity entries are browser-generated with `id`, `at`, `by`, `by_name`, `section`, `action`, and `record`; the current code keeps at most 500 entries in the client-side collection. Treat this as legacy application logging, not tamper-resistant audit evidence.
+
+### 21.8 Mapping controls and open questions
+1. This source inventory is not a payload schema. Before any migration, derive actual field presence and types using metadata-only queries where possible, then use synthetic records for transformation tests.
+2. Keep legacy identifiers and references stable: equipment IDs, asset numbers, barcodes, WO/PM/request/transfer/part IDs, site IDs, user IDs, invoice IDs, and image-key references.
+3. Resolve work-order site scope through equipment only after checking orphan handling; do not write inferred `site_id` values into production.
+4. Confirm whether spare-part `qty` represents an on-hand balance, a received quantity, or another concept. The current form alone does not establish a stock ledger.
+5. Confirm invoice header/line persistence and attachment-reference behavior before proposing relational target tables.
+6. Do not introduce fields, tables, constraints, indexes, RLS policies, endpoint behavior, or backfills in production under this inventory. Any such change requires a separate reviewed design, isolated test evidence, backup/restore proof, and explicit production approval.
+
+**Status:** static source inventory added; no application source changed; no production payloads read; no SQL, DDL, DML, permissions, RLS, migration, merge, or deployment performed.
