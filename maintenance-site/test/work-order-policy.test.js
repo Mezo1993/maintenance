@@ -214,6 +214,50 @@ test("closure requires actor attribution, valid evidence, open state, and site s
 });
 
 
+test("reopening a work order for a second repair preserves sequential cycle history", () => {
+  const firstReopen = reopenWorkOrder({
+    actor: engineer,
+    workOrder: closedOrder(),
+    reason: "First recurrence",
+    reopenedAt: "2026-12-06T12:00:00.000Z",
+    resourceSiteIds: ["SITE-A"],
+  });
+  assert.equal(firstReopen.allowed, true);
+
+  const secondClosure = closeWorkOrder({
+    actor: manager,
+    workOrder: firstReopen.workOrder,
+    closure: {
+      ...validClosure(),
+      workPerformed: "Replaced second bearing",
+      closedByUserId: manager.userId,
+      closedAt: "2026-12-07T10:00:00.000Z",
+    },
+    resourceSiteIds: ["SITE-A"],
+  });
+  assert.equal(secondClosure.allowed, true);
+
+  const secondReopen = reopenWorkOrder({
+    actor: engineer,
+    workOrder: secondClosure.workOrder,
+    reason: "Second recurrence",
+    reopenedAt: "2026-12-07T12:00:00.000Z",
+    resourceSiteIds: ["SITE-A"],
+  });
+
+  assert.equal(secondReopen.allowed, true);
+  assert.equal(secondReopen.workOrder.currentCycleNumber, 4);
+  assert.deepEqual(
+    secondReopen.workOrder.cycles.map((cycle) => [cycle.cycleNumber, cycle.status]),
+    [[1, "closed"], [2, "closed"], [3, "closed"], [4, "approved"]],
+  );
+  assert.equal(
+    secondReopen.workOrder.cycles[2].closure.workPerformed,
+    "Replaced second bearing",
+  );
+  assert.equal(secondReopen.workOrder.cycles[3].reopenReason, "Second recurrence");
+});
+
 test("reopening rejects malformed, gapped, duplicate, or mismatched cycle history", () => {
   const args = {
     actor: manager, reason: "Repeat fault",
