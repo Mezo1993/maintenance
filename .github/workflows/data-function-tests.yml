@@ -21,6 +21,7 @@ on:
       - "UI_MODERNIZATION_BLUEPRINT.md"
       - "ONLINE_DATA_MIGRATION_AND_CUTOVER_PLAN.md"
       - "FUTURE_EQUIPMENT_TELEMETRY_ARCHITECTURE.md"
+      - "NETLIFY_DEPLOYMENT_PATH_AND_API_BOUNDARY_AUDIT.md"
   push:
     branches:
       - maintenance/security-remediation-2026-12-06
