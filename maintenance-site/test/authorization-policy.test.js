@@ -147,3 +147,19 @@ test("multi-site engineers can act only within their explicitly assigned sites",
   });
   assert.equal(denied.allowed, false);
 });
+
+
+test("system administrator and maintenance manager can manage user accounts, but only admin can change roles or security settings", () => {
+  for (const role of [ROLE.SYSTEM_ADMIN, ROLE.MAINTENANCE_MANAGER]) {
+    assert.equal(allowed(role, ACTION.USER_ACCOUNT_MANAGE), true);
+  }
+  assert.equal(allowed(ROLE.SYSTEM_ADMIN, ACTION.USER_ROLE_MANAGE), true);
+  assert.equal(allowed(ROLE.SYSTEM_ADMIN, ACTION.SECURITY_MANAGE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.USER_ROLE_MANAGE), false);
+  assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.SECURITY_MANAGE), false);
+  for (const role of [ROLE.MAINTENANCE_ENGINEER, ROLE.MAINTENANCE_SUPERVISOR, ROLE.TECHNICIAN, ROLE.MAINTENANCE_OFFICER]) {
+    assert.equal(allowed(role, ACTION.USER_ACCOUNT_MANAGE), false);
+    assert.equal(allowed(role, ACTION.USER_ROLE_MANAGE), false);
+    assert.equal(allowed(role, ACTION.SECURITY_MANAGE), false);
+  }
+});
