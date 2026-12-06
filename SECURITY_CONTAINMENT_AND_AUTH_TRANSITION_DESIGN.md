@@ -1360,3 +1360,11 @@ The helper rejects missing/malformed/invalid tokens, resolver failures, unmapped
 The module is **not connected to the live data handler**. The current test project has no Auth users or mapping records, so the callbacks are dependency-injected in unit tests; no real token, account, or database query was used. A future implementation must use the actual Supabase Auth user-verification endpoint/client and a reviewed trusted mapping store, then pass integration and negative tests before any handler rollout.
 
 The test suite is included by the existing GitHub Actions glob `maintenance-site/test/*.test.js`. The latest commit's push and PR workflows have completed the syntax-check and test command successfully; final run status is being checked before declaring CI green.
+
+## 44. Auth identity and site-membership schema design
+
+Added `AUTH_IDENTITY_AND_SITE_MEMBERSHIP_SCHEMA_DESIGN.md`. It defines a one-to-one Auth-subject-to-existing-business-user mapping, separate primary/additional/temporary site memberships, explicit per-site maintenance-engineer assignments, trusted per-request authorization resolution, role-specific scope, and a staged account-by-account migration.
+
+The design preserves legacy business `user_id` values, prohibits copying legacy passwords/hashes into the mapping, treats unresolved accounts as blocked, and separates global system-administration powers from operational site access. It explicitly retains the existing `users.site_id` compatibility field until all readers/writers and rollback paths are proven.
+
+No DDL, migration, table, index, Auth user, invitation, account mapping, membership, or production change was created.
