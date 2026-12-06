@@ -292,3 +292,29 @@ This is a field-presence snapshot, not a guarantee that records will remain unch
 Further static inspection confirms the browser bundle builds an equipment-to-site lookup from the loaded equipment collection. Its work-order site resolver first uses the linked equipment's `site_id` when `equipment_id` resolves, otherwise falls back to the work-order's own `site_id`. The work-order view filter then compares that resolved value with the current user's `site_id`, with a higher UI role-level bypass.
 
 This explains how work orders lacking their own `site_id` may still appear site-filtered in the current interface. It remains **client-side filtering only**; it does not establish server-side authorization or RLS isolation. Orphaned work orders whose equipment cannot be resolved and which lack `site_id` need explicit handling in any future migration. No record values were read for this code inspection.
+
+
+## 11. Role mapping and generic CRUD authorization audit (static code review, 2026-12-06)
+
+The shipped browser bundle's role-level map was inspected directly. It recognizes only five role labels:
+
+- `فني` → level 0
+- `مسؤول صيانة` → level 1
+- `مهندس صيانة` → level 2
+- `مدير الصيانة` → level 3
+- `أدمن` → level 4
+
+There is no `مشرف الصيانة` entry in this map. Unknown role labels fall back to level 0. The user-role editor's options are built from the same five labels (with admin availability depending on whether an admin account already exists and on the current role level). This is a confirmed mismatch against the six-role model approved for the project. It does not prove which labels are assigned to the current nine application users; their role values were not read.
+
+The same bundle derives broad UI flags from the numeric level: edit capability begins at level 1; a broader all-site bypass begins at level 3; and the generic data-table component displays both edit and delete actions whenever its `canEdit` flag is true. The generic save path writes the entire updated collection array, while its delete callback filters out the selected record and writes the resulting array. This is client-side behavior, not a server-side permission boundary.
+
+**Confirmed code-level risks:**
+1. The approved supervisor role is not represented in the shipped role map and is treated as the lowest level if present under that exact label.
+2. Generic edit/delete controls are granted by a broad numeric threshold rather than resource/action-specific permissions.
+3. The role level 3+ UI bypass permits broader site visibility in the browser; this is not proof of server-side site authorization.
+4. Generic record deletion is available in the UI for any section using `canEdit`, which conflicts with the approved no-permanent-deletion/lifecycle-preservation direction for assets and operational records.
+5. Role labels and permissions in the UI are not sufficient enforcement; the existing Netlify data endpoint does not establish a verified actor identity and site-scoped authorization.
+
+**Classification:** confirmed design/code mismatch and security-control weakness in the reviewed bundle; no live exploit was attempted or established. No current user role assignments were inspected. No role, account, data, or permission was changed.
+
+**Required remediation approach:** do not patch the role map alone or simply hide delete buttons. First inventory current role labels and user-to-site assignments using aggregate/metadata-safe methods, then define an explicit six-role action/resource matrix, and implement verified server-side identity plus trusted role/site lookup before enforcing that matrix. Replace destructive deletion with approved lifecycle/archive operations only after the data model and retention behavior are reconciled. All changes require separate approval before production execution.
