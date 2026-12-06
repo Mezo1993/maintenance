@@ -1109,3 +1109,12 @@ The earlier work-order helper validated closure evidence and technician assignme
 - A returned immutable work-order snapshot with closure evidence; no storage write occurs.
 
 Synthetic tests now cover allowed and denied roles, actor attribution mismatch, invalid evidence/state, and site-scope denial. This closes a gap in the pure policy reference only; production identity, role/site resolution, atomic persistence, and audit durability remain unimplemented gates.
+
+
+## 28. Technician work-order assignment boundary
+
+The authorization reference previously required assignment for `WORK_ORDER_EXECUTE`, but did not apply the same boundary to `WORK_ORDER_READ` or `TECHNICAL_UPDATE`. This could allow a technician with site membership to read or technically update another technician's work order if a future caller used those actions without an additional check.
+
+The reference now requires the trusted assigned-technician ID to equal the authenticated technician for all three actions: read, execute, and technical update. Missing assignment context fails closed. The server must resolve assignment from the persisted work order; client-supplied assignment fields are not trusted.
+
+Synthetic tests cover all three actions for assigned, differently assigned, and missing assignment contexts. This is a policy-reference correction only, not a production authorization control.
