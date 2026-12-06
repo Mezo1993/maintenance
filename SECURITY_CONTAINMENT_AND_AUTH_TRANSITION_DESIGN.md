@@ -1404,3 +1404,13 @@ Added `TARGET_DOMAIN_MODEL_DESIGN.md` as the conceptual domain model for the fut
 The model preserves the existing asset IDs/barcodes and legacy user IDs, treats `app_storage` as the authoritative source until approved cutover, and explicitly forbids inventing missing historical assignments, PM executions, stock transactions, approvals, transfer handovers/receipts, or audit events. It includes relationship and integrity rules, six-role workflow boundaries, site-scope rules, and staged implementation order.
 
 This is a conceptual model only. No DDL, schema, table, view, index, policy, grant, migration, or data movement was performed.
+
+## 49. Source-to-target field mapping matrix
+
+Added `SOURCE_TO_TARGET_MAPPING_MATRIX.md` for all 11 currently inventoried collection keys and 45 dynamic image keys. It records the known source fields, proposed target entities, mapping confidence, required identifier/site/relationship checks, and explicit unknowns.
+
+Important discrepancies are called out rather than guessed: four legacy role rows versus six approved roles; mixed site IDs/names and duplicate names; differing work-order field evidence between static source inventory and production object metadata; PM records with only ID/equipment/notes confirmed; spare-part quantity without a movement ledger; transfer records without verified approval/handover/receipt; and 45 image keys whose exact parent/hash mapping still needs payload-level verification.
+
+The matrix prohibits synthesizing missing historical events or using empty normalized tables as a source. It defines the exact read-only extraction and reconciliation package required before any approved migration.
+
+No production payload or image was read/copied/changed as part of writing this matrix. No SQL, DDL, target schema, Auth, policy, endpoint, or deployment was changed.
