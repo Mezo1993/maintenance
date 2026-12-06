@@ -1,0 +1,129 @@
+"use strict";
+
+// Design-stage work-order lifecycle reference only.
+// This module is intentionally not connected to the live Netlify handler.
+// The actor must come from a verified server identity and trusted role/site records.
+const { ROLE, ACTION, authorize } = require("./authorization-policy");
+
+const REQUIRED_TEXT_FIELDS = Object.freeze([
+  "workPerformed",
+  "faultReason",
+  "diagnosisAndAction",
+  "technicianUserId",
+  "postRepairTest",
+  "operationalState",
+  "closedByUserId",
+  "closedAt",
+]);
+
+function validateWorkOrderClose({ workOrder, closure } = {}) {
+  const errors = [];
+  if (!workOrder || typeof workOrder !== "object" || Array.isArray(workOrder)) {
+    return { valid: false, errors: ["invalid_work_order"] };
+  }
+  if (!closure || typeof closure !== "object" || Array.isArray(closure)) {
+    return { valid: false, errors: ["invalid_closure"] };
+  }
+
+  for (const field of REQUIRED_TEXT_FIELDS) {
+    if (typeof closure[field] !== "string" || closure[field].trim() === "") {
+      errors.push(`required_${field}`);
+    }
+  }
+
+  if (typeof closure.closedAt === "string" && closure.closedAt.trim() &&
+      Number.isNaN(Date.parse(closure.closedAt))) {
+    errors.push("invalid_closedAt");
+  }
+
+  const assigned = Array.isArray(workOrder.assignedTechnicianIds)
+    ? workOrder.assignedTechnicianIds
+    : (typeof workOrder.assignedToUserId === "string" ? [workOrder.assignedToUserId] : []);
+  if (closure.technicianUserId && !assigned.includes(closure.technicianUserId)) {
+    errors.push("technician_not_assigned");
+  }
+
+  if (closure.partsRequired === true &&
+      (!Array.isArray(closure.partsUsed) || closure.partsUsed.length === 0)) {
+    errors.push("required_partsUsed");
+  }
+  if (closure.laborHoursRequired === true &&
+      (typeof closure.laborHours !== "number" || !Number.isFinite(closure.laborHours) || closure.laborHours < 0)) {
+    errors.push("required_valid_laborHours");
+  }
+  if (closure.attachmentsRequired === true &&
+      (!Array.isArray(closure.attachments) || closure.attachments.length === 0)) {
+    errors.push("required_attachments");
+  }
+
+  return { valid: errors.length === 0, errors };
+}
+
+function reopenWorkOrder({ actor, workOrder, reason, reopenedAt, resourceSiteIds } = {}) {
+  if (!workOrder || typeof workOrder !== "object" || Array.isArray(workOrder)) {
+    return { allowed: false, reason: "invalid_work_order" };
+  }
+  if (workOrder.status !== "closed") {
+    return { allowed: false, reason: "work_order_not_closed" };
+  }
+  if (!workOrder.closure || typeof workOrder.closure !== "object" ||
+      typeof workOrder.closure.closedByUserId !== "string" ||
+      typeof workOrder.closure.closedAt !== "string") {
+    return { allowed: false, reason: "missing_previous_closure" };
+  }
+  if (typeof reason !== "string" || reason.trim() === "") {
+    return { allowed: false, reason: "reopen_reason_required" };
+  }
+  if (!actor || typeof actor.userId !== "string" || !actor.userId) {
+    return { allowed: false, reason: "invalid_actor" };
+  }
+  if (typeof reopenedAt !== "string" || Number.isNaN(Date.parse(reopenedAt))) {
+    return { allowed: false, reason: "invalid_reopened_at" };
+  }
+
+  const decision = authorize({
+    actor,
+    action: ACTION.WORK_ORDER_REOPEN,
+    resourceSiteIds,
+  });
+  if (!decision.allowed) return decision;
+
+  const previousCycles = Array.isArray(workOrder.cycles) ? workOrder.cycles : [];
+  const closedCycleNumber = Number.isInteger(workOrder.currentCycleNumber)
+    ? workOrder.currentCycleNumber
+    : previousCycles.length + 1;
+  const previousClosure = {
+    ...workOrder.closure,
+    ...(Array.isArray(workOrder.closure.partsUsed)
+      ? { partsUsed: [...workOrder.closure.partsUsed] } : {}),
+    ...(Array.isArray(workOrder.closure.attachments)
+      ? { attachments: [...workOrder.closure.attachments] } : {}),
+  };
+  const newCycleNumber = closedCycleNumber + 1;
+  const closedCycle = {
+    cycleNumber: closedCycleNumber,
+    status: "closed",
+    closure: previousClosure,
+  };
+  const newCycle = {
+    cycleNumber: newCycleNumber,
+    status: "approved",
+    reopenedAt,
+    reopenedByUserId: actor.userId,
+    reopenReason: reason.trim(),
+  };
+
+  return {
+    allowed: true,
+    reason: "allowed",
+    workOrder: {
+      ...workOrder,
+      status: "approved",
+      currentCycleNumber: newCycleNumber,
+      closure: null,
+      cycles: [...previousCycles, closedCycle, newCycle],
+    },
+  };
+}
+
+module.exports = { validateWorkOrderClose, reopenWorkOrder };
