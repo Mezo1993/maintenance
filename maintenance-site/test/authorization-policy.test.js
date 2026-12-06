@@ -116,7 +116,9 @@ test("inventory adjustment approval is reserved to maintenance manager", () => {
 test("spare-parts workflow follows the approved separation of duties", () => {
   assert.equal(allowed(ROLE.TECHNICIAN, ACTION.SPARE_PART_REQUEST), true);
   assert.equal(allowed(ROLE.TECHNICIAN, ACTION.SPARE_PART_RECEIVE), true);
-  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.SPARE_PART_REVIEW), true);\n  assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.SPARE_PART_APPROVE), true);\n  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.SPARE_PART_APPROVE), false);
+  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.SPARE_PART_REVIEW), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_MANAGER, ACTION.SPARE_PART_APPROVE), true);
+  assert.equal(allowed(ROLE.MAINTENANCE_ENGINEER, ACTION.SPARE_PART_APPROVE), false);
   assert.equal(allowed(ROLE.MAINTENANCE_SUPERVISOR, ACTION.SPARE_PART_SUPERVISOR_REVIEW), true);
   assert.equal(allowed(ROLE.MAINTENANCE_OFFICER, ACTION.SPARE_PART_COORDINATE), true);
   assert.equal(allowed(ROLE.SYSTEM_ADMIN, ACTION.SPARE_PART_REQUEST), false);
