@@ -357,6 +357,7 @@ test("spare-part usage is restricted to technicians within their assigned site",
     actor: actor(ROLE.TECHNICIAN, ["SITE-A"], "TECH-1"),
     action: ACTION.SPARE_PART_USE,
     resourceSiteIds: ["SITE-B"],
+    assignedToUserId: "TECH-1",
   }), { allowed: false, reason: "site_scope_denied" });
   assert.deepEqual(authorize({
     actor: actor(ROLE.TECHNICIAN, ["SITE-A"], "TECH-1"),
