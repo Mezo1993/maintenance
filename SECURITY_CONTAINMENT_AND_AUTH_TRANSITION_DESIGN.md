@@ -1093,3 +1093,19 @@ For transfers specifically, the previously documented post-save site update is n
 6. Reconcile legacy records without deleting or fabricating history; production rollout requires separate explicit approval.
 
 No production SQL, DML, RLS, grants, migration, endpoint/UI behavior change, merge, or deployment was performed for this review.
+
+
+## 27. Authorized work-order closure reference
+
+**Status:** Added to the isolated branch; not wired to production.
+
+The earlier work-order helper validated closure evidence and technician assignment, but did not itself bind the closing actor to a permitted role or to the `closedByUserId` field. Added `closeWorkOrder` to the design-stage policy so closure now requires:
+
+- Manager, engineer, or supervisor authorization through the six-role policy.
+- Explicit resource-site scope.
+- A non-closed/non-cancelled work order.
+- Complete mandatory closure evidence and an assigned technician.
+- `closure.closedByUserId` exactly matching the verified actor ID.
+- A returned immutable work-order snapshot with closure evidence; no storage write occurs.
+
+Synthetic tests now cover allowed and denied roles, actor attribution mismatch, invalid evidence/state, and site-scope denial. This closes a gap in the pure policy reference only; production identity, role/site resolution, atomic persistence, and audit durability remain unimplemented gates.
