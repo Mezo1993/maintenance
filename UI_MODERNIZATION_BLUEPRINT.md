@@ -141,3 +141,14 @@ Avoid generic CRUD controls that expose delete or edit operations solely because
 ## 11. Explicit non-actions
 
 No UI page was redesigned, no component was replaced, no source bundle was rebuilt, no dependency was changed, and no deployment occurred while preparing this blueprint. This is a staged design reference only.
+
+## 12. Historical source recovery security finding — 2026-12-06
+
+A read-only scan of the historical JSX embedded in `maintenance-site/index.html` at commit `f381a7b` confirms:
+- the source includes a hard-coded fallback administrator credential pattern (the actual value is intentionally not reproduced here);
+- the source includes the historical `ImportPanel` path that is absent from the current shipped bundle;
+- the historical runtime is React 18.2 plus Babel Standalone, unlike the current React 19.2.8 bundle.
+
+**Decision:** do not copy this historical JSX into the active source tree or wire it into the application as-is. It is not a safe canonical source. Before source recovery, the fallback login path must be removed, ImportPanel must remain excluded unless separately reviewed, and the source must be reconciled against the shipped bundle with a reproducible build. The scan did not find a service-role key, Supabase secret key, or JWT-shaped credential in the inspected JSX segment; this limited scan is not a complete secret audit.
+
+This finding concerns a historical Git revision. It does not establish that the same fallback credential remains in the current shipped bundle; the remediation branch already removed the fallback path from the current bundle. No source was copied or changed as part of this inspection.
