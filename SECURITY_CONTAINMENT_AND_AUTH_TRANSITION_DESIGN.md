@@ -1253,3 +1253,10 @@ Fresh Security Advisor output now explicitly reports `public.rls_auto_enable()` 
 ### 36.4 Operational decision
 
 The production security blockers remain unresolved and unchanged. The branch-only UI/export containment does not protect the live deployment until separately approved and deployed. Preserve `app_storage` and all 45 image keys. The next production-security step is a reviewed, reversible containment proposal covering the unauthenticated Netlify endpoint, public table grants/RLS, and `rls_auto_enable()`, with exact rollback and application-compatibility tests. No such production step is authorized by this read-only audit.
+
+
+### 36.5 PostgreSQL event-trigger invocation semantics
+
+The production server is PostgreSQL 17. Its official documentation states that the special `event_trigger` return type signals that the function is to be invoked as an event trigger (not an ordinary application function): https://www.postgresql.org/docs/17/event-trigger-definition.html#EVENT-TRIGGER-DEFINITION. The PL/pgSQL trigger documentation likewise describes `event_trigger` as the required return type for event-trigger functions: https://www.postgresql.org/docs/17/plpgsql-trigger.html#PLPGSQL-TRIGGER.
+
+This makes the Security Advisor's RPC-route warning a reason to review the excessive EXECUTE ACL, but **does not establish that a normal PostgREST RPC call can successfully execute this event-trigger function**. No direct invocation was attempted. Record the confirmed issue as overbroad EXECUTE privileges plus Advisor warning; classify successful RPC execution as unverified and do not test it against production.
