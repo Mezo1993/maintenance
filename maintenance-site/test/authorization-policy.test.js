@@ -59,6 +59,31 @@ test("maintenance officer can manage requests but cannot close work orders", () 
   assert.equal(allowed(ROLE.MAINTENANCE_OFFICER, ACTION.WORK_ORDER_CLOSE), false);
 });
 
+test("global system administration does not require an operational site assignment", () => {
+  const admin = actor(ROLE.SYSTEM_ADMIN, [], "ADMIN-1");
+  for (const action of [ACTION.USER_ROLE_MANAGE, ACTION.SECURITY_MANAGE, ACTION.USER_ACCOUNT_MANAGE]) {
+    assert.deepEqual(authorize({ actor: admin, action }), { allowed: true, reason: "allowed" });
+  }
+  assert.deepEqual(authorize({
+    actor: admin, action: ACTION.WORK_ORDER_READ, resourceSiteIds: ["SITE-A"],
+  }), { allowed: false, reason: "site_scope_denied" });
+});
+
+test("maintenance-manager account management remains limited to assigned sites", () => {
+  assert.deepEqual(authorize({
+    actor: actor(ROLE.MAINTENANCE_MANAGER, []),
+    action: ACTION.USER_ACCOUNT_MANAGE, resourceSiteIds: ["SITE-A"],
+  }), { allowed: false, reason: "site_scope_denied" });
+  assert.deepEqual(authorize({
+    actor: actor(ROLE.MAINTENANCE_MANAGER, ["SITE-A"]),
+    action: ACTION.USER_ACCOUNT_MANAGE, resourceSiteIds: ["SITE-A"],
+  }), { allowed: true, reason: "allowed" });
+  assert.deepEqual(authorize({
+    actor: actor(ROLE.MAINTENANCE_MANAGER, []),
+    action: ACTION.SECURITY_MANAGE,
+  }), { allowed: false, reason: "role_action_denied" });
+});
+
 test("unknown roles and actions fail closed", () => {
   assert.equal(authorize({
     actor: actor("دور غير معروف"), action: ACTION.WORK_ORDER_READ,
