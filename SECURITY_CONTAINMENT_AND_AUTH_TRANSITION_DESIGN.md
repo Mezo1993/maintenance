@@ -1179,3 +1179,18 @@ Latest test-bearing commit `22e97c8e921d9cda778adfb9ed10fab5caf2d419`:
 - **64 passed, 0 failed.**
 
 This remains a Node.js unit-level verification, not a browser download test or deployment verification.
+
+
+## 33. Clipboard export no longer includes user password fields
+
+**Status:** Patched in the shipped browser bundle on the isolated branch; tests passed; not deployed.
+
+Static review confirmed that the clipboard data export serialized the complete `users` array, including the legacy plaintext `password` field. Added `safeUserExport` beside the export component in `maintenance-site/app.js`. It creates a separate export-only user array and omits `password`, `password_hash`, and `passwordHash`, while preserving profile, user ID, role, and site fields. It does not mutate the in-memory users or stored records. The success message now explicitly says password fields are excluded.
+
+Added `maintenance-site/test/user-export-safety.test.js`, which executes the helper extracted from the shipped bundle, verifies field removal/profile preservation, verifies no mutation, and checks that the actual clipboard export uses the sanitizer.
+
+This does not fix the underlying plaintext-password storage or browser-side login. It only prevents the clipboard export from copying those credential fields. The export remains incomplete as a full backup because separately stored image payloads are not included. It must not be described or relied upon as a complete restorable backup.
+
+### CI verification
+
+Latest test-bearing commit `b1d9779723b720d5b3967e452196620aeaca1a0b` passed Push run [47662067912](https://github.com/Mezo1993/maintenance/actions/runs/47662067912): **67 passed, 0 failed**.
