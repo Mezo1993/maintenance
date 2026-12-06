@@ -524,3 +524,31 @@ Required target behavior (design only):
 7. Enforce all actions in the server after validating the Auth identity and loading trusted role/site membership. UI visibility is supplementary only.
 
 No user record, password, role, site assignment, production function, database permission, or deployment was changed during this inspection. This section documents code-level findings and a design target; it is not a claim that the target controls are implemented.
+
+
+### 15. Export, browser data exposure, and Netlify collection endpoint review
+
+Read-only inspection of the current remediation branch confirms:
+- The browser export/clipboard component serializes the complete in-memory collections, including `users`, into one JSON payload. Because the legacy login model stores `password` in each user object and the browser loads the full users collection, this export path can copy password-bearing user records to the clipboard.
+- The Netlify data function's allowlist explicitly includes `users`. The allowlist blocks unsupported collection names but is not authentication or authorization.
+- GET returns the selected collection's stored `value` to the caller. The handler's request to Supabase uses a server-side API key, but no verified end-user identity or role/site authorization is established in the inspected handler before returning data.
+- CORS is configured as wildcard. CORS is not an access-control boundary; changing it alone would not fix unauthenticated data access.
+- The function sets no-store cache headers, which is useful defense-in-depth but does not prevent an authorized or unauthorized caller from receiving the response.
+- Both `maintenance-site/data.js` and `maintenance-site/netlify/functions/data.js` currently contain the same handler implementation; any future approved fix must preserve parity or remove the duplicate only after confirming deployment/publish behavior.
+
+Risk classification:
+- Confirmed code-level exposure path: unauthenticated collection reads are not protected by verified identity/authorization in this handler.
+- Confirmed sensitive export path: browser clipboard export includes the users collection, which in the current legacy model contains password fields.
+- Not established: whether an external party accessed or copied production data; no exploit attempt or live unauthorized request was performed.
+
+Safe remediation design:
+1. Immediately stop including the users collection and all credential-bearing fields in general-purpose browser exports. Provide a separate, tightly controlled administrative export only if business need is confirmed, with credentials always excluded.
+2. Do not merely strip `password` from the browser login payload while retaining client-side password comparison; that would break the existing login design. First introduce server-verified authentication and a credential reset/invite path, then return only minimal user profile fields.
+3. Require a verified access token on every collection endpoint; derive actor, role, and site membership from trusted server-side records, never from request-body claims.
+4. Authorize each collection and each record by role, site, assignment, and action. Deny by default.
+5. Remove `users` from general collection access once the new authenticated profile path is proven. Keep any administrative user-management endpoint separate and narrowly scoped.
+6. Restrict CORS to the actual application origin as defense-in-depth after the authentication design is in place; do not treat CORS as authorization.
+7. Add automated negative tests for missing/invalid/expired tokens, disabled users, wrong site, wrong role, and attempts to request `users` through generic collection routes.
+8. Keep both handler copies byte-identical until an approved deployment-structure change is made; validate the actual Netlify publish directory before removing either copy.
+
+No production data, export, user account, function, database permission, or deployment was changed during this review. No live unauthorized-access test was attempted.
