@@ -1396,3 +1396,11 @@ Added `ONLINE_DATA_MIGRATION_AND_CUTOVER_PLAN.md` to address continued writes wh
 The plan explicitly retains all current collection/image keys, IDs, references, and image bytes; preserves unknown fields until mapped; prohibits copying from empty normalized tables as the source; and requires no unresolved marker, relationship, or image reference before cutover.
 
 No data was copied and no source or target database changes were made.
+
+## 48. Normalized maintenance domain model
+
+Added `TARGET_DOMAIN_MODEL_DESIGN.md` as the conceptual domain model for the future normalized platform. It covers organization/access, asset register and lifecycle, requests/work orders/execution cycles, PM plans and executions, per-site warehouses and inventory ledger, procurement/invoices, equipment transfer approvals/handover/receipt, audit and notifications.
+
+The model preserves the existing asset IDs/barcodes and legacy user IDs, treats `app_storage` as the authoritative source until approved cutover, and explicitly forbids inventing missing historical assignments, PM executions, stock transactions, approvals, transfer handovers/receipts, or audit events. It includes relationship and integrity rules, six-role workflow boundaries, site-scope rules, and staged implementation order.
+
+This is a conceptual model only. No DDL, schema, table, view, index, policy, grant, migration, or data movement was performed.
