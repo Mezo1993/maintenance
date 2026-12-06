@@ -1318,3 +1318,11 @@ Important design decisions captured:
 - RLS rollout must follow Auth mapping, data model reconciliation, and isolated policy tests; never enable RLS with no tested policies.
 
 This is design only. No SQL, table, policy, grant, trigger, function, Auth account, production endpoint, or deployment was changed.
+
+## 40. Future equipment telemetry architecture
+
+Added `FUTURE_EQUIPMENT_TELEMETRY_ARCHITECTURE.md` as a conceptual reference for the later remote-monitoring phase. It covers per-device identity and credential lifecycle, device-to-asset binding, MQTT-vs-HTTPS decision criteria (left intentionally open until actual hardware is known), canonical telemetry envelope, time-series storage layers, offline/replay handling, threshold/alert rules, role/site-aware dashboards, operational reliability, and integration with existing equipment/work-order records.
+
+The design explicitly prohibits direct device writes to the browser-facing `app_storage` endpoint, shared fleet credentials, privileged keys in firmware, trusting payload-supplied asset/site IDs, or silently rewriting historical readings. It also defines how delayed data, device offline states, alert deduplication, and device reassignment should be handled.
+
+No device, protocol, broker, endpoint, table, queue, extension, key, alert, or integration was created. Protocol selection awaits actual device models and vendor capability evidence.
