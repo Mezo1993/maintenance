@@ -86,3 +86,15 @@ These are performance recommendations, not proof of current slow queries. Index 
 - No production HTTP endpoint was invoked, no JWT or account was tested, and no RPC call to `rls_auto_enable()` was attempted.
 - No Netlify settings or deployed commit were accessible through the currently connected app tools.
 - No data payloads, passwords, image bytes, or user PII were inspected in this revalidation.
+
+
+## Latest project-health/security recheck — 2026-12-06 19:31 Arabia Standard Time
+
+Read-only recheck through the connected Supabase project tools:
+- Production project `ccypshhswmzsyevprzyt`: `ACTIVE_HEALTHY`, PostgreSQL 17.6.1.166, region `ap-northeast-2`.
+- Test project `fjmjvehivjcodevqhihe`: `ACTIVE_HEALTHY`, PostgreSQL 17.12.0.002, region `ap-northeast-1`.
+- Production Security Issues check completed and still reports **14 critical `rls_disabled_in_public` findings**, one for each public table: `app_storage`, `attendance`, `employees`, `equipment`, `equipment_transfers`, `preventive_maintenance_plans`, `purchase_requests`, `roles`, `sites`, `spare_parts`, `suppliers`, `users`, `work_order_parts`, and `work_orders`.
+- This is a current advisor finding, not evidence that any particular unauthorized access occurred.
+- No SQL, DDL, DML, grant, RLS, Auth, storage, function, or deployment operation was performed during this recheck.
+
+**Operational decision remains unchanged:** do not enable RLS or revoke privileges as an isolated change while the current browser/data-function path has no verified end-user authentication and the app stores cross-site collections in JSON arrays. First implement and test the authenticated, site-filtering API and a compatible migration/cutover plan in isolation; obtain separate explicit approval before production changes.
