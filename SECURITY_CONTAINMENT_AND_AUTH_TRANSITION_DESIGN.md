@@ -1202,3 +1202,16 @@ The GitHub Actions workflow now runs `node --check maintenance-site/app.js` befo
 
 
 The export success notice was further clarified to state that the copied record data excludes both password fields and separately stored images. A bundle-level test verifies this disclosure. The latest run after this notice/test update remains **67 passed, 0 failed** (Push [47662284266](https://github.com/Mezo1993/maintenance/actions/runs/47662284266), PR [47662289929](https://github.com/Mezo1993/maintenance/actions/runs/47662289929)).
+
+
+## 35. Temporary removal of generic permanent-delete UI action
+
+**Status:** Implemented in the shipped browser bundle on the isolated branch; syntax and static tests passed; not deployed.
+
+As an immediate containment measure consistent with the no-permanent-delete rule, removed the destructive Delete button from the shared generic operational table component in `maintenance-site/app.js`. The non-destructive Edit action remains. This prevents the generic table's permanent full-array removal callback from being initiated through that UI.
+
+This does not create archive/retire/cancel workflows, does not remove every possible nested-line editor action, and is not server-side authorization. The old callback code remains unreachable through this table control and must not be treated as a security boundary. A later entity-specific lifecycle design must replace the temporary restriction with safe, audited correction/archive processes. No records were deleted or modified.
+
+Added `maintenance-site/test/generic-delete-safety.test.js` to verify that the actual generic table component no longer renders the destructive control and still retains Edit.
+
+Latest test-bearing commit `fdcb0cda1a6bb6885ec363d3e08f6ad4afe4dad0` passed Push run [47662410853](https://github.com/Mezo1993/maintenance/actions/runs/47662410853): **69 passed, 0 failed**, including the shipped bundle syntax check.
