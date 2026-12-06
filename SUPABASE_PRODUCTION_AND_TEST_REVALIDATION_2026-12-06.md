@@ -98,3 +98,17 @@ Read-only recheck through the connected Supabase project tools:
 - No SQL, DDL, DML, grant, RLS, Auth, storage, function, or deployment operation was performed during this recheck.
 
 **Operational decision remains unchanged:** do not enable RLS or revoke privileges as an isolated change while the current browser/data-function path has no verified end-user authentication and the app stores cross-site collections in JSON arrays. First implement and test the authenticated, site-filtering API and a compatible migration/cutover plan in isolation; obtain separate explicit approval before production changes.
+
+
+## Latest project-health and branch verification — 2026-12-06 20:15 Arabia Standard Time
+
+A further read-only recheck was completed:
+- Production project remains `ACTIVE_HEALTHY` on PostgreSQL 17.6.1.166; test project remains `ACTIVE_HEALTHY` on PostgreSQL 17.12.0.002.
+- Production Security Issues still reports **14 critical RLS-disabled findings** across the 14 public tables listed above.
+- The current remediation branch head at the time of inspection was `87db39a854198e3fa742963b899c9c4630c52ef8`. PR #1 was open, draft, and unmerged, with 42 changed files.
+- Latest GitHub Actions run `47677889493` completed successfully. Its job log confirms `node --check maintenance-site/app.js` passed and **94 tests passed, 0 failed, 0 skipped**.
+- The attachment failure/recovery matrix is a documented test plan; it is not evidence that production image payloads have been hashed, copied, restored, or validated. No image payload was read.
+- The current CI tests are isolated Node.js tests. They do not prove live Auth, RLS, site isolation, transactional compare-and-write, attachment recovery, browser workflows, or deployed Netlify behavior.
+- No production SQL, DDL, DML, grants, RLS, Auth, Storage, function deployment, merge, or Netlify deployment was performed.
+
+**Decision:** production remains a no-go for cutover or security enforcement until an authenticated server boundary, verified account/site mapping, transactional concurrency control, and a complete attachment backup/restore rehearsal are proven in an isolated environment. This is not a waiver of the existing critical findings; it avoids a blind production lockout while those controls are built and tested.
