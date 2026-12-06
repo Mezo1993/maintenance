@@ -1128,3 +1128,21 @@ Synthetic tests cover all three actions for assigned, differently assigned, and 
 - Pull-request run [47661380496](https://github.com/Mezo1993/maintenance/actions/runs/47661380496): success.
 - Verified test output: **58 passed, 0 failed**.
 - These are Node.js tests using synthetic fixtures and mocked upstream requests. They do not prove production identity, RLS, site isolation, durable audit, transaction safety, browser compatibility, or Netlify/Supabase integration.
+
+
+## 30. CSV spreadsheet-formula injection mitigation
+
+**Status:** Patched in the shipped browser bundle on the isolated branch and covered by tests; not deployed.
+
+Static inspection found that the CSV builder quoted and escaped double quotes but did not neutralize spreadsheet formula prefixes. A cell beginning with `=`, `+`, `-`, or `@` (including after leading whitespace/control characters) could be interpreted as a formula by spreadsheet software when opened.
+
+Added `safeCsvCell` directly beside the existing CSV builder in `maintenance-site/app.js`. It prefixes risky string cells with an apostrophe before CSV quoting, including full-width formula marker variants. Non-string numeric values remain numeric when converted for export. The CSV builder applies the helper to data cells and headers. Added `maintenance-site/test/csv-export-safety.test.js`, which extracts the helper from the actual shipped bundle, exercises formula and control-character cases, and verifies that the CSV builder uses it.
+
+**Limitations:** This is a targeted patch to the minified shipped bundle. The readable historical source is not currently the build source in this repository; source/bundle parity and a reproducible build pipeline remain required before broader UI changes. The patch has not been browser-tested or deployed. Review exported data with the spreadsheet applications used by the company before production rollout.
+
+### Latest CI update
+
+After the CSV mitigation and test were added:
+- Push run [47661636882](https://github.com/Mezo1993/maintenance/actions/runs/47661636882): success.
+- Pull-request run [47661640736](https://github.com/Mezo1993/maintenance/actions/runs/47661640736): success.
+- **62 tests passed, 0 failed.**
