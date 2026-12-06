@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { ROLE, ACTION, authorize } = require("./authorization-policy");
+const { ROLE, ACTION, authorize } = require("../netlify/functions/lib/authorization-policy");
 
 const actor = (role, siteIds = ["SITE-A"], userId = "U-1") => ({ userId, role, siteIds });
 const allowed = (role, action, extra = {}) =>
