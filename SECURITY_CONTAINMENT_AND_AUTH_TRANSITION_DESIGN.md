@@ -318,3 +318,43 @@ The same bundle derives broad UI flags from the numeric level: edit capability b
 **Classification:** confirmed design/code mismatch and security-control weakness in the reviewed bundle; no live exploit was attempted or established. No current user role assignments were inspected. No role, account, data, or permission was changed.
 
 **Required remediation approach:** do not patch the role map alone or simply hide delete buttons. First inventory current role labels and user-to-site assignments using aggregate/metadata-safe methods, then define an explicit six-role action/resource matrix, and implement verified server-side identity plus trusted role/site lookup before enforcing that matrix. Replace destructive deletion with approved lifecycle/archive operations only after the data model and retention behavior are reconciled. All changes require separate approval before production execution.
+
+
+## 12. Current application-user and role-definition inventory (aggregate-only production SELECT, 2026-12-06)
+
+A read-only aggregate query expanded the nine `app_storage.users` objects but returned only role labels and counts. It did not select usernames, full names, passwords, user IDs, or raw site IDs.
+
+### 12.1 Current user distribution
+
+| Current stored role label | Users |
+|---|---:|
+| `أدمن` | 1 |
+| `مدير الصيانة` | 0 |
+| `مهندس صيانة` | 3 |
+| `مشرف الصيانة` | 0 |
+| `فني` | 1 |
+| `مسؤول صيانة` | 4 |
+| **Total** | **9** |
+
+All nine user records currently have a non-empty `site_id`. The records reference four distinct site IDs. This is a point-in-time aggregate only; it does not establish that every user is assigned to the correct site, that all site assignments are valid, or that users should be redistributed. No user or site values were read or changed.
+
+### 12.2 Stored role definitions
+
+The separate `app_storage.roles` array contains exactly four string entries:
+
+- `فني`
+- `مدير الصيانة`
+- `مسؤول صيانة`
+- `مهندس صيانة`
+
+It does not include `مدير النظام` or `مشرف الصيانة`. The user records use `أدمن` for the single system-administrator account, which differs from the approved canonical role label `مدير النظام`. The current nine-user distribution contains no maintenance manager or supervisor accounts, despite the manager role being present in the stored role-definition list.
+
+### 12.3 Reconciliation findings and constraints
+
+1. There are six approved canonical roles, but only four stored role-definition strings and five UI role-map entries; the admin label is inconsistent and the supervisor role is absent.
+2. The current user set contains no manager or supervisor users. This is an inventory fact, not authorization to create accounts or reassign users.
+3. All nine users have one `site_id` field, but the application model currently represents a single site per user. The requirement for engineers assigned per site and users who may need multiple authorized sites is not represented as a verified multi-site membership model.
+4. Four distinct site IDs among nine users does not prove complete or correct site coverage. Do not infer assignments from job title, equipment, or site names.
+5. The role editor currently exposes a password field and uses a generic editable record component. The existing login checks the loaded client-side user array. This reinforces the previously documented need for a staged authentication transition and a dedicated, server-authorized account-management path.
+
+**Next design-only work:** produce a canonical role dictionary and a user-to-site membership model that supports multiple site assignments where approved, without changing current records. Before any implementation, map every existing user ID and current `site_id` to the actual site records, identify invalid/orphan references using aggregate-safe checks, and agree a no-data-loss transition. Do not add or modify accounts, role labels, role definitions, or site assignments as part of this audit.
