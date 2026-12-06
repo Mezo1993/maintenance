@@ -57,7 +57,13 @@ File: `maintenance-site/netlify.toml`
 - Publish directory: `.` (the `maintenance-site` directory when deployed from that base)
 - This confirms the Netlify function path and means root-level files under the publish directory may be served statically.
 
-### 2.4 Repository tooling
+### 2.4 Historical source recovery
+
+- Git history contains an earlier readable React/Babel application in `maintenance-site/index.html` at commit `f381a7b31eaf3d3bc1c5af490023186ecb11f9e8` (file blob `8856bf5d16752977c721ef37f5307cad89fbe3c6`).
+- The historical file loads React 18.2.0 and Babel Standalone 7.24.7 from CDNs and is not identical to the current React 19 minified `app.js`.
+- The historical file is a recovery/reference source, not a safe drop-in replacement. Do not restore it over the current application. Any source reconstruction must preserve all current behavior and be verified against the shipped bundle.
+
+### 2.5 Repository tooling
 
 - No `package.json` was found in the inspected repository tree.
 - No test suite or CI workflow was found in the inspected repository tree.
