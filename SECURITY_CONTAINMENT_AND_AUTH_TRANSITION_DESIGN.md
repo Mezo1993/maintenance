@@ -285,3 +285,10 @@ All 30 objects contain: `wo_id`, `equipment_id`, `type`, `description`, `status`
 No object in this point-in-time sample contains: `closed_at`, `site_id`, `fault_category`, or an explicit technician-assignment field. The app bundle's editor configuration can create/use some of these fields in future edits, but they are not present in the current 30-record inventory.
 
 This is a field-presence snapshot, not a guarantee that records will remain unchanged; the application is live and writes may continue. Site scope may be derived through related equipment or other logic and must be traced before any data-model change. Do not backfill, rewrite, or infer missing values. Any future change must preserve the 30 existing records and concurrent new writes, and must first establish the actual site-resolution and authorization path.
+
+
+### 10.6 Existing work-order site resolution path in the browser bundle
+
+Further static inspection confirms the browser bundle builds an equipment-to-site lookup from the loaded equipment collection. Its work-order site resolver first uses the linked equipment's `site_id` when `equipment_id` resolves, otherwise falls back to the work-order's own `site_id`. The work-order view filter then compares that resolved value with the current user's `site_id`, with a higher UI role-level bypass.
+
+This explains how work orders lacking their own `site_id` may still appear site-filtered in the current interface. It remains **client-side filtering only**; it does not establish server-side authorization or RLS isolation. Orphaned work orders whose equipment cannot be resolved and which lack `site_id` need explicit handling in any future migration. No record values were read for this code inspection.
