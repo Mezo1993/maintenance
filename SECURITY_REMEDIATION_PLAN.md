@@ -93,12 +93,15 @@ File: `maintenance-site/netlify.toml`
 
 ## 3. Isolated data-function test harness
 
-File: `maintenance-site/netlify/functions/data.test.js`
+Existing files on this branch:
+- Test suite: `maintenance-site/test/data-function.test.js`
+- GitHub Actions workflow: `.github/workflows/data-function-tests.yml`
 
-- Added Node's built-in `node:test` tests with a mocked HTTPS transport; tests do not contact Supabase or Netlify.
-- Coverage includes allowlisted GET/POST behavior, rejection of unsupported keys and non-array payloads, OPTIONS, unsupported HTTP methods, and upstream error handling.
-- Run from the repository root with: `node --test maintenance-site/netlify/functions/data.test.js`.
-- The test file has been committed to the isolated remediation branch, but the test runner has not been executed in this GitHub-only workflow. Do not mark the tests as passing until they are run and the output is reviewed.
+The suite uses Node's built-in `node:test` runner and a mocked HTTPS transport; it does not contact Supabase or Netlify. It covers OPTIONS, allowlist rejection for GET/POST, valid GET including Arabic UTF-8, valid POST, non-array POST rejection, and unsupported methods.
+
+**Verified CI result:** GitHub Actions run `47646993537` for the PR commit `ac47458bd281dd74f022e738e64dadc2b1a2d1a6` completed successfully. Its `data-function` job and `Run isolated data-function tests` step both report `success`.
+
+This is a successful isolated unit-test run only. It does not verify live Supabase permissions, authentication, site isolation, production data, or Netlify deployment.
 
 ## 4. Change already made on this branch
 
