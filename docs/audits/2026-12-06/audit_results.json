@@ -1,0 +1,218 @@
+[
+  {
+    "id": "A1",
+    "name": "كلمة مرور خاطئة تُرفض برسالة",
+    "result": "PASS",
+    "evidence": "🔧 نظام صيانة الورشة المركزية سجّل الدخول للمتابعة اسم المستخدم كلمة المرور خطأ: اسم المستخدم أو كلمة المرور غير صحيحة د"
+  },
+  {
+    "id": "A2",
+    "name": "دخول صحيح بمفتاح Enter يفتح اللوحة",
+    "result": "PASS",
+    "evidence": "tabs=14"
+  },
+  {
+    "id": "A3",
+    "name": "تحديث الصفحة يُنهي الجلسة (الجلسة في الذاكرة فقط)",
+    "result": "PASS",
+    "evidence": "بعد reload ظهرت شاشة الدخول=true; localStorage keys=none sessionStorage=none"
+  },
+  {
+    "id": "A4",
+    "name": "زر الخروج يعيد شاشة الدخول",
+    "result": "PASS",
+    "evidence": ""
+  },
+  {
+    "id": "A5",
+    "name": "[ثغرة] فشل تحميل users يُدخل الحساب الاحتياطي admin ببيانات ثابتة",
+    "result": "PASS",
+    "evidence": "دخل بصلاحية: tabs=14"
+  },
+  {
+    "id": "A6",
+    "name": "[ثغرة] قائمة users فارغة تُدخل الحساب الاحتياطي",
+    "result": "PASS",
+    "evidence": "دخل بصلاحية: tabs=14"
+  },
+  {
+    "id": "B1",
+    "name": "المدير يرى معدات كل المحطات (4)",
+    "result": "PASS",
+    "evidence": "rows=4"
+  },
+  {
+    "id": "B2",
+    "name": "البحث النصي يصفّي (خلاطة)",
+    "result": "PASS",
+    "evidence": "rows=1"
+  },
+  {
+    "id": "B3",
+    "name": "عزل المحطة في الواجهة: مهندس s1 يرى معدات s1 فقط",
+    "result": "PASS",
+    "evidence": "rows=2 (الخادم يعيد كل المحطات: GETs=12)"
+  },
+  {
+    "id": "C0",
+    "name": "حقول نموذج أمر العمل",
+    "result": "PASS",
+    "evidence": "من تاريخ | إلى تاريخ | المحطة | المعدة | النوع | تصنيف العطل | الوصف | الحالة | الأولوية"
+  },
+  {
+    "id": "C1",
+    "name": "إسناد الفنيين وحقول الإغلاق المعتمدة (الأعمال/السبب/الإجراء/القطع/الساعات/الفني/الوقت/المعتمد)",
+    "result": "FAIL",
+    "evidence": "حقل إسناد=false; حقول إغلاق=false; نتيجة: النموذج لا يحوي أيًا منها"
+  },
+  {
+    "id": "C2",
+    "name": "إنشاء أمر عمل يُحفظ ويُسجَّل في سجل النشاط",
+    "result": "PASS",
+    "evidence": "workorders 4→5; POST keys=workorders,activitylog; {\"equipment_id\":\"eq-001\",\"type\":\"اختبار 3\",\"fault_category\":\"HYD\",\"description\":\"وصف اختباري للعطل\",\"status\":\"مفتوح\",\"priority\":\"عاجل\",\"wo_id\":\"WO-IVJLX8A\",\"opened_at\":\"2026-12-05T10:00:00.000Z\",\"last_modified_by\":\"اختبا"
+  },
+  {
+    "id": "C3",
+    "name": "خيارات الحالة في نموذج التعديل (الإغلاق = اختيار «مكتمل»)",
+    "result": "PASS",
+    "evidence": "[\"\",\"مفتوح\",\"قيد التنفيذ\",\"مكتمل\",\"معلق\"]"
+  },
+  {
+    "id": "C4",
+    "name": "الإغلاق عبر التعديل يحفظ الحالة ولا يسجّل أي حقول إغلاق",
+    "result": "PASS",
+    "evidence": "[\"wo_id\",\"equipment_id\",\"type\",\"fault_category\",\"status\",\"priority\",\"description\",\"opened_at\",\"site_id\",\"closed_at\",\"last_modified_by\",\"last_modified_at\"] closed_at=2026-12-05T10:00:00.000Z"
+  },
+  {
+    "id": "C5",
+    "name": "نقر مزدوج سريع على «حفظ» لا يكرر السجل",
+    "result": "PASS",
+    "evidence": "workorders 5→6; POST workorders=4"
+  },
+  {
+    "id": "C6",
+    "name": "فشل حفظ أمر عمل (500): رسالة خطأ وعدم ضياع المدخلات وعدم تغيير الخادم",
+    "result": "PASS",
+    "evidence": "error_msg=تعذر الحفظ: فشل الحفظ (HTTP 500) {\"error\":\"حقن عطل اختباري\"}; server count unchanged=true"
+  },
+  {
+    "id": "C7",
+    "name": "إعادة المحاولة بعد الفشل تنجح بسجل واحد",
+    "result": "PASS",
+    "evidence": "after retry=5; POST workorders attempts=2"
+  },
+  {
+    "id": "C8",
+    "name": "كاتب آخر غيّر القائمة قبل الحفظ: يُرفض الحفظ ولا يُمحى سجل الآخر",
+    "result": "PASS",
+    "evidence": "external kept=true; msg=تعذر الحفظ: بيانات هذا القسم على الخادم تغيّرت منذ فتحت الصفحة (من جهاز أو مستخدم آخر، أو أن صفحتك قديمة). لم يُحفظ شيء "
+  },
+  {
+    "id": "D1",
+    "name": "خطة وقائية تُحفظ، وحقولها: معدة+ملاحظات فقط (بلا دورية/تاريخ قادم/ربط بأمر عمل)",
+    "result": "PASS",
+    "evidence": "المحطة|المعدة|ملاحظات → {\"equipment_id\":\"eq-002\",\"notes\":\"فحص كل 250 ساعة\",\"pm_id\":\"PM-IVJLX8A\",\"last_modified_by\":\"اختبار مدير الصيانة\",\"last_modified_at\":\"2026-12-05T10:00:00.000Z\"}"
+  },
+  {
+    "id": "E1",
+    "name": "إنشاء فاتورة بصورة اصطناعية: تُحفظ الصورة في مفتاح منفصل ثم الفواتير ثم القطع",
+    "result": "PASS",
+    "evidence": "ترتيب POST=invimg-INV-IVJLX8A → invoices → spareparts → activitylog; image_key=invimg-INV-IVJLX8A; image len=1039"
+  },
+  {
+    "id": "E2",
+    "name": "[خلل] فشل حفظ الفاتورة بعد رفع الصورة يترك صورة يتيمة بلا فاتورة",
+    "result": "FAIL",
+    "evidence": "invimg keys on server=[\"invimg-INV-IVJLX8A\"]; invoices=1; msg=تعذر الحفظ: فشل الحفظ (HTTP 500) {\"error\":\"حقن عطل اختباري\"}"
+  },
+  {
+    "id": "E3",
+    "name": "[خلل] إعادة المحاولة بعد الفشل تنشئ صورة ثانية (الأولى يتيمة دائمًا)",
+    "result": "FAIL",
+    "evidence": "invimg keys after retry=[\"invimg-INV-IVJLX8A\",\"invimg-INV-JM89OHC\"]; invoices=2; parts=2"
+  },
+  {
+    "id": "E4",
+    "name": "[خلل] فشل حفظ القطع بعد نجاح الفواتير يترك فاتورة بلا قطع على الخادم",
+    "result": "FAIL",
+    "evidence": "{\"invBefore\":1,\"spBefore\":1,\"afterFail\":{\"invoices\":2,\"parts\":1},\"msg\":\"تعذر الحفظ: فشل الحفظ (HTTP 500) {\\\"error\\\":\\\"حقن عطل اختباري\\\"}\"}"
+  },
+  {
+    "id": "E5",
+    "name": "[خلل] إعادة المحاولة بعد هذا الفشل تكرر الفاتورة أو تمحو سجلًا",
+    "result": "PASS",
+    "evidence": "{\"invoices_now\":2,\"same_number_count\":1,\"parts_now\":2,\"ids\":[\"INV-T000001\",\"INV-JM89OHC\"],\"errors_msg\":\"\"}"
+  },
+  {
+    "id": "E6",
+    "name": "[خلل] رفع ملف غير صالح كصورة: لا رسالة للمستخدم (رفض غير معالج)",
+    "result": "FAIL",
+    "evidence": "unhandled_rejections=[\"[object Event]\"]; ui_error_msg=لا شيء; thumbnail shown=1"
+  },
+  {
+    "id": "F1",
+    "name": "النسخة الكاملة تُنسخ للحافظة كـJSON",
+    "result": "PASS",
+    "evidence": "keys=equipment,workorders,pmplans,purchaserequests,transfers,users,spareparts,accessories,readings,invoices,sites; bytes=6833"
+  },
+  {
+    "id": "F2",
+    "name": "[خلل] النسخة لا تشمل الصور المنقولة (invimg/spimg) ولا سجل النشاط",
+    "result": "FAIL",
+    "evidence": "الصورة المنقولة داخل النسخة=true; الصورة المضمّنة القديمة داخل النسخة=true; activitylog في النسخة=false"
+  },
+  {
+    "id": "F3",
+    "name": "[خطر] النسخة تتضمن حقل كلمة المرور لكل مستخدم",
+    "result": "PASS",
+    "evidence": "users with password field=6/6 (القيم لم تُعرض)"
+  },
+  {
+    "id": "F4",
+    "name": "تصدير CSV ينتج ملفًا بترميز UTF-8 وعناوين عربية",
+    "result": "FAIL",
+    "evidence": "buttons=🗒️ تصدير نسخة كاملة (نسخ للحافظة) / تصدير Excel / 🖨️ طباعة / تصدير Excel / 🖨️ طباعة / تصدير Excel; files="
+  },
+  {
+    "id": "F5",
+    "name": "الطباعة تفتح نافذة وتستدعي print",
+    "result": "PASS",
+    "evidence": "opened=1 html bytes=1706"
+  },
+  {
+    "id": "F6",
+    "name": "[خطر] حقن صيغ CSV: قيمة تبدأ بـ = تُصدَّر كما هي",
+    "result": "FAIL",
+    "evidence": "لم يُنتج ملف"
+  },
+  {
+    "id": "G1",
+    "name": "تحويل معدة بين المحطات ينقلها فعليًا (site_id)",
+    "result": "PASS",
+    "evidence": "eq-001 site=s2; POST=transfers,activitylog,equipment,accessories"
+  },
+  {
+    "id": "G2",
+    "name": "[ملاحظة] نموذج المستخدمين لمدير الصيانة: خيارات الأدوار وحقل كلمة المرور",
+    "result": "PASS",
+    "evidence": "labels=المحطة|اسم المستخدم|كلمة المرور|الاسم الكامل|الصلاحية|الموقع; roles=[\"\",\"فني\",\"مسؤول صيانة\",\"مهندس صيانة\",\"مدير الصيانة\"]; password input types=[\"text\"]"
+  },
+  {
+    "id": "H1",
+    "name": "الجوال 390px: RTL ولا تمرير أفقي للصفحة",
+    "result": "PASS",
+    "evidence": "{\"dir\":\"rtl\",\"lang\":\"ar\",\"scrollW\":390,\"clientW\":390,\"bodyScrollW\":390,\"smallTargets\":14,\"total\":16,\"tabsScroll\":{\"sw\":358,\"cw\":358,\"ox\":\"visible\"}}"
+  },
+  {
+    "id": "H2",
+    "name": "نموذج الفاتورة على الجوال بلا تمرير أفقي",
+    "result": "PASS",
+    "evidence": "{\"scrollW\":390,\"clientW\":390}"
+  },
+  {
+    "id": "H3",
+    "name": "الواجهة الإنجليزية",
+    "result": "FAIL",
+    "evidence": "غير موجودة: لا مفتاح ترجمة ولا تبديل لغة في الكود (lang=ar dir=rtl ثابتان)"
+  }
+]
