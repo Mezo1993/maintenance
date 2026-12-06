@@ -82,7 +82,7 @@ exports.handler = async (event) => {
         `&select=value,updated_at&order=updated_at.desc&limit=1`;
       const res = await request(path, "GET", { apikey: SUPABASE_KEY });
       if (res.statusCode >= 300) {
-        return { statusCode: 502, headers, body: JSON.stringify({ error: res.body }) };
+        return { statusCode: 502, headers, body: JSON.stringify({ error: "database request failed" }) };
       }
       let rows = [];
       try {
@@ -102,7 +102,12 @@ exports.handler = async (event) => {
     }
 
     if (event.httpMethod === "POST") {
-      const parsed = JSON.parse(event.body || "{}");
+      let parsed;
+      try {
+        parsed = JSON.parse(event.body || "{}");
+      } catch (e) {
+        return { statusCode: 400, headers, body: JSON.stringify({ error: "invalid JSON body" }) };
+      }
       const key = parsed.key;
       const value = parsed.value;
       if (!key) {
@@ -128,7 +133,7 @@ exports.handler = async (event) => {
         bodyStr
       );
       if (res.statusCode >= 300) {
-        return { statusCode: 502, headers, body: JSON.stringify({ error: res.body }) };
+        return { statusCode: 502, headers, body: JSON.stringify({ error: "database request failed" }) };
       }
       return {
         statusCode: 200,
@@ -139,6 +144,6 @@ exports.handler = async (event) => {
 
     return { statusCode: 405, headers, body: JSON.stringify({ error: "method not allowed" }) };
   } catch (err) {
-    return { statusCode: 500, headers, body: JSON.stringify({ error: String((err && err.message) || err) }) };
+    return { statusCode: 500, headers, body: JSON.stringify({ error: "internal server error" }) };
   }
 };
