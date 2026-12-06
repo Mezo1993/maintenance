@@ -552,3 +552,41 @@ Safe remediation design:
 8. Keep both handler copies byte-identical until an approved deployment-structure change is made; validate the actual Netlify publish directory before removing either copy.
 
 No production data, export, user account, function, database permission, or deployment was changed during this review. No live unauthorized-access test was attempted.
+
+
+### 16. Attachment handling and concurrent-write review
+
+Read-only inspection of the browser bundle and Netlify function found:
+
+**Attachments**
+- Invoice and spare-part images are converted in the browser to JPEG data URLs using `FileReader` and a canvas, with a maximum image dimension of 1,000 pixels and a configured JPEG quality of 0.7.
+- The current storage design writes invoice and spare-part images under separate dynamic keys (`invimg-...` and `spimg-...`) and stores references in the corresponding invoice/part records.
+- The production inventory snapshot previously recorded 45 image keys in `app_storage` (42 invoice-image keys and 3 spare-part-image keys), with no Supabase Storage buckets/objects at that inspection time.
+- No image payload was opened or downloaded during this review. The inventory and key patterns are metadata-only findings.
+- The image migration routine writes image keys before saving the updated invoice/parts collections. A failure between these operations can leave orphaned image keys; conversely, any future cleanup that deletes keys without proving all references have moved could break existing records.
+- The general clipboard export includes invoice and spare-part collections, but its serialized payload does not explicitly include the separately keyed image bodies. This means it is not a complete attachment backup.
+
+**Concurrency and write semantics**
+- The browser's `bo(key)` pre-save guard reloads the collection and compares a client-side hash against the last loaded baseline. This correctly detects many stale-page edits before a write.
+- The check and subsequent POST are separate requests. Two clients can both pass the check before either writes, then both submit full replacement arrays. This is a time-of-check/time-of-use race; the last write can overwrite the earlier write.
+- The Netlify POST handler performs an upsert with `resolution=merge-duplicates` for the entire `value` array. It does not include an expected version, conditional update, row-level patch, or database transaction coordinating the preceding read.
+- The post-write verification compares array length and then updates the local baseline from the returned array. Equal-length but different concurrent content is not proven equivalent by this length-only check.
+- Therefore the current client guard is useful defense-in-depth but is not a concurrency-safe compare-and-swap implementation.
+
+**Classification**
+- Confirmed code-level race condition in full-array writes.
+- Confirmed incomplete attachment backup coverage in the general clipboard export.
+- Confirmed risk of orphaned image keys during interrupted image migration.
+- Not established: actual lost-update incident, missing production image, or corrupted attachment. No production write, migration, cleanup, or concurrency test against live data was performed.
+
+**Safe target design**
+1. Preserve all existing image keys and references. Do not bulk move or delete them during remediation.
+2. Before any attachment migration, produce metadata manifests for every image key and every record reference; verify key/count/byte parity and reference resolution.
+3. Use a dedicated attachment backup process that captures image bytes, metadata, and a restore manifest; test restoration in an isolated environment.
+4. Make image migration resumable and idempotent, with per-item state and post-write verification; leave old keys intact until the new copy and every reference are verified and a separate cleanup approval is granted.
+5. Replace full-array writes with atomic record-level operations or a server-enforced version/CAS contract. The expected version must be checked and the write committed in one database transaction/RPC, not in separate browser requests.
+6. If a temporary versioned collection protocol is considered, design it against the actual production schema and test simultaneous updates, retries, duplicate submissions, and partial failures in isolation first.
+7. Keep append-only activity/audit events separate from mutable collection snapshots, and record actor, target, before/after version, outcome, and timestamp after trusted server authentication is implemented.
+8. Do not add SQL functions, tables, triggers, RLS policies, or production migrations until a concrete design, isolated proof, backup/restore evidence, and separate explicit approval exist.
+
+No production rows, image keys, attachments, activity records, database schema, permissions, or deployment were modified during this review.
