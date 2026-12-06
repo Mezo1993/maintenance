@@ -1026,16 +1026,33 @@ No production SQL, DML, RLS, grants, migration, application endpoint change, mer
 
 ## 25. Synthetic equipment-transfer lifecycle reference and tests
 
-**Status:** Implemented on the isolated remediation branch as a pure design-stage module; not connected to production UI, endpoint, database, or migration.
+**Status:** Implemented and tested on the isolated remediation branch only. Not connected to the production UI, Netlify handler, database, or migration.
 
-Added `maintenance-site/netlify/functions/lib/equipment-transfer-policy.js` and `maintenance-site/test/equipment-transfer-policy.test.js`.
+Artifacts:
+- `maintenance-site/netlify/functions/lib/equipment-transfer-policy.js`
+- `maintenance-site/test/equipment-transfer-policy.test.js`
 
-The pure state model requires source-site scope to request a transfer; Maintenance Manager approval/rejection across both sites; source handover only after approval; destination receipt only after handover; and changes the returned asset location only after successful receipt. Asset ID and barcode are preserved. Rejection/cancellation require reasons; cancellation is allowed only before handover. Unknown, duplicate, stale, and out-of-order transitions fail closed, and inputs are not mutated.
+### 25.1 Transition model
 
-Synthetic tests cover role and site boundaries, transition ordering, stale asset site, unchanged location before receipt, identity/barcode preservation, cancellation/rejection, duplicate transitions, immutability, and unknown events.
+The in-memory reference uses the sequence `requested → approved → in_transit → received → completed`:
 
-**Limitations:** This is an in-memory reference, not a transaction or durable audit log. Atomic persistence, idempotency, concurrency locking, trusted authentication, server-side role/site lookup, and immutable event storage remain production gates. Do not wire it into the existing generic save callback. Preserve legacy transfer records and do not invent missing historical evidence.
+- Request creation requires a valid existing asset identity/site/version, a non-identical destination, a reason, a timestamp, a transfer ID, and a requester with trusted membership in the source site.
+- Approval is restricted to the Maintenance Manager and requires trusted membership in both source and destination sites.
+- Source handover requires prior approval and trusted source-site membership.
+- Destination receipt requires source handover, trusted destination-site membership, and explicit acceptance.
+- Finalization requires the same destination receiver recorded in the receipt event, the original asset identity, source site, and unchanged source version. Only then does the returned asset move to the destination and increment its version.
+- Asset ID and barcode remain unchanged. Each transition appends an event to a new object; previous transfer and asset snapshots are not mutated.
+- Invalid actors, missing site scope, malformed timestamps/history, stale versions, and out-of-order/replayed transitions fail closed.
 
+### 25.2 Corrected security gaps
+
+A review of the earlier draft found that it checked only a manager role at approval and a single `siteId` string at handover/receipt, with no trusted membership array at request time. The current reference now requires a known approved role and explicit `siteIds` membership for the requester, both-site manager approval, source handover, destination receipt, and completion by the same receiver. This remains safe only if production callers construct these values from verified server-side identity and membership records; request-body claims must never be trusted.
+
+### 25.3 Test coverage and limitations
+
+Synthetic tests cover requester scope, known roles, same-site rejection, manager-only approval and two-site scope, source/destination handover boundaries, accepted receipt, receiver identity at finalization, unchanged location before receipt, asset ID/barcode preservation, version conflict, malformed timestamps/history, out-of-order transitions, and immutable snapshots.
+
+This is an in-memory reference, not a transaction or durable audit log. Atomic persistence of transfer events and asset location, idempotency keys, concurrent transfer locking, trusted authentication, server-side role/site lookup, and immutable durable event storage remain production gates. Do not wire it into the existing generic save callback. Preserve legacy transfer records and do not invent missing historical evidence.
 
 ## 26. Generic record deletion and lifecycle-history risk
 
