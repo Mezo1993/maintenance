@@ -393,3 +393,16 @@ The distinct user assignment values were compared with the 17 current site refer
 The duplicate `محطة وسط جدة` label is itself a site-master-data ambiguity. Do not rename, merge, delete, or regenerate either site record as part of this audit. Site identity must remain based on stable `site_id`, not display name.
 
 **No remediation was performed.** The next safe step is to confirm the intended destination for the two duplicate-name assignments and the unmatched `المحطة الرئيسية` assignment from an authoritative business source, then separately approve a narrowly scoped, reversible correction plan. The three `محطة البرج` assignments should also be confirmed before normalization, even though the name currently resolves uniquely.
+
+
+## 13. User account administration policy refinement (design-stage reference)
+
+The authorization reference now separates three distinct capabilities:
+
+- `user.account.manage`: granted to **مدير النظام** and **مدير الصيانة** for account creation, editing personal account details, and disabling accounts, subject to a future dedicated server-side implementation.
+- `user.role.manage`: granted only to **مدير النظام** for role and permission changes.
+- `security.manage`: granted only to **مدير النظام** for general security settings and session revocation.
+
+This preserves the approved separation: the maintenance manager cannot change roles/permissions or issue activation tokens; the system administrator does not gain work-order open/close/reopen authority through administrative status. No passwords or password hashes may be displayed or retrievable by either role.
+
+A focused test was added for these boundaries. The helper remains design-only and disconnected from the live function. Account creation, password reset, disablement, activation tokens, and session management still require a separate verified-identity implementation design, audit logging, and approval. No accounts, passwords, roles, sessions, or permissions were changed.
