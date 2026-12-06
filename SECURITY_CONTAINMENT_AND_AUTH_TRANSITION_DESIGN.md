@@ -1,0 +1,187 @@
+# Production Security Containment and Authentication Transition Design
+
+**Date:** 2026-12-06  
+**Status:** Design only — not approved for production execution  
+**Repository branch:** `maintenance/security-remediation-2026-12-06`  
+**Production project:** `ccypshhswmzsyevprzyt`
+
+## 1. Executive decision
+
+The production database metadata confirms a serious authorization weakness: all 14 tables in `public` have RLS disabled, no policies are defined for those tables, and the `anon` and `authenticated` roles have SELECT, INSERT, UPDATE, and DELETE privileges on all 14 tables.
+
+The current application also relies on a browser-side user/password collection and a public Netlify data proxy. The data proxy uses a publishable key and does not validate a user session, role, or site scope. The current browser app loads full JSON-array collections from `app_storage`.
+
+**Do not attempt a bulk RLS enablement or blanket privilege revocation in production.** The current app would likely lose access, and there are no tested policies that preserve its existing workflows. A safe containment must be staged and must not discard or overwrite the live `app_storage` dataset.
+
+## 2. Confirmed production baseline (metadata and aggregates only)
+
+At the time of the 2026-12-06 read-only inspection:
+
+- 14 tables existed in `public`; all had RLS disabled and FORCE RLS disabled.
+- No `public` table policies were present.
+- `anon` and `authenticated` each had SELECT/INSERT/UPDATE/DELETE on all 14 tables and USAGE/SELECT on the 12 public sequences.
+- Supabase Security Advisor reported 14 `rls_disabled_in_public` errors.
+- `public.rls_auto_enable()` is SECURITY DEFINER, owned by `postgres`, configured with `search_path=pg_catalog`, and reported executable by `anon` and `authenticated`. It is attached to the enabled `ensure_rls` database event trigger. The function enables RLS on newly created public tables but does not create policies.
+- The application currently stores operational arrays in `app_storage`: equipment 967, PM plans 212, work orders 30, purchase requests 24, spare parts 97, invoices 51, transfers 5, activity events 109, application users 9, application roles 4, and sites 17.
+- Corresponding normalized tables for equipment, PM plans, work orders, purchase requests, and spare parts were empty at inspection. The normalized `users` table had one row and `sites` had one row; the normalized role catalog had four legacy roles.
+- `app_storage` had 56 rows total, including dynamic per-record image keys for invoice and spare-part images.
+
+These are point-in-time observations. Production remains live and counts can change. No user records, password values, image payloads, or business record contents were read.
+
+## 3. Immediate containment principles
+
+1. Preserve application availability and all current data. No bulk permission changes.
+2. Do not expose the Supabase service-role key to the browser, static files, GitHub, logs, or client bundles.
+3. Keep the existing publishable key treated as public; it is not an authentication credential.
+4. Do not consider CORS origin restrictions an authorization control. CORS does not prevent direct HTTP clients.
+5. Do not return the complete `users` collection or password material to an unauthenticated browser.
+6. Do not accept a client-supplied role, user ID, or site ID as proof of identity or scope.
+7. Every server-side data request must derive the user identity from a verified Supabase Auth JWT and load current role/site assignments from trusted server-side data.
+8. Until the new path is proven, do not remove or rewrite the existing data representation.
+
+## 4. Target authentication and authorization architecture
+
+### 4.1 Identity
+
+- Use Supabase Auth as the identity provider.
+- Link each existing application user to an Auth user UUID using a stable mapping. Do not rely on mutable display names or usernames as the primary link.
+- Provision and verify accounts in controlled batches. Existing user IDs, business history, roles, site assignments, and status must be preserved.
+- Do not copy plaintext passwords into Auth metadata, application tables, logs, or migration files. Use an approved invitation/password-reset process.
+- Disable legacy browser-side password comparison only after the replacement login and account recovery flows have passed acceptance tests.
+- Remove any fallback/default account path. Failed authentication or missing user mapping must fail closed.
+
+### 4.2 Server-side API
+
+- Replace the unauthenticated pass-through behavior with an authenticated API boundary.
+- Verify the bearer JWT signature, issuer, audience, expiry, and subject on every request.
+- Resolve the internal user mapping, active status, exact approved role, and authorized site assignments server-side.
+- Reject missing, expired, invalid, disabled, or unmapped identities.
+- Never trust client-submitted role or site scope.
+- Enforce operation-level authorization server-side, not only by hiding buttons in the UI.
+- Keep any service-role credential only in the server runtime secret store. Prefer user-scoped Supabase requests with RLS where practical; if a service-role server path is temporarily required, implement explicit server-side authorization and audit logging before every read/write.
+- Use explicit allowed origins for browser behavior, but retain authentication and authorization independently of CORS.
+- Return only the minimum data required for the authenticated user's authorized sites and permitted actions.
+
+### 4.3 Site isolation
+
+- Resolve allowed site IDs from trusted assignments for the authenticated user.
+- Manager, engineer, supervisor, technician, and officer accounts must not receive all sites by default.
+- The approved rule that each site has its own maintenance engineer must be represented as explicit user-to-site assignments; multiple assignments may be allowed.
+- A temporary assignment must not silently change the user's primary site.
+- Filter every collection and every mutation by authorized site scope. Validate referenced equipment, work orders, inventory, transfers, and attachments against the same scope.
+- Do not assume the existing single `site_id` field or UI filters fully express the approved multi-site model.
+
+## 5. Approved six-role model to enforce
+
+The application authorization model must use exactly these business roles:
+
+1. مدير النظام
+2. مدير الصيانة
+3. مهندس الصيانة
+4. مشرف الصيانة
+5. الفني
+6. مسؤول الصيانة
+
+The legacy four-role catalog is not an acceptable substitute. Do not rename or bulk-reassign current users automatically. The role and scope mapping must be reviewed against the existing user records and explicitly reconciled before activation.
+
+Important approved operation boundaries:
+
+- مدير النظام: system/security administration and oversight; does not directly open, close, or reopen work orders.
+- مدير الصيانة: maintenance management, including approved work-order open/close/reopen authority; sole final approver of equipment transfers and inventory adjustments.
+- مهندس الصيانة: technical analysis and work-order open/close/reopen authority within assigned site scope.
+- مشرف الصيانة: work assignment and supervision; may close work orders but may not open or reopen them.
+- الفني: executes assigned work and updates its technical details; cannot open, close, reopen, or delete work orders.
+- مسؤول الصيانة: operational follow-up and coordination; cannot close/reopen work orders or alter technical diagnosis/measurements.
+
+These role rules must be encoded in server-side authorization and database policies. UI checks are supplemental only.
+
+## 6. Data model transition without data loss
+
+The live application is currently dependent on `app_storage` JSON arrays. It is not safe to switch the application to the currently empty normalized equipment/work-order/PM/purchase/spares tables.
+
+Required transition method:
+
+1. Create a consistent, restorable production snapshot and validate a restore into an isolated project. Confirm binary/file backup coverage separately.
+2. Export and inventory all current `app_storage` keys, row IDs, JSON item IDs, timestamps, and dynamic image keys in the isolated environment.
+3. Build a source-to-target mapping for every field and relationship, including equipment IDs/barcodes, site assignments, work orders, PM plans, inventory, invoices, purchases, transfers, activity history, and attachments.
+4. Identify duplicates, missing foreign references, invalid site IDs, and orphaned images without changing the source.
+5. Build idempotent, additive migration scripts for an isolated clone only. Preserve source IDs and record provenance.
+6. Compare source and target counts, stable IDs, field-level values, attachment hashes, timestamps, and relationships. Include Arabic, emoji, large image payloads, and special characters.
+7. Run dual-read comparisons and controlled write-reconciliation tests in isolation. Do not run uncontrolled dual writes against production.
+8. Define a short, explicit cutover/write-freeze or change-capture strategy that accounts for new records created during migration. Do not rely on a stale snapshot while production remains writable.
+9. Keep the legacy source intact and read-only only after the new path is proven and the cutover is approved. No destructive cleanup is included in this plan.
+
+## 7. RLS and database privilege strategy
+
+RLS must be enabled table-by-table only after policies are designed and tested against the actual relationships and authorization model.
+
+For each table, document:
+
+- data owner and site-scope relationship;
+- SELECT policy by authenticated identity and site assignment;
+- INSERT policy including trusted creator and site scope;
+- UPDATE policy including immutable identifiers and permitted status transitions;
+- DELETE policy (prefer no physical deletion for business records; use controlled archival/cancellation);
+- service-role or server-only access requirements;
+- sequence privileges;
+- attachment/storage access policy;
+- tests for cross-site denial and same-site allowed operations.
+
+The `ensure_rls` event trigger and `rls_auto_enable()` function require a separate review. Do not disable the event trigger or change function grants during this design stage. A controlled policy template for new tables must be tested first; merely enabling RLS without policies can break the application.
+
+## 8. Staged delivery gates
+
+### Gate A — Read-only verification
+- Confirm current schema, grants, policies, functions, event triggers, storage buckets/policies, API exposure settings, and Auth configuration.
+- Confirm recent backup/PITR coverage and restore feasibility without restoring over production.
+- Inspect current Netlify environment configuration by names/status only; never print secret values.
+- Confirm production custom domains and legitimate browser origins.
+
+### Gate B — Isolated clone
+- Restore a current production snapshot to a separate Supabase project.
+- Restore/verify binary attachments separately.
+- Reproduce the current app and data function against the clone.
+- Run all compatibility tests without connecting to production.
+
+### Gate C — Auth/API bridge
+- Implement and test JWT verification and existing-user mapping in isolation.
+- Test disabled/unmapped accounts, expired tokens, forged role/site claims, cross-site reads/writes, and concurrent requests.
+- Verify that existing business records remain visible only to the proper site users.
+- Verify that no password collection is returned to the browser.
+
+### Gate D — RLS policies and privilege reduction
+- Add policies and test grants in the clone.
+- Validate all six roles and all site-scope rules.
+- Test attachments and dynamic image keys.
+- Confirm no workflow is unintentionally blocked.
+- Prepare a transaction/rollback and monitoring plan.
+
+### Gate E — Controlled production rollout
+Requires a separate explicit approval. Use a small, reversible deployment with monitoring, pre/post row counts, smoke tests, and rollback that does not restore an old snapshot over newer data.
+- Do not merge or deploy this PR automatically.
+- Do not perform a broad RLS/grant change as a single operation.
+- Stop immediately if error rates, authorization denials, record counts, or write reconciliation diverge from agreed thresholds.
+
+## 9. Required test matrix
+
+- Unauthenticated GET/POST denied.
+- Expired, invalid-signature, wrong-audience, and revoked sessions denied.
+- Disabled and unmapped user accounts denied.
+- Client-supplied role/site escalation denied.
+- Each of the six roles tested against allowed and forbidden operations.
+- Cross-site read/write denied for all relevant entities and attachments.
+- Site engineer sees only assigned sites; multiple site assignments work.
+- Technician can update only assigned work orders.
+- Supervisor can close but cannot open/reopen.
+- System administrator cannot directly open/close/reopen work orders.
+- Maintenance manager alone approves final equipment transfers and stock adjustments.
+- Existing image-key formats continue to work only for authorized users.
+- Concurrent updates do not overwrite unrelated records.
+- Migration preserves IDs, barcodes, history, Arabic text, timestamps, and attachments.
+- All legacy records created during the migration window are reconciled.
+
+## 10. Explicit non-actions
+
+This document is design only. No production SQL, DDL, DML, GRANT, REVOKE, RLS changes, event-trigger changes, user changes, password changes, Auth provisioning, Netlify secret changes, merge, deployment, restore, or data migration has been performed or authorized by this document.
+
+The existing `app_storage` data and historical files must remain intact. Any execution phase requires a separate, explicit approval describing the exact operation, target environment, affected objects, expected user impact, validation, and rollback.
