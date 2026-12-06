@@ -338,3 +338,24 @@ test("technician may read and technically update only assigned work orders", () 
     }), { allowed: false, reason: "not_assigned_to_actor" });
   }
 });
+
+
+test("spare-part usage is restricted to technicians within their assigned site", () => {
+  assert.equal(allowed(ROLE.TECHNICIAN, ACTION.SPARE_PART_USE), true);
+  for (const role of [
+    ROLE.SYSTEM_ADMIN, ROLE.MAINTENANCE_MANAGER, ROLE.MAINTENANCE_ENGINEER,
+    ROLE.MAINTENANCE_SUPERVISOR, ROLE.MAINTENANCE_OFFICER,
+  ]) {
+    assert.equal(allowed(role, ACTION.SPARE_PART_USE), false);
+  }
+  assert.deepEqual(authorize({
+    actor: actor(ROLE.TECHNICIAN, ["SITE-A"], "TECH-1"),
+    action: ACTION.SPARE_PART_USE,
+    resourceSiteIds: ["SITE-B"],
+  }), { allowed: false, reason: "site_scope_denied" });
+  assert.deepEqual(authorize({
+    actor: actor(ROLE.TECHNICIAN, [], "TECH-1"),
+    action: ACTION.SPARE_PART_USE,
+    resourceSiteIds: ["SITE-A"],
+  }), { allowed: false, reason: "site_scope_denied" });
+});
