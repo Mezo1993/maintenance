@@ -273,3 +273,10 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Confirmed the helper currently permits any recognized role with matching site membership to request, hand over, or receive; only final approval is manager-only. Completion requires the same actor as receipt but does not independently restrict the actor's role.
 - Recorded the proposed six-role responsibility boundary and required narrow action vocabulary in `docs/audits/2026-12-07/TRANSFER_LIFECYCLE_ROLE_BOUNDARY_REVIEW_2026-12-07.md`.
 - This role matrix remains a recommendation pending business-process confirmation. No user role, permission, or membership was changed.
+
+
+### Transfer event scope evidence hardening (2026-12-07)
+- Request events now bind the source site; approval events bind both source and destination sites.
+- Historical validation and regression tests reject forged request/approval site metadata.
+- Full CI run `47760334892`: **140 passed, 0 failed, 0 skipped**; browser bundle syntax check passed.
+- Evidence is appended to `docs/audits/2026-12-07/TRANSFER_LIFECYCLE_EVENT_CHRONOLOGY_HARDENING_2026-12-07.md`.
