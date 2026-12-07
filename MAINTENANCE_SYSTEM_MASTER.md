@@ -479,3 +479,14 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Transfer lifecycle policy/tests are design-stage pure logic and are not wired to the current UI or handler. Existing tests do not exercise live UI-to-handler partial failures, rollback, idempotency, or concurrent operations.
 - Recommended target: authenticated server-side operation endpoints with database transactions, expected-version/idempotency checks, operation-level audit/outbox, and isolated failure-injection tests. No quick client-side rollback is recommended because it can itself fail or overwrite concurrent changes.
 - Documentation-only. No application runtime, tests, production data, SQL/schema, Auth, roles, site assignments, RLS/grants, Netlify settings, deployment, merge, or production behavior changed.
+
+
+## 38. Work-order and spare-parts operational linkage review (2026-12-07)
+
+- Added `docs/audits/2026-12-07/WORK_ORDER_AND_SPARE_PARTS_OPERATIONAL_LINKAGE_REVIEW_2026-12-07.md`.
+- The inspected work-order editor persists a single workorders collection and exposes equipment, type, fault category, description, status, and priority; its pre-save hook sets opening/closing timestamps.
+- No technician assignment, work-order parts relation, material consumption/return, labor hours, repair-action record, or completion checklist was found in the inspected compiled bundle. Bundle-wide searches did not find `workorder_id`, `technician_id`, `assigned_to`, `used_qty`, or `issued_qty` references. This is a source/UI finding, not proof that no external or deployed implementation exists.
+- Spare-parts records include a quantity field and equipment/invoice references; purchase requests are separate collection records. Invoice receipt rows link to invoice IDs but the inspected path does not link them to work orders or a stock movement ledger.
+- Quantity semantics (on-hand balance vs received/record quantity) remain unverified. Do not calculate or adjust live stock from this assumption.
+- Target design requirements documented for backward-compatible work-order assignment/execution history, immutable stock issue/return movements, invoice receipt provenance, server-enforced site scope, and isolated concurrency/failure tests.
+- Documentation-only; no schema, runtime, business data, SQL, roles, site assignments, RLS/grants, Auth, Netlify, deployment, or PR merge changed.
