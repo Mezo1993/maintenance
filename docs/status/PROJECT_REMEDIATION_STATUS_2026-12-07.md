@@ -619,3 +619,5 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Observed `supabase_admin` default ACLs are platform-managed; do not change them. Review customer-owned `postgres` defaults separately.
 - Actual Data API exposed-schema settings and direct RPC reachability remain unverified. The PostgREST log path metadata was insufficient to establish request paths.
 - Corrective details: `docs/audits/2026-12-07/PRODUCTION_TABLE_GRANTS_AND_ANON_WRITE_PRIVILEGE_REVALIDATION_2026-12-07.md`.
+
+- Ownership mapping confirmed all 14 public tables and 12 sequences are owned by `postgres`; the public SECURITY DEFINER routine is also owned by `postgres`. Customer `postgres` default ACLs are therefore relevant to future postgres-owned objects; `supabase_admin` defaults remain platform-managed. No ACL changes.
