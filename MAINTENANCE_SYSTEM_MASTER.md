@@ -308,3 +308,11 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Proposed branch protection is not enabled; it requires explicit approval after evaluating contributor workflow and emergency bypass needs.
 - Detailed report: `docs/audits/2026-12-07/GITHUB_BRANCH_PROTECTION_AND_CI_GUARDRAIL_REVIEW_2026-12-07.md`.
 - Read-only review; no GitHub settings, code, database, Netlify settings, or deployment changes.
+
+## 22. Netlify GitHub check evidence (2026-12-07)
+
+- GitHub check-runs for remediation head `317721fc171be05edf785131e077f4bfa46942bc` show three Netlify App checks (Redirect rules, Header rules, Pages changed), all completed with `neutral` and output title `Deploy canceled`.
+- All three reference Netlify deploy ID `6b165c14d867759351c81cdd` for project `spontaneous-buttercream-cd05d2`.
+- This proves the associated Netlify deploy was canceled, not successfully deployed. It does not establish the cancellation reason or production-vs-preview context.
+- Netlify deploy details/logs could not be opened using available access; no Netlify connector is connected. Do not retry deploy before reviewing its cancellation reason.
+- Detailed evidence: `docs/audits/2026-12-07/DEPLOYMENT_BOUNDARY_AND_PRODUCTION_API_ACTIVITY_REVALIDATION_2026-12-07.md`.
