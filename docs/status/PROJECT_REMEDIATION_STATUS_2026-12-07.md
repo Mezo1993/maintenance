@@ -519,3 +519,10 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Policy tests exercise synthetic pure-helper behavior only; they do not test the Netlify handler, Supabase Auth, RLS, actual legacy record adapters, or deployed runtime.
 - Reconfirmed that the six approved roles and legacy production role labels differ, and prior aggregate site-assignment reconciliation contains noncanonical and ambiguous values. No automatic role/site mapping is safe.
 - Classified this as a confirmed source-level API integration defect, not evidence of exploitation. No runtime code, production SQL/data/schema/RLS/grants, Auth users, roles, site assignments, Netlify settings, merge, or deployment changes.
+
+
+### Prioritized security remediation execution plan (2026-12-07)
+- Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_PLAN_2026-12-07.md`.
+- Sequenced work into explicit gates: deployed artifact/exposure verification; backup restore and forward-recovery proof; synthetic legacy-compatible test environment; frontend source/build recovery; identity, six-role and site mapping; authenticated narrow API and concurrency contract; table-by-table RLS/grant design; six-role negative/positive testing; controlled pilot and release.
+- Recorded the current blockers: deployed Netlify artifact unverified, restore rehearsal not evidenced, no legacy-compatible staging environment, frontend provenance unresolved, no production Auth mappings proven, role/site reconciliation incomplete, API helpers unconnected, and RLS/grant remediation untested.
+- No runtime code, production SQL/schema/RLS/grants, Auth accounts, role/site assignments, Netlify settings, merge, or deployment changes.
