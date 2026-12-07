@@ -280,3 +280,13 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Historical validation and regression tests reject forged request/approval site metadata.
 - Full CI run `47760334892`: **140 passed, 0 failed, 0 skipped**; browser bundle syntax check passed.
 - Evidence is appended to `docs/audits/2026-12-07/TRANSFER_LIFECYCLE_EVENT_CHRONOLOGY_HARDENING_2026-12-07.md`.
+
+
+### Live collection API and transfer integration boundary review (2026-12-07)
+- Re-read the remediation-branch live Netlify `data.js` handler and the design-stage auth, authorization, site-resolution, and transfer helpers.
+- Confirmed the handler remains a whole-collection GET/POST API with no visible bearer-token verification, trusted principal resolution, role/site/assignment enforcement, server-side expected-version check, or idempotent atomic transfer-event persistence.
+- Confirmed wildcard CORS remains. This is a configuration weakness to address as part of the staged auth transition, not proof by itself of an exploit.
+- Confirmed the transfer helper checks destination ID shape but does not independently prove that the destination exists in the canonical site catalogue.
+- Reconfirmed that client-supplied transfer history must not be trusted; the future server must load persisted state, validate asset/site/version and actor scope, then append one event transactionally.
+- Added `docs/audits/2026-12-07/LIVE_COLLECTION_API_TRANSFER_INTEGRATION_BOUNDARY_REVIEW_2026-12-07.md` with the evidence boundary, blockers, concurrency risks, and safe staged transition.
+- Documentation only. No production API request, database query/mutation, SQL, schema, RLS/grant, Auth, user/role/membership, Netlify configuration, merge, or deployment change was performed. The deployed Netlify artifact was not verified byte-for-byte. PR #1 remains Draft.
