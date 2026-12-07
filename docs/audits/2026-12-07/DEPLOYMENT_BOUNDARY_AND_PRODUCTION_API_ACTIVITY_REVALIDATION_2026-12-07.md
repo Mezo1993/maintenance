@@ -61,3 +61,23 @@ Read-only revalidation of the current GitHub remediation branch, the production 
 ## Change record
 
 This report is documentation only. No application code, production data, SQL, Auth, role/site membership, RLS/grants, Netlify settings, deployment, merge, or CI workflow was changed.
+
+
+## Additional Netlify evidence from GitHub Checks (latest remediation head)
+
+A later read-only inspection of GitHub check-runs for the current remediation head `317721fc171be05edf785131e077f4bfa46942bc` found three checks posted by the Netlify GitHub App for project `spontaneous-buttercream-cd05d2` and deploy identifier `6b165c14d867759351c81cdd`:
+
+- Redirect rules — completed, conclusion `neutral`, output title `Deploy canceled`.
+- Header rules — completed, conclusion `neutral`, output title `Deploy canceled`.
+- Pages changed — completed, conclusion `neutral`, output title `Deploy canceled`.
+
+All three checks point to the same Netlify deploy detail URL:
+`https://app.netlify.com/projects/spontaneous-buttercream-cd05d2/deploys/6b165c14d867759351c81cdd`.
+
+Interpretation:
+- This is direct GitHub check evidence that the Netlify-associated deploy for this commit was canceled; it is not a successful deployment.
+- The checks are neutral/canceled, not a failed application test. They do not explain why the deploy was canceled.
+- Attempting to open the Netlify deploy detail page through the available public web reader returned an access error. No Netlify connector was available, so deploy logs, cancellation actor/reason, production-vs-preview context, and deployed artifact remain unverified.
+- Do not retry or trigger a deployment until the existing Netlify deploy log and cancellation reason are reviewed.
+
+This evidence supersedes the earlier statement that no Netlify-related evidence was visible: GitHub does expose Netlify App check metadata, but not the private deploy details/logs.
