@@ -232,3 +232,8 @@ Added `docs/testing/2026-12-07/ROLE_BASED_BROWSER_TEST_MATRIX_AND_SYNTHETIC_FIXT
 ## 21. API authentication and authorization contract test specification (2026-12-07)
 
 Added `docs/testing/2026-12-07/API_AUTHENTICATION_AUTHORIZATION_CONTRACT_TEST_SPEC_2026-12-07.md`. It defines target security invariants and test cases for bearer-token verification, trusted principal resolution, approved-role/action/scope authorization, direct-ID and cross-site isolation, payload tampering, CORS/input handling, concurrency/idempotency, and frontend auth integration. It explicitly distinguishes inspected current-branch behavior from the target contract and does not claim these controls are implemented. No runtime code, SQL, Auth, roles, RLS/grants, fixtures, tests, Netlify settings, deployment, or merge changed.
+
+
+## 22. Current API handler/auth helper source revalidation (2026-12-07)
+
+Added `docs/audits/2026-12-07/CURRENT_API_HANDLER_AUTH_HELPER_SOURCE_REVALIDATION_2026-12-07.md` after re-fetching the current branch files. Confirmed again that `data.js` has no bearer verification or role/site/record authorization integration, accepts collection GET/array POST, uses wildcard CORS, and does not allow Authorization in CORS headers. The auth helper and authorization policy remain design-stage modules not wired into the handler; helper tests use injected mocks and do not establish live Supabase/Netlify enforcement. Repository `netlify.toml` does not establish live Netlify settings or deployed artifact. No runtime, SQL, Auth, data, permission, Netlify, deployment, or PR state changed.
