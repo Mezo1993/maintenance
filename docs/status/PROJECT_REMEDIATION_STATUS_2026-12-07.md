@@ -208,3 +208,15 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Compared the last code-tested commit `9ca5e00b041b2c56c1d7c2af38dbd10ce540251d` with the remediation branch: branch is 6 commits ahead, 0 behind; the reported changed files are documentation-only. Thus the 132-test CI evidence still covers the branch's code files; subsequent changes in this sequence are docs-only.
 - PR #1 was rechecked and remains open and Draft.
 - This comparison is a safety checkpoint only. No branch synchronization, merge, rebase, production change, or deployment was performed.
+
+
+### Authentication and authorization integration gap revalidation (2026-12-07)
+- Added `docs/audits/2026-12-07/AUTHORIZATION_INTEGRATION_GAP_REVIEW_2026-12-07.md`.
+- Re-read the current remediation-branch `auth-boundary.js`, `authorization-policy.js`, `data.js`, `app.js`, and their unit tests.
+- Confirmed the live Netlify handler does not import/call either helper. Browser data GET/POST calls inspected in the current bundle do not send a bearer Authorization header or show a Supabase Auth session/token flow.
+- Confirmed the handler still returns whole collection arrays and accepts whole-array POST upserts; no server-side record-site resolution, action/role/assignment authorization, atomic CAS, or idempotency is integrated. The client snapshot comparison is not a server-side concurrency guarantee.
+- Confirmed current CORS allows wildcard origin and only Content-Type; it is not configured for the proposed bearer-token flow.
+- The design helpers correctly fail closed under their stated contracts, but mocked unit tests do not establish runtime protection. This is an integration gap, not evidence of a known exploit.
+- Production release remains NOT READY. Do not simply wire a role check around the existing whole-array endpoint; first establish trusted Auth-to-user mapping, reviewed site memberships, server-side record resolution, per-record authorization, and isolated integration/concurrency tests.
+- No production API call, database query or mutation, Auth/user/role/membership change, Netlify setting, merge, or deployment was performed. PR #1 remains open and Draft.
+- This review is documentation-only; previously verified 132-test code coverage remains unchanged.
