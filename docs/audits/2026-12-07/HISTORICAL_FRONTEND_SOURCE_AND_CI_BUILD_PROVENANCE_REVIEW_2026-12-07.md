@@ -50,3 +50,10 @@ Repository code search returned no `package.json`, `vite.config`, or `src/App` m
 ## Safety statement
 
 No production or test database writes, SQL, RLS/grants, Auth users, role/site memberships, credentials, application code, Netlify settings, deploys, merges, or PR status changes were made. PR #1 remains open and Draft.
+
+
+## Additional source-structure inspection
+
+The historical JSX contains named components/functions including `LoginScreen`, `Dashboard`, `GenericTable`, `EditModal`, `SectionTable`, `InvoiceModal`, `Predictive`, `Reports`, `CatalogModal`, `EquipmentSummaryModal`, `MergeEquipmentPanel`, `ImportPanel`, and `App`. This gives a useful map for future feature-by-feature recovery and regression planning.
+
+The historical `ImportPanel` parses a pasted JSON object and sequentially calls `saveList(k, data[k], true)` for each key, then reports completion. It has no visible all-collections transaction in that component; a failure after earlier keys have saved can leave a partial import. Its restoration is therefore explicitly blocked pending a designed preview, schema validation, version/concurrency protection, audit trail, and tested rollback on synthetic data. No legacy credential value is reproduced in this report.
