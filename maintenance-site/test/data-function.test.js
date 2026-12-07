@@ -241,6 +241,8 @@ test("missing environment, URL, or publishable key fails closed", async () => {
     { SUPABASE_URL: undefined },
     { SUPABASE_PUBLISHABLE_KEY: undefined },
     { SUPABASE_PUBLISHABLE_KEY: "service_role_or_secret_key_not_allowed" },
+    { SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test key" },
+    { SUPABASE_PUBLISHABLE_KEY: "sb_publishable_" },
   ];
   for (const overrides of invalidConfigs) {
     await withEnv(overrides, async () => {

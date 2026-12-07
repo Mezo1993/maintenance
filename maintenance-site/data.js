@@ -15,7 +15,7 @@ function resolveSupabaseConfig(env = process.env) {
     throw new Error("Supabase environment is not explicitly configured");
   }
   if (typeof url !== "string" || typeof apiKey !== "string" ||
-      !apiKey.startsWith("sb_publishable_") || /\\s/.test(apiKey)) {
+      (!apiKey.startsWith("sb_publishable_") || apiKey.length === "sb_publishable_".length) || /\s/.test(apiKey)) {
     throw new Error("Supabase server configuration is incomplete");
   }
 
