@@ -41,6 +41,19 @@ Specific marker check: the historical source contains the identifier `ImportPane
 
 This comparison does not establish source equivalence or justify restoration. A proper next comparison must map each historical component/handler to the current bundle's runtime behavior and test all read/write flows against a sanitized fixture in an isolated environment.
 
+## Feature trace: full-data import versus equipment-file merge
+
+A focused static trace was performed for the historical `ImportPanel`, `MergeEquipmentPanel`, and `Reports` components against the current default-branch bundle after decoding Unicode escapes.
+
+- Historical `ImportPanel` is a distinct full-data restore/import workflow. Its implementation accepts pasted JSON, parses the payload, validates that it is an object, writes the included collection keys through the server-list save path, then asks the user to reload. Its visible prompts include “النص الملصق ليس JSON صالحًا”, “الصق هنا النص الذي نسخته بزر (تصدير نسخة كاملة)”, and “استيراد الآن”.
+- The current bundle retains a separate equipment-file import/merge workflow (`MergeEquipmentPanel` equivalent): visible strings include “استيراد الأصول”, “دمج معدات من ملف”, and “إضافة الناقص فقط”. This is not a replacement for full-data restore.
+- The current bundle's report/export UI retains “تصدير نسخة كاملة (نسخ للحافظة)” and the report category labels for equipment, work orders, PM, purchase requests, spare parts, invoices, accessories, transfers, and readings.
+- The current bundle contains no exact full-data-import prompts above and no `ImportPanel` identifier. In the inspected current report/export component, the full-data export action is present, while no corresponding pasted-JSON import action is present.
+
+**Finding classification:** strong static evidence that the historical full-data import/restore UI was removed or is no longer reachable in the current shipped bundle; the equipment-only merge workflow remains. This is not proof that the backend has no other restore mechanism. The old full-data importer also appears to write collections through the existing array save mechanism, so restoring it without redesign could reintroduce stale-write/partial-write risks. Do not restore the old importer as-is.
+
+**Recommendation:** preserve this as a documented functional gap. If a user-facing restore/import feature is required, design a separate controlled restore workflow with preview, schema/version validation, explicit conflict handling, idempotency, audit trail, and safe handling of images; test only against a disposable isolated fixture. Never use it to overwrite live collections wholesale.
+
 ## Decision — do not restore or replace source yet
 
 Do not copy the historical HTML over the current shell, do not replace `app.js`, and do not hand-edit the minified bundle. A replacement could remove later UI functionality, alter data workflows, or disrupt the live system.
