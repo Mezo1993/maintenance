@@ -78,3 +78,10 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Static feature trace found the historical full-data JSON ImportPanel prompt/action absent from the current remediation bundle, while equipment-file import/merge and full-data export markers remain. Do not restore the old importer as-is; its write behavior requires a safe restore design.
 - The remediation branch bundle does not contain the old fallback password literal, but this does not resolve the unauthenticated legacy login/data API risks. Six-role server-side authorization remains disconnected from the live API.
 - No app source, production database, user, permission, Netlify setting, merge, or deployment was changed during this source-recovery audit.
+
+
+### Netlify pull-request preview status (read-only check)
+- The GitHub status for code commit `d6fe0a45b7ee2b3340b1995ef56baa0d605a6409` reports the Netlify deploy-preview check as `success` (preview deployment ID `6b1639044fb759b5648bd333`).
+- This is a PR preview status, not evidence of a production deployment or production release.
+- The preview URL was not opened and no login/data operations were attempted because the preview's environment/API target has not been verified; browser access could otherwise call a live backend.
+- PR #1 remains open and Draft. No merge or production deployment was initiated.
