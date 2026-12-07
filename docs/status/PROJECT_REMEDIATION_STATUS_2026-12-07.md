@@ -11,7 +11,7 @@ The application remains a live production system. Work in this update was limite
 - PR: https://github.com/Mezo1993/maintenance/pull/1
 - State: open, Draft, not merged.
 - Branch: `maintenance/security-remediation-2026-12-06`
-- Latest verified branch head after frontend source-recovery documentation: `163a280c5bd9a72dc169026eaa65f05215fc9b94`
+- Latest verified branch head after frontend source-recovery and CI log documentation: `56458cb5bd42a42073c0cae7df8132c61f4876ac`
 - Latest code-bearing test run: https://github.com/Mezo1993/maintenance/actions/runs/47751058780 — success on code commit `d6fe0a45b7ee2b3340b1995ef56baa0d605a6409` (includes `node --check maintenance-site/app.js` and isolated Node tests). Commits after that code head, including the frontend source-recovery report commits, are documentation-only; no functional test run is expected for those documentation-only changes. Job-log inspection of run `47751064317` confirms 106 tests passed and 0 failed.
 - The commits after the tested code head are documentation-only; no new code tests were triggered for those docs-only commits.
 - The branch comparison from tested code head showed five added audit reports only.
