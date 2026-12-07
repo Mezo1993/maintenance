@@ -180,3 +180,10 @@ Detailed report: `docs/audits/2026-12-07/AUTHENTICATION_INTEGRATION_BOUNDARY_REV
 
 
 The current branch browser bundle was re-read at blob SHA `72a7cabe725e9f655039fb8e670748b1e2c273a8`: startup requests all 12 core collections concurrently before login, and login compares submitted username/password against the client-loaded users array. This is confirmed in the branch source bundle, not yet independently matched to the deployed Netlify artifact. See `docs/audits/2026-12-07/AUTHENTICATION_INTEGRATION_BOUNDARY_REVIEW_2026-12-07.md`.
+
+
+## 15. Controlled authentication migration architecture (2026-12-07)
+
+Added `docs/architecture/2026-12-07/CONTROLLED_AUTHENTICATION_MIGRATION_ARCHITECTURE_2026-12-07.md` defining the proposed login resolver, private username-to-Auth mapping, independently verified sessions, API authorization contract, two-account separation, multi-site scope, legacy compatibility, test gates, and approval boundaries. No implementation is authorized by this design document.
+
+Fresh read-only Supabase checks: production and test projects both ACTIVE_HEALTHY. The test project has 14 public tables, all RLS-enabled and zero rows. Its normalized `users(username,password_hash,role_id,site_id,is_active)` / roles / sites schema is not a representative copy of the production legacy JSON collection model. No test Auth users or data were created. Test environment therefore remains unsuitable for end-to-end compatibility testing until a safe staging strategy is approved.
