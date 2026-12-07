@@ -83,3 +83,11 @@ A safe implementation needs two distinct server-side operations:
 
 ## Conclusion
 **Authentication is not integrated and the current collection API must not be described as protected by the design-stage helpers.** The reviewed handler currently has no visible session verification or server-side authorization. Production authentication cutover is blocked pending an approved identity mapping source, integration design, deployed-artifact verification, isolated end-to-end tests, backup/rollback readiness, and explicit owner approval.
+
+
+## Browser bundle revalidation
+The current branch's shipped `maintenance-site/app.js` bundle was re-read directly (blob SHA `72a7cabe725e9f655039fb8e670748b1e2c273a8`). The bundle contains:
+- an application startup effect that calls `Promise.all` for all 12 core collections: users, equipment, workorders, pmplans, purchaserequests, transfers, sites, spareparts, activitylog, invoices, accessories, readings;
+- a login function that searches the already-loaded users array and compares `username` and `password` in the browser.
+
+This confirms at source-bundle level that the current browser login is a client-side comparison and operational collection requests begin during application startup before successful login. This is not proof of which exact bundle is currently deployed on Netlify; deployed artifact identity remains unverified.
