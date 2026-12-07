@@ -96,7 +96,7 @@ test("transfers require both valid endpoints and a resolvable asset", () => {
   }).reason, "missing_from_site_id");
   assert.equal(resolve("transfers", {
     transfer_id: "TR3", from_site_id: "SITE-A", to_site_id: "SITE-B",
-  }).reason, "transfer_asset_missing");
+  }).reason, "transfer_asset_missing_or_ambiguous");
   assert.equal(resolve("transfers", {
     transfer_id: "TR4", equipment_id: "MISSING", from_site_id: "SITE-A", to_site_id: "SITE-B",
   }).reason, "transfer_equipment_not_found");
