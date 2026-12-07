@@ -85,3 +85,9 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - This is a PR preview status, not evidence of a production deployment or production release.
 - The preview URL was not opened and no login/data operations were attempted because the preview's environment/API target has not been verified; browser access could otherwise call a live backend.
 - PR #1 remains open and Draft. No merge or production deployment was initiated.
+
+
+### Data-function source parity revalidation
+- Re-fetched `maintenance-site/netlify/functions/data.js` and `maintenance-site/data.js` from the remediation branch.
+- Both files are exactly identical by fetched text and share blob SHA `7d9b6ef6a78df337a7dee8bcc4229bd19fb2787b` (5,226 characters).
+- This confirms repository-copy parity only; it does not establish the deployed Netlify function matches these files or that the endpoint is authenticated/authorized.
