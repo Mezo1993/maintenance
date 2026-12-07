@@ -416,3 +416,11 @@ A documentation file for the event-trigger finding was inadvertently created on 
 
 
 - Re-listed exact GitHub directories: no readable frontend source tree, package/lock files, source map, or frontend build configuration exists in `maintenance-site/`; only the data-function test workflow is present. No Netlify connector is available in this session, so live site settings/deployed artifact remain unverified. See the updated frontend feature inventory audit. No deployment or configuration changes.
+
+
+### Role-based browser test matrix and synthetic fixture plan (2026-12-07)
+- Added `docs/testing/2026-12-07/ROLE_BASED_BROWSER_TEST_MATRIX_AND_SYNTHETIC_FIXTURE_PLAN_2026-12-07.md`.
+- Coverage is defined for all six approved roles and all 12 legacy collections, including server-side site isolation, direct-ID tampering, session revocation, concurrency/stale writes, invoice attachment partial failures, transfer lifecycle, import failure/rollback rehearsal, export leakage, and Arabic RTL/mobile regression.
+- Permission outcomes are deliberately marked unresolved until the business owner approves read/create/edit/delete/approve/export and company/branch/site scope per role. No legacy role mapping or permission grant was inferred.
+- Synthetic fixture definitions use fictional IDs/sites only; no fixtures or tests were executed.
+- Test execution remains blocked on a schema-compatible isolated environment and verified frontend source/build/deployed artifact. No production writes, SQL, Auth, roles, RLS/grants, app code, Netlify, merge, or deploy changes.
