@@ -212,3 +212,7 @@ No app code, production/test data, SQL, Auth, roles, memberships, RLS/grants, Ne
 
 
 Historical source structure was further inventoried: named UI modules include LoginScreen, Dashboard, GenericTable, EditModal, SectionTable, InvoiceModal, Predictive, Reports, CatalogModal, EquipmentSummaryModal, MergeEquipmentPanel, and ImportPanel. The historical ImportPanel applies collections sequentially via the legacy save helper, so a mid-run failure can leave a partial import. Any replacement requires preview, validation, concurrency/version protection, audit trail, and isolated rollback tests. See the expanded historical source/CI provenance report.
+
+## 19. Historical-to-current frontend feature inventory (2026-12-07)
+
+Added `docs/audits/2026-12-07/HISTORICAL_TO_CURRENT_FRONTEND_FEATURE_INVENTORY_2026-12-07.md`. The review records the historical named UI modules, verifies that all 12 legacy collection-key literals remain in the current bundle, and distinguishes minified/current evidence from unverified feature parity. A minified generic table export contract is visible; full JSON import and equipment merge are not confirmed in the current bundle and remain browser-test items. Historical component-name absence alone is not proof of feature removal. No source or runtime was modified.
