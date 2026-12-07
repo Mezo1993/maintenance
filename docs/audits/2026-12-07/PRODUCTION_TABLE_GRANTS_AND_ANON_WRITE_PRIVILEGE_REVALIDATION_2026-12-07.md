@@ -120,3 +120,42 @@ The inspected roles have USAGE on `public`, `auth`, `storage`, and `graphql_publ
 - **Required remediation scope:** current table grants, sequence grants, function EXECUTE ACLs, schema USAGE review, and default privileges must be treated as separate workstreams with ownership-aware testing.
 
 No SQL writes, ACL changes, function calls, migrations, or production changes were made.
+
+## Corrective addendum — SECURITY DEFINER event-trigger function and Supabase platform defaults
+
+This addendum supersedes any earlier wording in this report that implied the `rls_auto_enable()` routine was definitely not exposed as an RPC. A fresh Supabase Security Advisor result explicitly flags it as callable by `anon` and `authenticated` at `/rest/v1/rpc/rls_auto_enable`. The function ACL and SECURITY DEFINER status are confirmed.
+
+### Function definition and event-trigger context
+
+Read-only catalog inspection confirms:
+- signature: `public.rls_auto_enable()`
+- return type: `event_trigger`
+- language: PL/pgSQL
+- SECURITY DEFINER: true
+- owner: `postgres`
+- `search_path=pg_catalog`
+- body calls `pg_event_trigger_ddl_commands()` and attempts to enable RLS on newly created public tables
+- enabled event trigger: `ensure_rls`, event `ddl_command_end`, tags `CREATE TABLE`, `CREATE TABLE AS`, `SELECT INTO`
+
+The advisor's RPC exposure finding must be taken seriously. However, the catalog also confirms this is an event-trigger-returning routine whose body depends on event-trigger context. No direct invocation was attempted, so **successful arbitrary RPC execution is not established**. The advisor identifies an exposed EXECUTE surface; whether a direct RPC call can execute successfully in this event-trigger context remains unverified. Do not probe by invoking it on production. Review its exposure with Supabase guidance/support or reproduce safely in an isolated project first.
+
+### Default-privilege ownership correction
+
+Supabase's current API security documentation distinguishes user-managed defaults from platform-managed defaults. The observed `pg_default_acl` rows include owners `postgres` and `supabase_admin`. The `supabase_admin` role is an internal platform role; its default ACLs must not be treated as customer-managed settings or changed blindly. The supported customer remediation guidance concerns defaults for `postgres`, while actual per-object grants and platform-managed defaults must be interpreted separately.
+
+Therefore:
+- retain the observation that broad `supabase_admin` default ACL entries exist in catalog metadata;
+- do not recommend changing `supabase_admin` defaults;
+- assess `postgres` defaults separately against the current project rollout and Supabase documentation;
+- do not assume the existence of a `supabase_admin` default ACL means the customer should alter it.
+
+### Current Data API exposure verification limitation
+
+The connected project metadata does not expose the Data API dashboard's enabled/exposed-schema settings. A read-only attempt to inspect PostgREST runtime settings through SQL returned NULL for the selected settings, which is not proof that the Data API is disabled or that schemas are unexposed. The 24-hour PostgREST log stream contained 140 records, but its path field was only `/`; it did not provide request-level table/RPC paths. Therefore actual endpoint reachability remains unverified.
+
+### Documentation references checked
+
+- Supabase, Securing your API: https://supabase.com/docs/guides/api/securing-your-api
+- Supabase changelog, Breaking Change: Tables not exposed to Data and GraphQL API automatically (2026-04-28): https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically
+
+No function invocation, SQL write, ACL change, Data API setting change, or production modification was made.
