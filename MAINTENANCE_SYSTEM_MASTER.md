@@ -467,3 +467,15 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Audit UI is read-only, but the common unauthenticated full-array API does not enforce append-only immutability. No dedicated activity-log integrity/retention/failure test file was found among the 12 inspected test files.
 - Future baseline: trusted server-derived actor, dedicated append-only transactional/outbox path, explicit failure handling, durable retention/archive, server/database immutability, and synthetic forgery/concurrency/failure tests.
 - Documentation-only. No audit records, business data, SQL/Auth/RLS/grants, runtime, Netlify, merge, or deployment changed.
+
+
+## 37. Multi-step operational transaction integrity review (2026-12-07)
+
+- Added `docs/audits/2026-12-07/MULTI_STEP_OPERATIONAL_TRANSACTION_INTEGRITY_REVIEW_2026-12-07.md`.
+- Confirmed invoice creation persists the invoice header and spare-parts rows through two separate full-collection POSTs. A failure after the first successful POST can leave a header without its parts; no cross-collection transaction or compensating rollback exists in the inspected path.
+- Confirmed transfer creation persists the transfer collection first, then separately updates the equipment and/or accessory site collection through an after-save callback. Later failure can leave transfer history and current asset location inconsistent. Editing an existing transfer does not run the same location update in the inspected generic editor path.
+- Confirmed invoice-image migration writes individual image keys, then updates invoice and spare-parts collections separately. Later failure can leave orphan image-key rows or partially migrated references; source image data is retained until after key verification.
+- The shared browser save helper uses a client-side pre-save fingerprint check and follow-up array-length check; these are not atomic version control. The Netlify endpoint handles one collection key per request and offers no multi-key transaction.
+- Transfer lifecycle policy/tests are design-stage pure logic and are not wired to the current UI or handler. Existing tests do not exercise live UI-to-handler partial failures, rollback, idempotency, or concurrent operations.
+- Recommended target: authenticated server-side operation endpoints with database transactions, expected-version/idempotency checks, operation-level audit/outbox, and isolated failure-injection tests. No quick client-side rollback is recommended because it can itself fail or overwrite concurrent changes.
+- Documentation-only. No application runtime, tests, production data, SQL/schema, Auth, roles, site assignments, RLS/grants, Netlify settings, deployment, merge, or production behavior changed.
