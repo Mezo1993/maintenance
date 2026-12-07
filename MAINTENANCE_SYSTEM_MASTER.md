@@ -563,3 +563,61 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Required gates before any candidate frontend can be considered: preserve current artifact/checksum; recover and pin dependencies/toolchain; reproduce or explain build differences; run isolated browser parity tests for all current workflows, role/site views, RTL/LTR, responsive layouts, exports/imports and image handling; verify API contracts; retain the current artifact as rollback.
 - Deployment provenance remains unverified: no exact deployed Netlify commit/artifact or external build context has been established. No Netlify settings or deployments were inspected or changed in this task.
 - Documentation consolidation only. No frontend code, tests, dependencies, SQL, database records, Auth, permissions, Netlify settings, merge, or deployment changed.
+
+
+## 45. Production backup restore rehearsal in isolated test project (2026-12-07)
+
+**Status: Completed for the `public` data scope only; no production writes.**  
+**Production project:** `ccypshhswmzsyevprzyt`  
+**Test project:** `fjmjvehivjcodevqhihe`
+
+### Backup artifact and restore scope
+- A direct-connection PostgreSQL custom-format archive was created from production on 2026-12-07 and passed a full `pg_restore --file=/dev/null` archive-read check.
+- Two local copies were checked to have matching SHA-256 digest `39563092320bda785972c80cb26b9cad6a9e42e1ca39503356da21bc3dab1612`. The archive is sensitive and must remain in protected local backup storage; never commit or upload it to GitHub.
+- The archive includes entries for production schemas beyond `public`, including Auth, Storage metadata, and Vault. The restore rehearsal intentionally selected **data only from schema `public`**. No Auth identities, Storage metadata, Vault secrets, or binary Storage objects were restored.
+- The restore command completed with `RESTORE RESULT: SUCCESS`, using `--data-only --schema=public --no-owner --no-privileges --exit-on-error --single-transaction`. It did not use `--clean`, `--if-exists`, `DROP`, or `TRUNCATE`.
+- Target was the isolated `maintenance-test` project. Production was not modified.
+
+### Post-restore verification
+Read-only `COUNT(*)` checks were run against all 14 public tables in both projects. Counts matched:
+
+| Table | Production | Test |
+|---|---:|---:|
+| `app_storage` | 56 | 56 |
+| `roles` | 4 | 4 |
+| `sites` | 1 | 1 |
+| `users` | 1 | 1 |
+| `attendance` | 0 | 0 |
+| `employees` | 0 | 0 |
+| `equipment` | 0 | 0 |
+| `equipment_transfers` | 0 | 0 |
+| `preventive_maintenance_plans` | 0 | 0 |
+| `purchase_requests` | 0 | 0 |
+| `spare_parts` | 0 | 0 |
+| `suppliers` | 0 | 0 |
+| `work_order_parts` | 0 | 0 |
+| `work_orders` | 0 | 0 |
+
+- The 19 public foreign-key constraints were present and validated in both projects.
+- The test project has RLS enabled on all 14 public tables and zero public RLS policies. The inspected table-grant metadata returned no direct `anon` or `authenticated` grants on those tables. `service_role` remains a privileged role; its key must never be exposed to browser code.
+- Spot checks of the `roles`, `sites`, and `users` sequences showed sequence values ahead of the current maximum IDs. This was not a full per-sequence comparison and must not be generalized beyond those three checks.
+- No business row contents, employee details, credentials, image payloads, or secrets were displayed during the verification.
+
+### Limits and interpretation
+- Matching row counts are evidence of count-level parity, **not proof that every column value or JSON element is byte-for-byte identical**.
+- The successful rehearsal covers the selected `public` data restore only. It does not prove restoration of Supabase Auth, Vault, Storage metadata, or binary attachments.
+- The database Storage catalog had no buckets or object rows at the prior metadata-only check. The 56 `app_storage` rows include legacy application collections and image-key records; embedded image data is therefore part of the `public.app_storage` sensitivity boundary.
+- Treat `maintenance-test` as containing sensitive production-derived data. Do not use it for untrusted testers, expose its credentials, or assume its existing RLS configuration constitutes a complete authorization policy.
+- No policies, grants, schema, production settings, application code, Auth identities, or deployments were changed.
+
+### Corrected interpretation of earlier test-project inventory
+Earlier sections of this master document correctly describe the test project's state **before** the restore (empty public tables). Those statements are historical snapshots and are superseded for the current state by this section: the test project's 14 public tables now contain the production-derived public data counts listed above.
+
+### Evidence
+- Operator terminal output: `RESTORE RESULT: SUCCESS`.
+- Direct read-only production/test count comparison across all 14 public tables.
+- Direct read-only foreign-key validation count comparison.
+- Direct read-only RLS/policy/table-grant inspection on the test project.
+- Local backup archive-read verification and matching local-copy SHA-256 checks recorded earlier in the project conversation.
+
+**Next safe gate:** keep the test project isolated and use it for controlled synthetic/integration testing only after test identities and policies are deliberately designed. Do not enable policies, change grants, or alter production as part of this restore record.
