@@ -22,6 +22,8 @@ Read-only Git history and file inspection. No application file, database, accoun
 
 6. The older readable source at `f381a7b` is not the same artifact as the current deployment entry point. The current shell and compiled bundle were introduced later. The historic source predates the shell/bundle transition and may contain behavior not present in the current bundle or omit later changes.
 
+7. Additional branch comparison: `security-fixes` and `security-hardening` both contain the same current default-branch app.js blob SHA `092bdff3bd9cd229a1dbe3769eb4d5a783455cc0`, the same HTML shell SHA, and no adjacent source map or package manifest at the checked paths. The remediation branch contains its intentionally modified app.js blob SHA `72a7cabe725e9f655039fb8e670748b1e2c273a8` (314,841 characters), while retaining the same HTML shell. This branch-only difference must not be mistaken for a recovered readable source tree.
+
 ## Assessment
 
 - **Confirmed:** readable historical source is recoverable from Git history.
