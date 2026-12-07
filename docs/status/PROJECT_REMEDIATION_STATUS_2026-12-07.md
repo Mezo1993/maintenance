@@ -362,3 +362,10 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - This is isolated unit testing of the design-stage auth-boundary helper using mocked token verification and principal resolution. It does not create Auth users, prove live Supabase integration, or connect the helper to the live Netlify handler.
 - Updated `MAINTENANCE_SYSTEM_MASTER.md` with this tested-code boundary.
 - No production/test database writes, Auth identities, email mappings, roles, memberships, RLS/grants, Netlify settings, merge, or deployment were changed. PR #1 remains Draft.
+
+
+### Authentication integration boundary re-review (2026-12-07)
+- Re-read current branch `data.js`, `auth-boundary.js`, and `authorization-policy.js`. Confirmed the data handler still lacks bearer verification, Auth lookup, trusted principal resolution, and server-side role/site/record authorization; helper modules remain unconnected. Handler CORS does not currently allow Authorization and is wildcard-origin. Full collection POST remains without server-side expected-version/idempotency enforcement.
+- Documented required separate login resolver and authenticated collection API contracts, owner two-account mapping, pre-login data-load concern, and unresolved deployment/mailbox/mapping-store blockers in `docs/audits/2026-12-07/AUTHENTICATION_INTEGRATION_BOUNDARY_REVIEW_2026-12-07.md`.
+- Updated `MAINTENANCE_SYSTEM_MASTER.md` with the new review.
+- This is source-only review and documentation. No application code, tests, SQL, Auth users, production/test records, policies, grants, Netlify settings, merge, or deployment were changed.
