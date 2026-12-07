@@ -526,3 +526,14 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Sequenced work into explicit gates: deployed artifact/exposure verification; backup restore and forward-recovery proof; synthetic legacy-compatible test environment; frontend source/build recovery; identity, six-role and site mapping; authenticated narrow API and concurrency contract; table-by-table RLS/grant design; six-role negative/positive testing; controlled pilot and release.
 - Recorded the current blockers: deployed Netlify artifact unverified, restore rehearsal not evidenced, no legacy-compatible staging environment, frontend provenance unresolved, no production Auth mappings proven, role/site reconciliation incomplete, API helpers unconnected, and RLS/grant remediation untested.
 - No runtime code, production SQL/schema/RLS/grants, Auth accounts, role/site assignments, Netlify settings, merge, or deployment changes.
+
+
+## Deployment boundary and production API activity revalidation
+
+- Latest branch head at review: `44e13b6b39508abccab3c0293a789eb3c3a4d43e`; PR #1 remains Draft/open/not merged.
+- The only GitHub Actions workflow excludes `docs/status/**`, `docs/audits/**`, and `docs/architecture/**` from its path filters. The current documentation-only head commit therefore did not trigger CI; exact-SHA lookups returned no `pull_request` or `push` runs.
+- Production Supabase remains ACTIVE_HEALTHY; Security Issues reports 14 critical RLS-disabled findings.
+- Last-24-hour aggregate logs show 1,376 successful GET requests to `/rest/v1/app_storage` (HTTP 200). Caller identity and auth state are not established by this aggregate.
+- Netlify production settings/deployed artifact remain unverified because no Netlify connector was available. Do not infer deployment from GitHub branch state or Supabase gateway logs.
+- Detailed report: `docs/audits/2026-12-07/DEPLOYMENT_BOUNDARY_AND_PRODUCTION_API_ACTIVITY_REVALIDATION_2026-12-07.md`.
+- No production/runtime/permissions/deployment changes.
