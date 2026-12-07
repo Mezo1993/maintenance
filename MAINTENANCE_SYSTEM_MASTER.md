@@ -391,3 +391,15 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - The `users` collection contains a credential-related field in its legacy record shape; no credential values were read, and storage format remains unclassified. Do not assume plaintext or secure hashing.
 - Immediate production REVOKE/RLS changes remain unsafe before an authenticated replacement path and rollback plan are tested. Full analysis and containment gates: `docs/audits/2026-12-07/PRODUCTION_TABLE_GRANTS_AND_ANON_WRITE_PRIVILEGE_REVALIDATION_2026-12-07.md`.
 - No production requests, SQL writes, ACL/RLS/Auth changes, Netlify settings, deployment, or merge.
+
+
+## 29. Production site-reconciliation review protocol — 2026-12-07
+
+- Added `docs/audits/2026-12-07/PRODUCTION_SITE_RECONCILIATION_REVIEW_PROTOCOL_2026-12-07.md`.
+- Consolidates the latest documented unresolved aggregates: purchase requests 10/24, spare parts 45/97, invoice headers 25/51, user site assignments 6/9 non-exact, transfers 2/5 missing source, and activity log 109/109 without inspected site/resource references.
+- Defines evidence requirements, exact canonical-ID mapping, independent approval for access/financial/inventory records, immutable audit evidence, conflict outcomes, and pre-write verification gates.
+- No raw record identifiers, site names/IDs, usernames, descriptions, credentials, or image payloads are included. No record mapping is proposed.
+- This protocol is documentation only. It does not authorize production corrections or connect the resolver to the live handler.
+- Latest separately recorded isolated CI result in the current branch history: GitHub Actions run `47763732557` — **142 passed, 0 failed, 0 skipped**, including browser bundle syntax check. These are synthetic/unit tests, not live API/Auth/RLS/browser integration tests.
+- PR #1 was rechecked after the report commit: open and Draft, not merged. GitHub's current snapshot reports `mergeable=false` / `mergeable_state=dirty`; this must be investigated before any future merge consideration. No merge or deployment was attempted.
+- No production data, SQL, schema, RLS, grants, Auth identities, roles, memberships, Netlify settings, or application runtime was changed.
