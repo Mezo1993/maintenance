@@ -621,3 +621,43 @@ Earlier sections of this master document correctly describe the test project's s
 - Local backup archive-read verification and matching local-copy SHA-256 checks recorded earlier in the project conversation.
 
 **Next safe gate:** keep the test project isolated and use it for controlled synthetic/integration testing only after test identities and policies are deliberately designed. Do not enable policies, change grants, or alter production as part of this restore record.
+
+
+## 46. Integration-test safety gate and production endpoint coupling (2026-12-07)
+
+**Status: Static source inspection completed; no live API request or write test performed.**
+
+### Confirmed source facts
+- The current Netlify function `maintenance-site/netlify/functions/data.js` has a hard-coded Supabase hostname for the **production** project `ccypshhswmzsyevprzyt`. It does not select the target project from a test-only environment variable or injected configuration.
+- The handler's upstream requests use the publishable key constant embedded in the function source. The key is public by design and is not an authentication credential.
+- The handler currently supports `OPTIONS`, `GET`, and `POST`; the inspected implementation does not parse or verify a bearer Authorization token and does not invoke the design-stage `auth-boundary` or `authorization-policy` modules.
+- `maintenance-site/test/data-function.test.js` replaces `https.request` with an in-memory mock. Its valid GET/POST cases therefore do not contact either Supabase project. These tests verify request construction and handler behavior under mocked upstream responses, not live integration.
+- The current test workflow runs Node tests and a browser-bundle syntax check. It does not start a Netlify runtime, browser, local Supabase stack, or a real test-project API session.
+- The test project's public tables have RLS enabled but no public policies, and the inspected table-grant query showed no direct `anon` or `authenticated` table grants.
+
+### Safety conclusion
+**Do not deploy or invoke the current Netlify data function as an integration test against the test project.** As written, it targets the production Supabase hostname. A GET could read production data; a POST could attempt to modify production `app_storage`. No such request was made during this inspection.
+
+Likewise, do not assume that changing only the hostname is sufficient: the current handler lacks verified identity, server-side role/site authorization, and a safe test-project access design. The test project's RLS/policy state also means its API behavior must be designed and validated before live requests are attempted.
+
+### Required design before a live test
+1. Introduce an explicit, server-only environment configuration for the Supabase project URL and key; fail closed when absent. Never commit secrets or expose a service-role key to the browser.
+2. Add a test-only guard that verifies the configured project identity is exactly the approved test project before any upstream request can be sent.
+3. Inject/mock the upstream transport in unit tests and add a hard assertion that no test path can resolve to the production hostname.
+4. Implement verified Auth identity and trusted principal resolution, then server-side six-role/action/site authorization before data access.
+5. Decide how test identities access the test database without copying production identities or weakening test RLS.
+6. Use a separate synthetic namespace/dataset for write tests. Do not write to the restored production-derived collections or run broad cleanup.
+7. Add failure-injection, concurrent-write, read-back, and attachment round-trip tests before considering any operational cutover.
+
+### Explicit non-actions
+- No Netlify function invocation, HTTP request, or API probing.
+- No production or test database write.
+- No application source, test, environment variable, Netlify setting, RLS policy, GRANT/REVOKE, Auth account, merge, or deployment change.
+
+### Evidence
+- Static read of `maintenance-site/netlify/functions/data.js` (branch source blob `7d9b6ef6a78df337a7dee8bcc4229bd19fb2787b`).
+- Static read of `maintenance-site/test/data-function.test.js` (branch source blob `2eb06fdfed6630a7d031d37e43a484d0e4594304`).
+- Static read of `maintenance-site/netlify/functions/lib/auth-boundary.js` and `authorization-policy.js`, both explicitly design-stage and not wired to the live handler.
+- Read-only test-project RLS/policy/grant metadata inspection recorded in section 45.
+
+**Next gate:** design and review an isolated, test-project-only API configuration and synthetic-data test harness. Do not use the current production-coupled handler for live integration testing.
