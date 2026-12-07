@@ -79,3 +79,44 @@ A follow-up read-only catalog query expanded table ACL entries using `aclexplode
 No grant option was observed for these entries. The ACL expansion query filtered for `PUBLIC`, `anon`, `authenticated`, and `service_role`; the returned rows showed direct `anon` and `authenticated` grants, not a separate `PUBLIC` grant. This does not reduce the severity of the direct role grants.
 
 No privileges were changed.
+
+## Addendum — sequences, function EXECUTE, and default privileges
+
+A further read-only catalog pass examined sequence ACLs, routine ACLs, schema USAGE, and per-owner default ACLs.
+
+### Sequences
+
+There are 12 sequences in `public`. Both `anon` and `authenticated` have `USAGE`, `SELECT`, and `UPDATE` on all 12. No grant option was observed. This is an additional privilege-surface concern; sequence privileges are separate from table privileges and do not by themselves grant table-row access.
+
+### Security-definer routine
+
+The only `SECURITY DEFINER` routine found in `public` is `public.rls_auto_enable()`:
+- owner: `postgres`
+- `search_path=pg_catalog`
+- EXECUTE is granted to `PUBLIC`, `anon`, `authenticated`, and `service_role`
+- no grant option observed
+
+This routine is the previously identified event-trigger function registered on `ddl_command_end`; it is not an ordinary application RPC in the inspected configuration. No direct invocation was attempted. The broad EXECUTE ACL should be reviewed and narrowed only after understanding event-trigger ownership and PostgreSQL/Supabase operational requirements. The ACL finding is not evidence that arbitrary callers can invoke the event-trigger function as a normal RPC.
+
+### Default privileges for future objects
+
+Read-only `pg_default_acl` inspection found schema-specific defaults in `public` for two object owners: `postgres` and `supabase_admin`. For both owners, the defaults include:
+- tables (`r`): broad DML and structural privileges for `anon`, `authenticated`, and `service_role`, including DELETE/TRUNCATE/MAINTAIN
+- sequences (`S`): SELECT/UPDATE/USAGE for those roles
+- functions (`f`): EXECUTE for those roles
+
+These defaults apply to future objects created by the corresponding owner in the specified schema, subject to PostgreSQL default-privilege semantics. They do not retroactively change existing objects. This means a remediation that only revokes current table grants can regress when new objects are created unless the default ACL configuration is also addressed. Do not change defaults blindly; first identify migration/object ownership and Supabase-managed expectations.
+
+### Schema USAGE
+
+The inspected roles have USAGE on `public`, `auth`, `storage`, and `graphql_public`. Schema USAGE alone is not equivalent to access to every object; object-level ACLs and RLS still govern access.
+
+### Risk and next steps
+
+- **Confirmed:** 12 public sequences grant anon/authenticated USAGE, SELECT, UPDATE.
+- **Confirmed:** `rls_auto_enable()` is SECURITY DEFINER and EXECUTE is granted to PUBLIC/anon/authenticated/service_role; event-trigger context remains important.
+- **Confirmed:** schema-specific default ACLs for postgres and supabase_admin broadly grant privileges on future tables, sequences, and functions.
+- **Not established:** external exploitation or arbitrary direct invocation of the event-trigger function.
+- **Required remediation scope:** current table grants, sequence grants, function EXECUTE ACLs, schema USAGE review, and default privileges must be treated as separate workstreams with ownership-aware testing.
+
+No SQL writes, ACL changes, function calls, migrations, or production changes were made.
