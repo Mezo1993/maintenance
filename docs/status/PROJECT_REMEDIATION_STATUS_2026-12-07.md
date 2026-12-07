@@ -402,3 +402,6 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Current `app.js` remains a 314,841-character minified artifact. Current CI (Node 24) only syntax-checks the bundle and runs isolated Node tests; it does not compile the frontend, run browser regressions, or deploy.
 - No reproducible frontend build chain or live Netlify deploy provenance established. Detailed report: `docs/audits/2026-12-07/HISTORICAL_FRONTEND_SOURCE_AND_CI_BUILD_PROVENANCE_REVIEW_2026-12-07.md`.
 - Documentation-only update. No application code, data, SQL, Auth, permissions, Netlify settings, deployment, merge, or PR status changes. PR #1 remains Draft.
+
+
+- Further mapped historical JSX modules (login, dashboard, tables, edit/invoice/catalog/predictive/report components). Confirmed legacy full-data ImportPanel writes collections sequentially through the old save helper; a mid-import failure may leave partial changes. No restoration attempted; replacement requires preview, validation, concurrency/version control, audit logging and synthetic rollback tests.
