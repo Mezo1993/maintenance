@@ -621,3 +621,13 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Corrective details: `docs/audits/2026-12-07/PRODUCTION_TABLE_GRANTS_AND_ANON_WRITE_PRIVILEGE_REVALIDATION_2026-12-07.md`.
 
 - Ownership mapping confirmed all 14 public tables and 12 sequences are owned by `postgres`; the public SECURITY DEFINER routine is also owned by `postgres`. Customer `postgres` default ACLs are therefore relevant to future postgres-owned objects; `supabase_admin` defaults remain platform-managed. No ACL changes.
+
+## Correlated Netlify/Supabase anonymous access path — 2026-12-07
+
+- Current browser bundle GET/POST requests to `/.netlify/functions/data` omit Authorization. Netlify function forwards to `/rest/v1/app_storage` with only the publishable apikey; no employee JWT is forwarded or verified.
+- The function's allowlist includes `users` and all legacy collections plus image keys, returns complete stored arrays, and allows wildcard CORS. It has no role/site/record authorization.
+- Production RLS is disabled on 14/14 public tables and `anon` has broad DML/TRUNCATE privileges. Together, current source and DB state establish a serious anonymous access path to allowlisted legacy collections. No live request/exploit was attempted; deployed Netlify artifact identity remains unverified.
+- Legacy user records contain a credential-related field; no credential values were read, and plaintext/hash status is not established.
+- Do not immediately revoke anon grants or enable RLS: the current application depends on this path. First validate an authenticated backward-compatible server boundary in isolation, then require recovery proof, rollback, and explicit production approval.
+- Full report: `docs/audits/2026-12-07/PRODUCTION_TABLE_GRANTS_AND_ANON_WRITE_PRIVILEGE_REVALIDATION_2026-12-07.md`.
+- No production requests, SQL writes, ACL/RLS/Auth changes, Netlify settings, deployment, or merge.
