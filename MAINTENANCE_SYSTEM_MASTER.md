@@ -316,3 +316,10 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - This proves the associated Netlify deploy was canceled, not successfully deployed. It does not establish the cancellation reason or production-vs-preview context.
 - Netlify deploy details/logs could not be opened using available access; no Netlify connector is connected. Do not retry deploy before reviewing its cancellation reason.
 - Detailed evidence: `docs/audits/2026-12-07/DEPLOYMENT_BOUNDARY_AND_PRODUCTION_API_ACTIVITY_REVALIDATION_2026-12-07.md`.
+
+## 23. Proposed six-role permission matrix (owner review required)
+
+- Added `docs/architecture/2026-12-07/PROPOSED_SIX_ROLE_PERMISSION_MATRIX_FOR_OWNER_REVIEW_2026-12-07.md`.
+- It defines conservative role boundaries and proposed resource/action permissions for the six approved roles, plus mandatory company/branch/site scope, attachment/export/audit controls, and separation-of-duties principles.
+- This is a proposal only, not an approved permission baseline. Explicit business decisions remain open for financial approvals, work-order closure, stock movements, site scope, exports, and emergency access.
+- No legacy role labels or ambiguous site values were mapped. No production role/site membership, API, RLS, grant, Auth, SQL, or deployment changes.
