@@ -200,3 +200,12 @@ Fresh read-only production catalog query reconfirmed 14 public tables with RLS d
 ## 17. Frontend entrypoint/deployment provenance revalidation (2026-12-07)
 
 Added `docs/audits/2026-12-07/FRONTEND_ENTRYPOINT_AND_DEPLOYMENT_PROVENANCE_REVALIDATION_2026-12-07.md`. Reconfirmed the Arabic RTL entrypoint loads one minified `app.js?v=1793099656692`, includes inline CSS and inline error-handler JavaScript, and current `_headers` has no CSP. The site directory still lacks frontend source, package manifest, lockfile, source map, and build configuration. Netlify base directory, production branch, build command, deploy contexts, and deployed commit/artifact remain unverified; repository `netlify.toml` alone does not prove live settings. No settings, secrets, source runtime, or deployment changed.
+
+
+## 18. Historical frontend source and CI/build provenance (2026-12-07)
+
+Inspected historical commit `f381a7b31eaf3d3bc1c5af490023186ecb11f9e8`: the historical 119,476-character `maintenance-site/index.html` embeds JSX with React/ReactDOM 18.2.0 UMD and Babel Standalone 7.24.7. It contains the legacy `ImportPanel` and a hard-coded fallback credential marker absent from the current 314,841-character minified `app.js` (blob SHA `72a7cabe725e9f655039fb8e670748b1e2c273a8`). The historical `maintenance-site/app.js` path does not exist at that commit; the old app was embedded in HTML. This source is a recovery candidate only, not a safe replacement.
+
+The current GitHub Actions workflow uses Node 24, syntax-checks the shipped bundle, and runs isolated Node tests. It does not compile the frontend, install pinned frontend dependencies, run browser regressions, produce a deployment artifact, or deploy. No reproducible frontend build chain has been established. Detailed evidence and safe next gates: `docs/audits/2026-12-07/HISTORICAL_FRONTEND_SOURCE_AND_CI_BUILD_PROVENANCE_REVIEW_2026-12-07.md`.
+
+No app code, production/test data, SQL, Auth, roles, memberships, RLS/grants, Netlify settings, deploy, merge, or PR state changed. PR #1 remains open/Draft.
