@@ -17,7 +17,12 @@ In `maintenance-site/test/equipment-transfer-policy.test.js`:
 
 ## Verification
 
-CI run `47760204860` is pending at the time this document was authored; results will be appended after completion. No test success is claimed in this report yet.
+GitHub Actions run `47760204860` completed successfully:
+- **139 passed, 0 failed, 0 skipped**
+- Browser bundle syntax check passed.
+- Full isolated command: `node --test maintenance-site/test/*.test.js`.
+
+This validates the pure lifecycle helper and the repository's isolated Node test suite only; it is not live handler or database transaction evidence.
 
 ## Scope and safety
 
