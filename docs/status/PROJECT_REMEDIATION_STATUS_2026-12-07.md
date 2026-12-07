@@ -251,3 +251,12 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Detailed evidence: `docs/audits/2026-12-07/TRANSFER_LIFECYCLE_REVALIDATION_AND_EVIDENCE_HARDENING_2026-12-07.md`.
 - Helper remains disconnected from the live Netlify handler. The pure function does not provide database transactions, CAS, durable idempotency, or trusted identity.
 - No production records, SQL, schema, Auth, roles, memberships, RLS, grants, Netlify configuration, merge, or deployment changed. PR #1 remains Draft.
+
+
+### Transfer lifecycle role-boundary review (2026-12-07)
+- Confirmed helper-level policy gap: request, source handover, and destination receipt currently accept any recognized role with the corresponding site membership; only final approval is restricted to maintenance manager.
+- Completion requires the same actor as the accepted receipt, but does not independently restrict that actor's role.
+- Recorded a recommended six-role transfer responsibility matrix and narrow action vocabulary in `docs/audits/2026-12-07/TRANSFER_LIFECYCLE_ROLE_BOUNDARY_REVIEW_2026-12-07.md`.
+- The proposed role matrix remains a business-process recommendation; no role permissions or user assignments were changed.
+- Handler integration must load trusted persisted transfer/asset state and server-side memberships, not accept client-supplied event history.
+- No production data, SQL, Auth, roles, memberships, RLS, grants, Netlify, merge, or deployment changes. PR #1 remains Draft.
