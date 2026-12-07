@@ -63,7 +63,7 @@ These are source findings, not proof that a particular user has exploited the en
 - Workflow command: `node --test maintenance-site/test/*.test.js`.
 - Workflow also runs `node --check maintenance-site/app.js`.
 
-The two inspected files contain 28 declared test cases in total. This is not a count of the complete workflow suite: the workflow glob also runs any other `maintenance-site/test/*.test.js` files, which were not all inventoried in this focused review. The 28-case count is not a claim that all 28 have passed in a fresh run. Existing historical CI results must be interpreted against the exact commit and test files they executed.
+A full source inventory of all 12 `maintenance-site/test/*.test.js` files finds 142 declared `test(...)` cases: 14 in `data-function.test.js`, 14 in `auth-boundary.test.js`, and 114 across the other ten files. This is a static declaration count, not a fresh execution result or proof that all 142 tests pass. The workflow command includes all these files; historical CI results must be interpreted against the exact commit and test files they executed.
 
 ## Required test coverage before handler integration can be considered ready
 
