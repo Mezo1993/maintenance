@@ -11,8 +11,8 @@ The application remains a live production system. Work in this update was limite
 - PR: https://github.com/Mezo1993/maintenance/pull/1
 - State: open, Draft, not merged.
 - Branch: `maintenance/security-remediation-2026-12-06`
-- Latest verified branch head during this update: `151f47fa947d751e741dfde8567ae5b01e4e1cb2`
-- Latest code-bearing test run: https://github.com/Mezo1993/maintenance/actions/runs/47694948364 — success.
+- Latest verified branch head after frontend source-recovery documentation: `163a280c5bd9a72dc169026eaa65f05215fc9b94`
+- Latest code-bearing test run: https://github.com/Mezo1993/maintenance/actions/runs/47751058780 — success on code commit `d6fe0a45b7ee2b3340b1995ef56baa0d605a6409` (includes `node --check maintenance-site/app.js` and isolated Node tests). Commits after that code head, including the frontend source-recovery report commits, are documentation-only; no functional test run is expected for those documentation-only changes.
 - The commits after the tested code head are documentation-only; no new code tests were triggered for those docs-only commits.
 - The branch comparison from tested code head showed five added audit reports only.
 
@@ -69,3 +69,12 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Design atomic app_storage writes and image handling; do not connect pure helpers until a real transactional backend is available.
 - Verify Netlify deployment state through the owner's Netlify dashboard before asserting the main-branch markdown commit had no deploy effect.
 - Keep PR #1 in Draft and do not merge/deploy until all release blockers are resolved and explicit approval is given.
+
+
+### Frontend source recovery and feature trace (2026-12-07)
+- Added `docs/audits/2026-12-07/FRONTEND_SOURCE_RECOVERY_REVALIDATION_2026-12-07.md`.
+- Confirmed readable historical source at `f381a7b`, but it is not a safe drop-in replacement: it predates the current React 19 bundle, contains an old hard-coded `admin123` fallback, and is not proven equivalent to the current shipped app.
+- Current and remediation branch checks found no adjacent source map or repository build manifest/config. Exact source revision/build command and exact deployed Netlify commit remain unverified.
+- Static feature trace found the historical full-data JSON ImportPanel prompt/action absent from the current remediation bundle, while equipment-file import/merge and full-data export markers remain. Do not restore the old importer as-is; its write behavior requires a safe restore design.
+- The remediation branch bundle does not contain the old fallback password literal, but this does not resolve the unauthenticated legacy login/data API risks. Six-role server-side authorization remains disconnected from the live API.
+- No app source, production database, user, permission, Netlify setting, merge, or deployment was changed during this source-recovery audit.
