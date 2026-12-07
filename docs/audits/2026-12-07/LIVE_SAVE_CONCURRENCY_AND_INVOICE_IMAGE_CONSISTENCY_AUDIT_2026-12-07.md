@@ -27,7 +27,7 @@ This is a useful defensive check, but it is not an atomic compare-and-swap:
 3. The later upsert can overwrite the earlier update.
 4. The check and write are separate HTTP requests, leaving a time-of-check/time-of-use race.
 
-The server does not receive an expected version/hash and does not compare-and-write atomically.
+The server does not receive an expected version/hash and does not compare-and-write atomically. The Netlify handler generates its own `updated_at` timestamp when it processes the POST, but that timestamp is informational: the browser does not submit a previously observed value as a precondition and the handler does not use it to reject stale writes.
 
 ## 2. Save verification is weaker than its message implies
 
