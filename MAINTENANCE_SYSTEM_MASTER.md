@@ -237,3 +237,8 @@ Added `docs/testing/2026-12-07/API_AUTHENTICATION_AUTHORIZATION_CONTRACT_TEST_SP
 ## 22. Current API handler/auth helper source revalidation (2026-12-07)
 
 Added `docs/audits/2026-12-07/CURRENT_API_HANDLER_AUTH_HELPER_SOURCE_REVALIDATION_2026-12-07.md` after re-fetching the current branch files. Confirmed again that `data.js` has no bearer verification or role/site/record authorization integration, accepts collection GET/array POST, uses wildcard CORS, and does not allow Authorization in CORS headers. The auth helper and authorization policy remain design-stage modules not wired into the handler; helper tests use injected mocks and do not establish live Supabase/Netlify enforcement. Repository `netlify.toml` does not establish live Netlify settings or deployed artifact. No runtime, SQL, Auth, data, permission, Netlify, deployment, or PR state changed.
+
+
+## 23. Legacy data compatibility and controlled storage transition (2026-12-07)
+
+Added `docs/architecture/2026-12-07/LEGACY_DATA_COMPATIBILITY_AND_CONTROLLED_STORAGE_TRANSITION_2026-12-07.md`. It recommends preserving all 12 `app_storage` keys and stable legacy IDs through the first authentication rollout, then using an expand/prove/contract approach with isolated compatibility adapters, synthetic parity/failure tests, server-side transactional commands, explicit concurrency/idempotency, and live-write reconciliation. It rejects naive dual-write and stale full-backup restore. Long-term canonical storage (legacy JSON, normalized relational, or hybrid) remains undecided. No production migration, schema, data, Auth, permission, dual-read/write, backfill, cutover, or deployment occurred.
