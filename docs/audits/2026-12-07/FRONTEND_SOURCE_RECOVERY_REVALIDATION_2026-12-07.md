@@ -54,6 +54,16 @@ A focused static trace was performed for the historical `ImportPanel`, `MergeEqu
 
 **Recommendation:** preserve this as a documented functional gap. If a user-facing restore/import feature is required, design a separate controlled restore workflow with preview, schema/version validation, explicit conflict handling, idempotency, audit trail, and safe handling of images; test only against a disposable isolated fixture. Never use it to overwrite live collections wholesale.
 
+## Current remediation-branch bundle cross-check
+
+A second focused marker comparison was run against the current remediation-branch bundle (blob SHA `72a7cabe725e9f655039fb8e670748b1e2c273a8`, 314,841 raw characters; Unicode-decoded text approximately 273,386 characters), not only against `main`.
+
+- The remediation-branch bundle does not contain the literal fallback password `admin123`; the default-branch bundle inspected for historical comparison still does. This is consistent with the already-recorded remediation that removed the hardcoded fallback administrator from the branch bundle. It does not prove authentication is secure; the legacy client-side user/password model and unauthenticated data loading remain separate risks.
+- The remediation-branch bundle still contains the full-data export marker and the equipment-file merge/import markers, but not the historical full-data-import prompt “استيراد الآن”. This supports the full-data importer gap noted above.
+- The six-role approved design is not implemented in the bundle: the literal “مشرف الصيانة” was absent from both the historical source and the remediation bundle, and prior static role mapping inspection found only the five legacy role labels. The pure six-role authorization helper remains separate and is not wired to the browser bundle or live data API.
+
+The historical source itself contains the old `admin123` fallback, so it is demonstrably unsafe to restore wholesale even aside from its age and unverified equivalence.
+
 ## Decision — do not restore or replace source yet
 
 Do not copy the historical HTML over the current shell, do not replace `app.js`, and do not hand-edit the minified bundle. A replacement could remove later UI functionality, alter data workflows, or disrupt the live system.
