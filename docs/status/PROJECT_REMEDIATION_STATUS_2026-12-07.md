@@ -312,3 +312,7 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Reviewed remediation-branch `app.js`: login compares entered username/password directly against the client-loaded users collection. Reviewed Netlify handler returns collection GET without visible bearer-token/principal verification. Deployed artifact identity was not independently verified byte-for-byte.
 - Added `docs/audits/2026-12-07/PRODUCTION_CREDENTIAL_EXPOSURE_AND_CLIENT_AUTH_AUDIT_2026-12-07.md`. This is a critical exposure requiring urgent controlled remediation and owner approval before any production containment or account migration.
 - No password values/hashes retrieved or disclosed; no password resets, Auth changes, SQL writes, RLS/grant changes, schema/migrations, Netlify changes, merge, or deployment performed.
+
+
+- Fresh Supabase Security Issues check confirms 14 public tables with RLS disabled (critical), including `app_storage`, `users`, roles, sites, equipment, work orders, and transfers; it also reports one anon-executable and one authenticated-executable SECURITY DEFINER warning for `public.rls_auto_enable()`. The function was not invoked.
+- The credential-exposure report now includes this current advisor evidence. Do not blanket-enable RLS or revoke grants as an emergency shortcut; that could break the live application.
