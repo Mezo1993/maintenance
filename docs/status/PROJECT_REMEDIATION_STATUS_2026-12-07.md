@@ -352,3 +352,13 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Root-level `MAINTENANCE_SYSTEM_MASTER.md` was not present on the working branch (GitHub contents lookup returned 404); created a new central master reference at the repository root and verified its creation commit.
 - No actual email addresses were collected or committed. No test or production Auth users, policies, grants, SQL writes, migrations, roles, memberships, Netlify settings, merge, or deployment were changed.
 - PR #1 remains open and Draft. The master reference is documentation/navigation, not a security certification; production remains NOT READY for auth cutover.
+
+
+### Separate owner-account identity isolation tests (2026-12-07)
+- Added two synthetic tests to `maintenance-site/test/auth-boundary.test.js`:
+  - the System Administrator and Maintenance Engineer accounts resolve from distinct Auth subjects to distinct existing application user IDs and separate roles/site scopes, even when request bodies attempt to forge the other account's fields;
+  - an Auth subject cannot inherit the other account's principal mapping.
+- GitHub Actions run `47763732557` completed successfully on commit `9eba8e2ccb4b0ab7556f7db1bdc0d7c1b8a48194`: **142 passed, 0 failed, 0 skipped**; browser bundle syntax check passed.
+- This is isolated unit testing of the design-stage auth-boundary helper using mocked token verification and principal resolution. It does not create Auth users, prove live Supabase integration, or connect the helper to the live Netlify handler.
+- Updated `MAINTENANCE_SYSTEM_MASTER.md` with this tested-code boundary.
+- No production/test database writes, Auth identities, email mappings, roles, memberships, RLS/grants, Netlify settings, merge, or deployment were changed. PR #1 remains Draft.
