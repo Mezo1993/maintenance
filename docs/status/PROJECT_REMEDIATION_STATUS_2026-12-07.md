@@ -173,3 +173,13 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - The report contains no raw record identifiers, site names/IDs, user identifiers, business descriptions, or image data. It proposes no actual record mappings.
 - Review-only documentation. No production query or mutation was performed in this step; no record, schema, RLS/grant, Auth, membership, Netlify, merge, or deployment change was made.
 - All unresolved records remain unresolved pending fresh validation, trusted evidence, independent approval, and explicit authorization for any exact production change.
+
+
+### Site reconciliation guard and expanded CI suite (2026-12-07)
+- Added pure review gate `maintenance-site/netlify/functions/lib/site-reconciliation.js` and 8 focused tests in `maintenance-site/test/site-reconciliation.test.js`.
+- The gate requires an exact canonical site ID, verified evidence, distinct reviewer/approver identifiers, unchanged source snapshot, and explicit approval. It only returns approval for a separate execution review; it cannot write production or authenticate reviewers.
+- CI run `47756860300` succeeded on commit `9ca5e00b041b2c56c1d7c2af38dbd10ce540251d`: **132 tests passed, 0 failed, 0 skipped**; shipped browser bundle syntax check passed.
+- Added `docs/audits/2026-12-07/SITE_RECONCILIATION_GUARD_TESTS_2026-12-07.md` with the evidence and limitations.
+- Added review-only reconciliation process in `docs/audits/2026-12-07/PRODUCTION_SITE_RECONCILIATION_REVIEW_PLAN_2026-12-07.md`; no raw production identifiers or proposed mappings are committed.
+- The helper remains disconnected from the live API; its boolean evidence/identity inputs must be supplied by trusted systems. These unit tests do not establish production authorization.
+- No production reads/writes were performed in the helper/test change; no data, schema, RLS, grants, Auth users, memberships, Netlify settings, merge, or deployment changed. PR #1 remains Draft.
