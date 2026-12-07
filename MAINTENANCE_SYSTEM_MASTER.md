@@ -190,3 +190,8 @@ Fresh read-only Supabase checks: production and test projects both ACTIVE_HEALTH
 
 
 Additional frontend integration blocker: bundle API calls to `/.netlify/functions/data` contain no Authorization header; POST sends only Content-Type. Function directory has no login/auth function. The site directory listing contains a compiled/minified app.js but no readable frontend source tree, package manifest, or lockfile. Source recovery and reproducible build verification are required before a safe UI migration; do not hand-edit the minified bundle. The current _headers file has no CSP; policy must be derived/tested rather than added blindly. Details in the auth integration boundary review.
+
+
+## 16. Production RLS/privilege revalidation (2026-12-07)
+
+Fresh read-only production catalog query reconfirmed 14 public tables with RLS disabled, 0 with RLS enabled, SELECT privilege for both `anon` and `authenticated` on all 14, and 0 public RLS policies. Current Supabase Security Advisor completed with 14 critical RLS-disabled findings and two warnings for executable `SECURITY DEFINER` function `public.rls_auto_enable()` (anon and authenticated). The function was not invoked. No production rows were queried in the aggregate check and no writes/privilege changes were made. Full report: `docs/audits/2026-12-07/PRODUCTION_RLS_PRIVILEGE_REVALIDATION_2026-12-07.md`.
