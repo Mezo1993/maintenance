@@ -425,3 +425,14 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - PR #1 remains open Draft and GitHub reports `mergeable=false`. Exact merge conflict calculation was not forced or experimentally resolved; no rebase, cherry-pick, merge, force-push, or deploy occurred.
 - Future reconciliation must preserve all unique facts from main and PR branch, then re-run CI on the final candidate.
 - No runtime files were changed by the three main-side commits inspected; they touched only the master, project-status, and event-trigger audit markdown files.
+
+
+## 33. Authentication migration continuity and legacy login dependency review (2026-12-07)
+
+- Added `docs/audits/2026-12-07/AUTHENTICATION_MIGRATION_CONTINUITY_AND_LEGACY_LOGIN_REVIEW_2026-12-07.md`.
+- Re-read the current compiled browser bundle, data handler, auth-boundary helper, auth helper tests, and controlled migration plan.
+- Confirmed login still compares username/password against the browser-loaded `users` collection; app startup fetches all 12 operational collections before login; and user management's field definition includes a password field.
+- Confirmed current generic API returns whole collections, browser requests omit Authorization, and the auth-boundary helper remains unconnected. Helper tests use mocks and do not prove Supabase Auth or live handler integration.
+- Migration continuity blockers: do not restrict `users` reads or legacy API access before a tested server-side username resolver, verified Auth session path, protected API, and post-login-only data loading are deployed in a controlled pilot. Remove credential fields from all general response/edit paths, not only exports.
+- No verified session lifecycle, refresh, revocation, logout, or expiry integration was found in the inspected source path. This is a source-review finding, not a claim about external browser state or the deployed artifact.
+- Documentation-only. No credentials/email addresses read, no runtime/DB/Auth/RLS/grant/role/site/Netlify changes, no merge or deployment.
