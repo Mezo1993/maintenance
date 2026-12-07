@@ -126,3 +126,16 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Added `docs/audits/2026-12-07/NETLIFY_COLLECTION_API_AUTHORIZATION_INTEGRATION_DESIGN_2026-12-07.md` with the required trusted-auth contract, record-level site/assignment checks, staged frontend compatibility plan, and future synthetic integration acceptance matrix.
 - Design only. No handler, browser runtime, production database, Auth account, role, site membership, Netlify setting, merge, or deployment changed.
 - PR #1 remains open and Draft. The helper remains disconnected until verified Auth mapping, site reconciliation, record resolvers, and isolated transactional tests exist.
+
+
+### Collection-to-site resolution inventory (2026-12-07)
+- Static source review mapped all 12 loaded collections to their current client-side site relationship.
+- Direct-site collections: equipment, accessories, users, and sites catalogue (global reference); invoices have a header `site_id` plus optional default equipment and per-line equipment references.
+- Equipment-derived collections: workorders, pmplans, purchaserequests, spareparts, and readings use linked equipment site first, then record `site_id`. Conflicting site values are not rejected by the current client resolver and require explicit server-side conflict handling.
+- Transfers can match either source or destination site, or linked equipment/accessory site in the client filter. Future transition authorization must separately check source/destination membership and persisted asset location.
+- Activity log has no reliable site relationship in the current view and must remain restricted global audit data until event-to-resource relationships are established.
+- Confirmed client startup fetches all 12 full collections before view-level filtering. These filters are not a confidentiality boundary.
+- Confirmed legacy client all-site bypass at rank 3+ includes maintenance manager, which conflicts with the approved site-membership policy. Existing role audit already records the legacy role map issue; no runtime change made.
+- Added `docs/audits/2026-12-07/COLLECTION_SITE_RESOLUTION_INVENTORY_2026-12-07.md`.
+- This is static-source evidence only. No fresh production record-content query was performed; unresolved/missing/conflicting relationship counts still require a metadata-only read-only audit.
+- No production data/schema/RLS/grants/Auth/site membership/Netlify configuration changed. PR #1 remains Draft; no merge or deployment.
