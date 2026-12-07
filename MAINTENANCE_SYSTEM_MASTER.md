@@ -343,3 +343,12 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - In-place restore causes downtime and an older restore point can lose later writes; no restore, plan upgrade, PITR, clone, or backup operation was initiated.
 - Backup/recovery remains a critical unresolved release gate pending verification of encrypted off-site DB + Storage exports and an isolated restore rehearsal.
 - Detailed report: `docs/audits/2026-12-07/PRODUCTION_BACKUP_AND_RECOVERY_READINESS_REVIEW_2026-12-07.md`.
+
+## 26. Production Auth and Storage aggregate revalidation (2026-12-07)
+
+- Read-only aggregate counts: `auth.users=0`, `storage.buckets=0`, `storage.objects=0`.
+- Earlier verified legacy `app_storage` contains 9 application user records. They are not Supabase Auth identities; do not infer account loss or auto-migrate them.
+- No Supabase Storage buckets or objects currently appear in production. The app's image-key references must be traced to their actual deployed storage mechanism before a file-backup plan is defined.
+- This is consistent with the legacy browser-side login design found in source, but does not prove the exact deployed artifact.
+- Detailed report: `docs/audits/2026-12-07/PRODUCTION_AUTH_AND_STORAGE_RECOVERY_INVENTORY_2026-12-07.md`.
+- No Auth, Storage, application data, schema, or deployment changes.
