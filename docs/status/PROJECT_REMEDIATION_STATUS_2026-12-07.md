@@ -153,3 +153,14 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Activity log: 109/109 have no site/resource relationship in inspected fields; keep restricted global until a trusted event-resource model exists.
 - Added `docs/audits/2026-12-07/PRODUCTION_COLLECTION_SITE_METADATA_REVALIDATION_2026-12-07.md`. Corrected invoice relationship description in the static inventory.
 - No production data, schema, RLS, grants, Auth users, site memberships, Netlify settings, merge, or deployment changed. PR #1 remains Draft.
+
+
+### Collection site-resolution reference helper and CI (2026-12-07)
+- Added pure design-stage `maintenance-site/netlify/functions/lib/site-resolution.js` and `maintenance-site/test/site-resolution.test.js`.
+- Resolver supports direct site, equipment-derived site, invoice header plus equipment_ids validation, two-site transfers, global-restricted resources, and fail-closed unresolved/conflict outcomes.
+- Added tests for missing/dangling links, cross-site conflicts, invoice equipment mismatches, transfer endpoints, exact canonical IDs, and restricted global collections.
+- GitHub Actions run `47756171151` succeeded; **124 tests passed, 0 failed**; browser bundle syntax check passed.
+- Added `docs/audits/2026-12-07/COLLECTION_SITE_RESOLUTION_REFERENCE_TESTS_2026-12-07.md`.
+- Helper is pure and disconnected from the live Netlify handler. It does not establish production Auth, RLS, API authorization, or trusted relationship-map loading.
+- Production unresolved classifications remain as documented in `PRODUCTION_COLLECTION_SITE_METADATA_REVALIDATION_2026-12-07.md`.
+- No production changes, merge, or deployment. PR #1 remains Draft.
