@@ -458,3 +458,13 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Identified the need for a lossless adapter between legacy record field variants and helper input contracts; unresolved historical site ownership must not be auto-mapped.
 - Decision: do not connect helpers directly to whole-array collection GET/POST. Require trusted loaders, narrow commands, transaction/CAS/idempotency, actual handler integration tests, and synthetic browser/API parity first.
 - Documentation only; no tests or runtime/database/Auth/permission/Netlify/deployment changes.
+
+
+### Frontend source recovery and build provenance (2026-12-07)
+- Added `docs/audits/2026-12-07/FRONTEND_SOURCE_RECOVERY_AND_REPRODUCIBLE_BUILD_REVIEW_2026-12-07.md`.
+- Revalidated current `index.html`, `app.js`, `netlify.toml`, `_headers`, and CI workflow blob versions.
+- Confirmed current browser artifact is minified (~314,841 chars); no source map/sourceURL markers, readable source tree, package manifest/lockfile, or bundler config was found in the inspected frontend directory.
+- CI checks shipped bundle syntax and isolated Node tests; it does not compile the frontend or establish artifact reproducibility.
+- Historical JSX revision is not proven to be the source of the current React 19.2.8 bundle. Do not restore it or edit the minified bundle as a primary development strategy.
+- Decision: recover original source/build provenance or reconstruct a documented source tree and prove behavior parity before UI/auth changes. Static marker scan limitations are recorded.
+- Documentation only; no source/build/dependency/CI/Netlify/deployment/runtime/production changes.
