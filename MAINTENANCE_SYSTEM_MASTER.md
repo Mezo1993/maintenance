@@ -177,3 +177,6 @@ Required next design stages:
 Detailed report: `docs/audits/2026-12-07/AUTHENTICATION_INTEGRATION_BOUNDARY_REVIEW_2026-12-07.md`.
 
 **Status remains blocked:** no source-of-truth mailbox mapping process, selected trusted mapping store/schema, deployed Netlify artifact verification, or isolated end-to-end Auth/API harness is established. No implementation or production changes were made in this review.
+
+
+The current branch browser bundle was re-read at blob SHA `72a7cabe725e9f655039fb8e670748b1e2c273a8`: startup requests all 12 core collections concurrently before login, and login compares submitted username/password against the client-loaded users array. This is confirmed in the branch source bundle, not yet independently matched to the deployed Netlify artifact. See `docs/audits/2026-12-07/AUTHENTICATION_INTEGRATION_BOUNDARY_REVIEW_2026-12-07.md`.
