@@ -560,3 +560,13 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - It is not approved for implementation. Business decisions about company-wide scope, financial thresholds, work-order closure, stock movement, exports, and emergency access remain unresolved.
 - Existing legacy role labels and ambiguous site assignments remain unchanged and unmapped.
 - Documentation only; no production permissions or data changed.
+
+## Supabase advisor revalidation
+
+- Fresh Security Advisor: 14 public tables without RLS; two SECURITY DEFINER EXECUTE ACL warnings for `rls_auto_enable()`.
+- Catalog metadata confirms this is an event-trigger function registered on DDL events, not an ordinary business RPC. No invocation attempted; advisor warning is not proof of a working RPC exploit.
+- Fresh Performance Advisor: 18 foreign keys without covering indexes (INFO). No index changes made.
+- Production project ACTIVE_HEALTHY; no Supabase development branches on the production project.
+- Backup/PITR and restore rehearsal remain unverified. No backup or restore action initiated.
+- Detailed report: `docs/audits/2026-12-07/SUPABASE_SECURITY_PERFORMANCE_ADVISOR_REVALIDATION_2026-12-07.md`.
+- Read-only inspection/documentation only; no production changes.
