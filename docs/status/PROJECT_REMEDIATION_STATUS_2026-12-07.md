@@ -323,3 +323,6 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Documented the unresolved identity constraint: current accounts use username/password only, while Supabase password Auth uses email or phone identities. The owner must select a verified email, verified phone, or a separately reviewed server-side username-auth design. No synthetic identity aliases should be invented.
 - Plan preserves existing application `user_id` records and business relationships, maps verified Auth subjects server-side, enforces the six approved roles and site scopes, and retires legacy credential exposure only after staged compatibility and rollback tests.
 - Plan requires approval before production Auth, user, role, membership, SQL, RLS/grant, Netlify, or deployment changes.
+
+
+- Additional source confirmation: browser startup requests all 12 core collections concurrently before rendering the login screen; local credential comparison happens only after loading. Combined with the reviewed unauthenticated GET handler and production anon SELECT/RLS state, this indicates no server-side confidentiality boundary in the reviewed architecture. Actual deployed bundle and Data API exposure must still be verified read-only before asserting deployed exposure.
