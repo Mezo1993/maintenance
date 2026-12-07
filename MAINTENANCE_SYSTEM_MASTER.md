@@ -1,0 +1,200 @@
+# MAINTENANCE SYSTEM MASTER
+**Last reviewed:** 2026-12-07  
+**Repository:** `Mezo1993/maintenance`  
+**Working branch:** `maintenance/security-remediation-2026-12-06`  
+**Production status:** Live system — changes require controlled approval
+
+> This is the central navigation and decision register. It is not a claim that every page, table, deployed artifact, permission, or workflow has been exhaustively verified. Each fact below is tagged by evidence status and points to its detailed report.
+
+## 1. Governing safety rules
+
+- Preserve all existing and newly recorded business data, users, identifiers, relationships, files, and audit history.
+- Never drop/truncate/recreate production tables or bulk-delete records.
+- No production SQL writes, migrations, RLS/GRANT changes, Auth/user/role/site-membership changes, Netlify settings, merge, or deployment without separate explicit owner approval.
+- Verify a current restorable backup and rollback plan before sensitive changes.
+- Do not assume a prior inventory remains current; re-check mutable production facts immediately before a change.
+- Do not expose credentials, password verifiers, service-role keys, employee email mappings, or personal identifiers in source control or reports.
+- Distinguish confirmed source/database evidence from hypotheses and unverified deployed behavior.
+
+## 2. System architecture — confirmed at source-review level
+
+- Browser application: `maintenance-site/app.js` (compiled/minified React bundle in the reviewed branch).
+- Netlify collection function: `maintenance-site/netlify/functions/data.js`; a second copy exists at `maintenance-site/data.js`. Their repository copies were previously confirmed byte-identical at blob SHA `7d9b6ef6a78df337a7dee8bcc4229bd19fb2787b`.
+- Supabase production project: `ccypshhswmzsyevprzyt`.
+- Supabase isolated test project: `fjmjvehivjcodevqhihe`.
+- GitHub remediation branch: `maintenance/security-remediation-2026-12-06`.
+- PR #1: open, Draft, not merged at the latest checked snapshot. Do not treat its preview as production.
+- Exact deployed Netlify function/frontend commit and production site configuration remain unverified.
+
+## 3. Data model and live-data preservation
+
+The legacy production `public.app_storage` JSON collection model is still operationally significant. Read-only inventories have counted collections including users, sites, equipment, work orders, PM plans, purchase requests, transfers, spare parts, invoices, activity logs, accessories, readings, and separate invoice/parts image keys.
+
+A parallel normalized relational schema exists but is not a faithful populated replacement for the live legacy collections. A normalized-only migration would omit live operational data.
+
+Detailed evidence:
+- `docs/audits/2026-12-07/NORMALIZED_VS_LEGACY_LIVE_DATA_REVALIDATION_2026-12-07.md`
+- `docs/audits/2026-12-07/PRODUCTION_COLLECTION_SITE_METADATA_REVALIDATION_2026-12-07.md`
+- `docs/audits/2026-12-07/LIVE_SAVE_CONCURRENCY_AND_INVOICE_IMAGE_CONSISTENCY_AUDIT_2026-12-07.md`
+
+Unresolved site/resource relationships must remain unresolved until exact evidence and an approved review exist. Never infer site IDs from display names where duplicates or unmatched values exist.
+
+## 4. Approved role catalogue
+
+The six approved roles are exactly:
+1. مدير النظام
+2. مدير الصيانة
+3. مهندس الصيانة
+4. مشرف الصيانة
+5. الفني
+6. مسؤول الصيانة
+
+The production legacy role catalogue/user labels do not yet fully match this model. Do not rename roles, auto-map legacy aliases, or reassign users without owner approval.
+
+Evidence:
+- `docs/audits/2026-12-07/PRODUCTION_ROLE_CATALOGUE_AND_USER_ROLE_DRIFT_REVIEW_2026-12-07.md`
+- `docs/audits/2026-12-07/ROLE_POLICY_ACCEPTANCE_GAP_REVIEW_2026-12-07.md`
+
+## 5. Authentication decisions and constraints
+
+### Owner-confirmed identity decisions
+
+- Employees each have one individual account.
+- The owner has two distinct application accounts: مدير النظام and مهندس الصيانة.
+- The owner selected two separate company email addresses, one per account.
+- These are two independent Auth identities and two independent application accounts. They must not be merged or share permissions.
+- Keep username-based login UX if implemented through a private server-side username-to-verified-email resolver.
+- Each Auth subject must map server-side to exactly one existing application user ID. Keep current application user IDs stable.
+- Resolve role, active status, and site memberships from trusted server-side records, never request JSON or browser-controlled metadata.
+
+Decision records:
+- `docs/architecture/2026-12-07/VERIFIED_COMPANY_EMAIL_IDENTITY_BINDING_DECISION_2026-12-07.md`
+- `docs/architecture/2026-12-07/OWNER_TWO_ACCOUNT_SEPARATE_EMAIL_DECISION_2026-12-07.md`
+- `docs/architecture/2026-12-07/CONTROLLED_AUTHENTICATION_MIGRATION_PLAN_2026-12-07.md`
+
+Actual email addresses must not be committed to GitHub. No Auth users have been created or linked in production.
+
+## 6. Critical security findings — confirmed in inspected production metadata/source
+
+- Production public schema was reported with 14 tables lacking RLS and broad table privileges for anon/authenticated in the detailed audit.
+- Production app_storage user records have non-empty legacy password fields; values were not retrieved. Their exact encoding is not established.
+- The reviewed browser code compares username/password locally and loads core collections before showing login.
+- The reviewed Netlify data handler accepts whole-collection GET/POST and does not visibly verify bearer sessions, resolve a trusted actor, or enforce role/site/record-level authorization.
+- The handler uses wildcard CORS and lacks server-side expected-version/CAS and idempotency enforcement.
+- These are serious design/exposure findings. They do not prove a particular unauthorized read or successful exploitation. Deployed artifact identity and active Data API exposure require separate read-only verification.
+- Do not apply blanket RLS or revoke grants as a shortcut; this could interrupt the live app.
+
+Detailed reports:
+- `docs/audits/2026-12-07/PRODUCTION_CREDENTIAL_EXPOSURE_AND_CLIENT_AUTH_AUDIT_2026-12-07.md`
+- `docs/audits/2026-12-07/LIVE_COLLECTION_API_TRANSFER_INTEGRATION_BOUNDARY_REVIEW_2026-12-07.md`
+- `docs/audits/2026-12-07/PRODUCTION_RLS_AND_GRANTS_REVALIDATION_2026-12-07_0501UTC.md`
+- `docs/audits/2026-12-07/AUTHORIZATION_INTEGRATION_GAP_REVIEW_2026-12-07.md`
+
+## 7. Authorization and helper modules
+
+The branch contains design-stage pure helpers, including:
+- `maintenance-site/netlify/functions/lib/auth-boundary.js`
+- `maintenance-site/netlify/functions/lib/authorization-policy.js`
+- `maintenance-site/netlify/functions/lib/site-resolution.js`
+- transfer and work-order lifecycle helpers.
+
+The auth boundary requires verified bearer-token identity and trusted principal resolution; the authorization policy models six roles and site scope. **These helpers are not wired into the live collection handler.** Passing isolated unit tests is not evidence of live endpoint protection.
+
+## 8. Test environment status
+
+Latest read-only check on 2026-12-07 for test project `fjmjvehivjcodevqhihe`:
+- Project ACTIVE_HEALTHY.
+- 14 public relational tables.
+- RLS enabled on 14/14.
+- Zero public RLS policies.
+- Zero `anon` / `authenticated` table grants returned by the inspected information_schema query.
+- Zero Supabase Auth users.
+- Test schema does not reproduce the populated production legacy app_storage model.
+
+Therefore the test project is isolated but not yet an end-to-end application/auth test environment. No test users, policies, grants, migrations, or data were created in this check.
+
+## 9. Concurrency and workflow integrity
+
+Confirmed source risks:
+- Client read-before-write snapshot checks are not atomic server-side compare-and-swap.
+- Whole-array writes can overwrite concurrent updates.
+- Invoice image, invoice header, and spare-part records are written as separate requests.
+- Transfer array and asset location updates are separate writes.
+- Transfer helpers are not integrated into the live API.
+
+Target design requires trusted persisted-state loading, record-level authorization, expected-version checks, idempotency, and atomic transactions while preserving legacy compatibility.
+
+Evidence:
+- `docs/audits/2026-12-07/LIVE_SAVE_CONCURRENCY_AND_INVOICE_IMAGE_CONSISTENCY_AUDIT_2026-12-07.md`
+- `docs/audits/2026-12-07/TRANSFER_LIFECYCLE_EVENT_CHRONOLOGY_HARDENING_2026-12-07.md`
+
+## 10. CI evidence and limits
+
+Latest verified isolated test run for this branch snapshot: GitHub Actions run 47763732557 on code commit 9eba8e2ccb4b0ab7556f7db1bdc0d7c1b8a48194 completed successfully with 142 passed, 0 failed, 0 skipped; the shipped browser bundle syntax check also passed. This adds two tests for the owner's separate System Administrator and Maintenance Engineer identities. These are pure helper tests with mocked token verification/principal resolution, not live Supabase Auth or API integration.
+
+These are pure unit tests with mocks; they do not prove live Supabase, Netlify, browser, RLS, Auth, or production integration.
+
+## 11. Open release blockers
+
+1. Verify exact deployed frontend and Netlify function artifacts and active Data API exposure read-only.
+2. Complete controlled authentication architecture and isolated end-to-end test harness.
+3. Establish verified company email ownership and private username-to-email mapping process; never store actual mappings in Git.
+4. Resolve site memberships and ambiguous legacy assignments with evidence; no auto-mapping.
+5. Wire trusted Auth principal resolution and six-role/site/record authorization into a separately tested API path.
+6. Design transactional record-level writes, concurrency control, idempotency, and safe image consistency.
+7. Validate backup restore and rollback before sensitive production work.
+8. Reconcile normalized/legacy data without losing legacy operational records.
+9. Keep PR #1 Draft; no merge or deploy until gates and owner approval.
+
+## 12. Change register
+
+| Date | Change | Scope | Status |
+|---|---|---|---|
+| 2026-12-07 | Separate company emails for owner's two accounts | Decision/documentation | Confirmed; implementation not started |
+| 2026-12-07 | Verified company email identity channel | Architecture decision | Confirmed; no production mapping |
+| 2026-12-07 | Auth-boundary and role-policy helper references | Branch-only test/design code | Not connected to live API |
+| 2026-12-07 | Read-only production/test audits | Metadata/source review | No production writes |
+
+## 13. Current operational boundary
+
+No production SQL writes, schema/migration changes, RLS/grant changes, Auth identity creation/linking, password reset, role or site-membership changes, Netlify settings changes, PR merge, or intentional production deployment were performed in this review sequence.
+
+**System release status: NOT READY for authentication cutover or production security remediation.** Continue read-only verification, isolated test design, and documentation until a specific change receives explicit approval.
+
+
+## 14. Authentication integration boundary re-review (2026-12-07)
+
+Latest source review confirms `maintenance-site/netlify/functions/data.js` still has no visible bearer-token verification, Supabase Auth lookup, trusted principal resolution, or server-side role/site/record authorization. It accepts collection GET/POST, uses wildcard CORS, and does not implement expected-version/idempotency in the handler. The existing `auth-boundary.js` and `authorization-policy.js` remain unconnected design-stage helpers. The handler's CORS allow-header list does not currently include Authorization, so a frontend token-header change alone is not a valid integration.
+
+Required next design stages:
+- Private server-side username-to-verified-company-email resolution; never expose or commit the mapping.
+- Distinct Auth subject and existing application user mapping for the owner's two separate email/account identities.
+- Server-verified session and trusted actor resolution on every data API request.
+- Server-side action/collection/record/site authorization and restricted user collection handling.
+- Explicit approved-origin CORS, no-store behavior, staged compatibility, concurrency/idempotency, and transactional write design.
+- Remove pre-login operational data loading from browser startup only as part of a staged, tested authenticated boot flow.
+
+Detailed report: `docs/audits/2026-12-07/AUTHENTICATION_INTEGRATION_BOUNDARY_REVIEW_2026-12-07.md`.
+
+**Status remains blocked:** no source-of-truth mailbox mapping process, selected trusted mapping store/schema, deployed Netlify artifact verification, or isolated end-to-end Auth/API harness is established. No implementation or production changes were made in this review.
+
+
+The current branch browser bundle was re-read at blob SHA `72a7cabe725e9f655039fb8e670748b1e2c273a8`: startup requests all 12 core collections concurrently before login, and login compares submitted username/password against the client-loaded users array. This is confirmed in the branch source bundle, not yet independently matched to the deployed Netlify artifact. See `docs/audits/2026-12-07/AUTHENTICATION_INTEGRATION_BOUNDARY_REVIEW_2026-12-07.md`.
+
+
+## 15. Controlled authentication migration architecture (2026-12-07)
+
+Added `docs/architecture/2026-12-07/CONTROLLED_AUTHENTICATION_MIGRATION_ARCHITECTURE_2026-12-07.md` defining the proposed login resolver, private username-to-Auth mapping, independently verified sessions, API authorization contract, two-account separation, multi-site scope, legacy compatibility, test gates, and approval boundaries. No implementation is authorized by this design document.
+
+Fresh read-only Supabase checks: production and test projects both ACTIVE_HEALTHY. The test project has 14 public tables, all RLS-enabled and zero rows. Its normalized `users(username,password_hash,role_id,site_id,is_active)` / roles / sites schema is not a representative copy of the production legacy JSON collection model. No test Auth users or data were created. Test environment therefore remains unsuitable for end-to-end compatibility testing until a safe staging strategy is approved.
+
+
+Additional frontend integration blocker: bundle API calls to `/.netlify/functions/data` contain no Authorization header; POST sends only Content-Type. Function directory has no login/auth function. The site directory listing contains a compiled/minified app.js but no readable frontend source tree, package manifest, or lockfile. Source recovery and reproducible build verification are required before a safe UI migration; do not hand-edit the minified bundle. The current _headers file has no CSP; policy must be derived/tested rather than added blindly. Details in the auth integration boundary review.
+
+
+## 16. Production RLS/privilege revalidation (2026-12-07)
+
+Fresh read-only production catalog query reconfirmed 14 public tables with RLS disabled, 0 with RLS enabled, SELECT privilege for both `anon` and `authenticated` on all 14, and 0 public RLS policies. Current Supabase Security Advisor completed with 14 critical RLS-disabled findings and two warnings for executable `SECURITY DEFINER` function `public.rls_auto_enable()` (anon and authenticated). The function was not invoked. No production rows were queried in the aggregate check and no writes/privilege changes were made. Full report: `docs/audits/2026-12-07/PRODUCTION_RLS_PRIVILEGE_REVALIDATION_2026-12-07.md`.
+
+
+Function detail refinement: `public.rls_auto_enable()` is owned by postgres, SECURITY DEFINER, has `search_path=pg_catalog`, and is registered as enabled event trigger `ensure_rls` for table-creation DDL tags. Its body attempts to enable RLS on newly created public tables; it does not retroactively protect existing tables. EXECUTE ACL includes anon/authenticated, but no RPC invocation was attempted and successful direct invocation is not established for an event-trigger function. See the production RLS revalidation report.
