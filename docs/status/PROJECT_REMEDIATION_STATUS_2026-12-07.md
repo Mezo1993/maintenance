@@ -441,3 +441,11 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Confirmed repository Netlify config does not establish live Netlify settings or deployed artifact. Publishable API key in source is not classified as a service-role secret; effective security depends on Auth, database privileges, RLS, and deployed configuration.
 - Added detailed evidence and safe sequencing in `docs/audits/2026-12-07/CURRENT_API_HANDLER_AUTH_HELPER_SOURCE_REVALIDATION_2026-12-07.md`.
 - No app code, SQL, data, Auth, role/site membership, RLS/grants, Netlify settings, deployment, or PR status changed.
+
+
+### Legacy data compatibility and controlled storage transition (2026-12-07)
+- Added `docs/architecture/2026-12-07/LEGACY_DATA_COMPATIBILITY_AND_CONTROLLED_STORAGE_TRANSITION_2026-12-07.md`.
+- Defines expand/prove/contract sequencing, preservation of 12 legacy collection keys and stable IDs, synthetic adapter parity, transactional business operations, change-capture requirements, reconciliation, and application-level rollback that does not rewind live data.
+- Explicitly prohibits naive dual-write, stale backup restore, production backfill/cutover, and destructive cleanup without separate approval and verified controls.
+- Long-term canonical storage model remains an open architecture decision; current test project is not a compatible staging clone.
+- Documentation only; no production query/write, SQL, schema, RLS/grant, Auth, data, role/membership, Netlify, deployment, merge, dual-read/write, or tests executed.
