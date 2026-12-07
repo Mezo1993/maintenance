@@ -33,6 +33,14 @@ Read-only Git history and file inspection. No application file, database, accoun
 - **Not established:** byte-for-byte or full behavioral equivalence between the historic 2,245-line source and the current compiled bundle.
 - **Not established:** whether the currently deployed Netlify artifact exactly matches the GitHub default branch or a particular commit. The Netlify status/deploy configuration still needs independent verification.
 
+## Static text/feature-marker comparison (heuristic; not a functional test)
+
+A read-only comparison was run between the full historical source at `f381a7b` (119,476 characters) and the current default-branch bundle at `main` (314,781 characters). After decoding JavaScript Unicode escape sequences, a simple quoted-string extractor found 273 unique Arabic string literals in the historical source and 191 in the bundle; 134 matched exactly and 139 historical literals did not match exactly. This metric is only a search aid: minification, string concatenation, template interpolation, changed wording, and runtime construction can all create false differences. It must not be interpreted as 139 missing features.
+
+Specific marker check: the historical source contains the identifier `ImportPanel`; the current bundle text does not. This agrees with the prior static bundle audit that the old named ImportPanel component is absent from the shipped bundle, but does not by itself establish whether an equivalent import workflow exists under another implementation. The bundle still contains other import/export and merge markers, so these workflows must be traced individually rather than assuming all import behavior was removed.
+
+This comparison does not establish source equivalence or justify restoration. A proper next comparison must map each historical component/handler to the current bundle's runtime behavior and test all read/write flows against a sanitized fixture in an isolated environment.
+
 ## Decision — do not restore or replace source yet
 
 Do not copy the historical HTML over the current shell, do not replace `app.js`, and do not hand-edit the minified bundle. A replacement could remove later UI functionality, alter data workflows, or disrupt the live system.
