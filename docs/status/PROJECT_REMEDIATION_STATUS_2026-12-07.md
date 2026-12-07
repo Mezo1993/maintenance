@@ -484,3 +484,11 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Confirmed PM plan editor exposes equipment and notes only; recurrence/due dates/assignment/checklist/execution evidence are not exposed in this editor. Underlying PM record schema still requires metadata-only inventory.
 - Invoice site resolver requires direct canonical site ID before associations; decision to derive invoice ownership from equipment associations remains unresolved pending real data-shape/business rule verification.
 - No code, DB, permissions, CI, Netlify, or production changes.
+
+
+### Equipment, inventory, and transfer UI review (2026-12-07)
+- Added `docs/audits/2026-12-07/EQUIPMENT_INVENTORY_AND_TRANSFER_UI_REVIEW_2026-12-07.md`.
+- Equipment editor does not expose dedicated serial-number/warranty fields; `asset_no` is present in export columns but not editable field definitions. Stored data may contain other variants; field inventory still required.
+- Spare-parts equipment association is labelled optional but save validation requires a valid equipment reference. Confirm central-stock business rule before changing validation.
+- Transfer UI has source/destination/date/reason but no explicit approval/handover/receipt evidence. Transfer helper remains disconnected and existing two-step persistence risk remains.
+- No production/database/runtime/UI/CI/deployment changes.
