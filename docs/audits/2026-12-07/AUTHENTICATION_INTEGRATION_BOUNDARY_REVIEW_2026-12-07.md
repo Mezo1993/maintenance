@@ -91,3 +91,16 @@ The current branch's shipped `maintenance-site/app.js` bundle was re-read direct
 - a login function that searches the already-loaded users array and compares `username` and `password` in the browser.
 
 This confirms at source-bundle level that the current browser login is a client-side comparison and operational collection requests begin during application startup before successful login. This is not proof of which exact bundle is currently deployed on Netlify; deployed artifact identity remains unverified.
+
+
+## Frontend/API transport and source-build revalidation
+Further inspection of the same branch bundle confirms:
+- API endpoint is `/.netlify/functions/data`.
+- Browser GET requests send no Authorization header.
+- Browser POST requests send only `Content-Type: application/json`; no bearer token is attached.
+- The Netlify function directory currently contains only `data.js` plus the `lib` helper directory; no login/authentication function is present.
+- The `maintenance-site` root inventory contains a compiled/minified `app.js`, `index.html`, `data.js`, `netlify.toml`, `_headers`, and function/test directories. No frontend source tree, package manifest, or lockfile was found in that directory listing.
+
+Implication: do not patch the minified bundle as the primary remediation. Before a safe UI migration, recover or identify the authoritative human-readable frontend source and reproducible build/lockfile. If the bundle is the only available source, first establish a controlled source-recovery plan and prove byte-for-byte reproducible output in a non-production branch. Any replacement of the deployed bundle without this gate risks losing functionality or making future fixes unmaintainable.
+
+The reviewed `_headers` file currently sets X-Content-Type-Options, Referrer-Policy, X-Frame-Options, Permissions-Policy, and HSTS; it does not set a Content-Security-Policy. Do not add a CSP blindly because the existing HTML/bundle may rely on inline behavior; derive and test a compatible policy first.
