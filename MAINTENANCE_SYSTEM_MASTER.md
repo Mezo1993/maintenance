@@ -500,3 +500,15 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Clarified that application images are currently evidenced in legacy `public.app_storage` JSONB rows (45 image-key rows, 9,069,519 JSONB bytes), despite zero Supabase Storage buckets/objects in the prior aggregate check.
 - Added an important CLI v3 guard: since 2026-11-04, hosted database commands require explicit `--remote`; verify installed CLI version and `db dump --help` before any future export. No command was run.
 - Recovery remains blocked pending an operator-verified encrypted off-site database export and an isolated restore rehearsal. No backup/restore, plan change, SQL, Storage, Auth, runtime, Netlify, or deployment operation was performed.
+
+
+## 40. Attachment and file-storage chain review (2026-12-07)
+
+- Added `docs/audits/2026-12-07/ATTACHMENT_AND_FILE_STORAGE_CHAIN_REVIEW_2026-12-07.md`.
+- The inspected browser bundle uses browser-side `FileReader`/canvas conversion to JPEG data URLs for image fields; generic image fields use a 1,000-pixel maximum dimension and quality 0.7, while invoice image entry uses 900 pixels and quality 0.5.
+- Invoice and spare-part images are stored as separate JSONB arrays in `public.app_storage` under `invimg-INV-[A-Z0-9]{7}` and `spimg-SP-[A-Z0-9]{7}` keys; parent records refer to them through `image_key`.
+- Both image upload and retrieval use the generic Netlify data endpoint. No Supabase Storage SDK/object path, PDF/document upload UI, or separate general attachment endpoint was identified in the inspected repository tree and browser bundle. This does not rule out external systems or a different deployed artifact.
+- Confirmed risks: image and parent-reference writes are separate; verification is not a decoded-byte SHA-256 check; the handler has no explicit request-body size limit; image storage inherits the existing unauthenticated data-handler boundary and full-array concurrency risks.
+- Historical aggregate context only: the prior image-storage review observed 42 invoice-image rows and 3 spare-part-image rows (9,069,519 JSONB bytes) and zero Supabase Storage objects at that time. These counts were not refreshed by section 40.
+- Future design requires private controlled storage for new binary uploads only after approval, server-side identity/site authorization, content and size validation, immutable staging, operation IDs, SHA-256 verification, idempotent parent-reference finalization, read-only reconciliation, and isolated restore parity.
+- Documentation-only. No payloads, database, schema, RLS, grants, Auth, storage objects, Netlify settings, source application code, merge, or deployment changed.
