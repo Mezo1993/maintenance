@@ -510,3 +510,12 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Invoice reports filter non-manager rows by direct `site_id`; totals are recomputed from linked spare-part rows, creating potential omission or mismatch when linkage is incomplete.
 - Positive controls confirmed: CSV formula-prefix neutralization and HTML escaping for print. Clipboard JSON export removes known password-related keys but is not a verified backup process.
 - No production values queried; no runtime, DB, permission, CI, Netlify, or deployment changes.
+
+
+### Role authorization and site isolation integration review (2026-12-07)
+- Added `docs/audits/2026-12-07/ROLE_AUTHORIZATION_AND_SITE_ISOLATION_INTEGRATION_REVIEW_2026-12-07.md`.
+- Revalidated the current branch's `data.js`, `auth-boundary.js`, `authorization-policy.js`, browser bundle, and policy unit tests.
+- Confirmed the handler still performs collection GET/array POST without bearer-token verification, trusted principal resolution, role/action enforcement, server-derived site/record filtering, CAS, or idempotency. The authentication and authorization helpers remain unconnected.
+- Policy tests exercise synthetic pure-helper behavior only; they do not test the Netlify handler, Supabase Auth, RLS, actual legacy record adapters, or deployed runtime.
+- Reconfirmed that the six approved roles and legacy production role labels differ, and prior aggregate site-assignment reconciliation contains noncanonical and ambiguous values. No automatic role/site mapping is safe.
+- Classified this as a confirmed source-level API integration defect, not evidence of exploitation. No runtime code, production SQL/data/schema/RLS/grants, Auth users, roles, site assignments, Netlify settings, merge, or deployment changes.
