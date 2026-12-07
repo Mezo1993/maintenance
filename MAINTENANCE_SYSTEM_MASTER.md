@@ -219,3 +219,6 @@ Added `docs/audits/2026-12-07/HISTORICAL_TO_CURRENT_FRONTEND_FEATURE_INVENTORY_2
 
 
 Historical GitHub path review found three separate commits deleting older versions of `maintenance-site/index.html` (497, 529, and 813 removed lines in inspected patches), followed by a later re-add of a JSX/Babel source candidate. This confirms repeated entrypoint churn and further weakens any assumption that one historical HTML revision is the canonical source for the current bundle. All historical versions remain reference evidence only. See the expanded source/CI provenance audit.
+
+
+Exact GitHub directory inventory recheck: `maintenance-site/` contains only the shipped bundle, HTML shell, Netlify config/headers, function source and tests; no `src/`, `components/`, frontend package manifest, lockfile, source map, or bundler config exists there. The only workflow is the data-function syntax/unit-test workflow. No Netlify connector/action is available in this session, so deployed artifact/site settings remain externally unverified. Details appended to the frontend feature inventory audit. No deployment was attempted.
