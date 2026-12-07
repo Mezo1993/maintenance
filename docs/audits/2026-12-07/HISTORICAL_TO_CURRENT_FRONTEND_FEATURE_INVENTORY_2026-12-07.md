@@ -78,3 +78,10 @@ Before any source recovery or UI redesign:
 ## 7. Safety and decision
 
 No frontend source, minified bundle, production/test data, SQL, Auth users, roles, memberships, RLS/grants, Netlify configuration, deploy, merge, or PR status was changed. The current bundle remains the reference runtime until a reproducible replacement passes full synthetic browser regression and receives a separately approved release.
+
+
+## 8. Exact repository directory inventory recheck
+
+Read-only GitHub Contents API listing of the inspected branch confirms `maintenance-site/` contains only `_headers`, `app.js`, `data.js`, `index.html`, `netlify.toml`, `netlify/`, and `test/`. Under `netlify/functions/lib/` are the authorization, site, transfer, versioned-write, and work-order policy helper files. There is no `src/`, `components/`, `package.json`, lockfile, source map, or frontend bundler configuration in that site directory. The repository root likewise has no frontend package manifest; the only workflow in `.github/workflows/` is `data-function-tests.yml`.
+
+No Netlify connector/action is available in the current connected tool inventory. Consequently, live site settings and deployed artifact provenance cannot be verified through this session. Do not infer that the GitHub branch matches production. Netlify UI/account read-only verification remains an external blocker; no Netlify settings were changed.
