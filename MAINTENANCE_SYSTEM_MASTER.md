@@ -209,3 +209,6 @@ Inspected historical commit `f381a7b31eaf3d3bc1c5af490023186ecb11f9e8`: the hist
 The current GitHub Actions workflow uses Node 24, syntax-checks the shipped bundle, and runs isolated Node tests. It does not compile the frontend, install pinned frontend dependencies, run browser regressions, produce a deployment artifact, or deploy. No reproducible frontend build chain has been established. Detailed evidence and safe next gates: `docs/audits/2026-12-07/HISTORICAL_FRONTEND_SOURCE_AND_CI_BUILD_PROVENANCE_REVIEW_2026-12-07.md`.
 
 No app code, production/test data, SQL, Auth, roles, memberships, RLS/grants, Netlify settings, deploy, merge, or PR state changed. PR #1 remains open/Draft.
+
+
+Historical source structure was further inventoried: named UI modules include LoginScreen, Dashboard, GenericTable, EditModal, SectionTable, InvoiceModal, Predictive, Reports, CatalogModal, EquipmentSummaryModal, MergeEquipmentPanel, and ImportPanel. The historical ImportPanel applies collections sequentially via the legacy save helper, so a mid-run failure can leave a partial import. Any replacement requires preview, validation, concurrency/version protection, audit trail, and isolated rollback tests. See the expanded historical source/CI provenance report.
