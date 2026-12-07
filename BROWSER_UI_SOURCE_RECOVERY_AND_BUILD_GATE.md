@@ -60,3 +60,14 @@ Safe source-recovery work must first:
 ## 6. Current result
 
 The source-recovery gate is **blocked by missing reproducible build metadata and unverified historical-to-current parity**. The correct next task is to establish an isolated build and browser-test harness, not to rewrite the interface or substitute historical JSX into production.
+
+
+## 7. Follow-up source/feature comparison (2026-12-07)
+
+The follow-up read-only comparison is recorded in `docs/audits/2026-12-07/FRONTEND_SOURCE_RECOVERY_REVALIDATION_2026-12-07.md`.
+
+- The remediation branch bundle currently inspected has blob SHA `72a7cabe725e9f655039fb8e670748b1e2c273a8`; it does not contain the hard-coded `admin123` fallback literal removed by the branch mitigation.
+- The historical source contains a separate full-data JSON `ImportPanel` (paste, parse, and save collection arrays). The current remediation bundle retains equipment-file import/merge and full-data export markers, but the historical full-data import prompt/action is absent from the inspected bundle. This is a functional gap, not permission to restore the old component.
+- The historical ImportPanel writes collection arrays through the legacy save path. Restoring it as-is could recreate partial-write, stale-data, and concurrent-overwrite risks. Any replacement must be a designed, previewed, versioned, audited restore workflow tested only with isolated synthetic data.
+- The historical source contains the old fallback credential literal and uses an older React/Babel runtime. It must not be restored wholesale.
+- No exact reproducible source/build chain or exact deployed Netlify commit has been established. The gate remains blocked pending source recovery, dependency/build pinning, isolated browser tests, and deployment provenance.
