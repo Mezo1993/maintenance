@@ -333,3 +333,13 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Production project is ACTIVE_HEALTHY; Supabase branch listing for this project is empty. Backup/PITR and restore rehearsal remain unverified through the available read-only project metadata.
 - Detailed evidence: `docs/audits/2026-12-07/SUPABASE_SECURITY_PERFORMANCE_ADVISOR_REVALIDATION_2026-12-07.md`.
 - No production SQL, DDL, RLS, grants, function ACL, indexes, Auth, backup/restore, or deployment changes.
+
+## 25. Production backup and recovery readiness (2026-12-07)
+
+- Fresh Supabase organization metadata reports plan `free` / `tier_free`; production project is `ACTIVE_HEALTHY`.
+- Supabase's official backup guide states automatic daily database backups are for Pro/Team/Enterprise; Free projects should export using Supabase CLI `db dump` and keep off-site backups.
+- No connected read-only tool exposed backup artifact listings or PITR recovery points; no manual export or restore evidence was available. This does not prove no exports exist elsewhere.
+- Database backups exclude Supabase Storage objects. Recovery must include a separate Storage object export and byte/checksum verification.
+- In-place restore causes downtime and an older restore point can lose later writes; no restore, plan upgrade, PITR, clone, or backup operation was initiated.
+- Backup/recovery remains a critical unresolved release gate pending verification of encrypted off-site DB + Storage exports and an isolated restore rehearsal.
+- Detailed report: `docs/audits/2026-12-07/PRODUCTION_BACKUP_AND_RECOVERY_READINESS_REVIEW_2026-12-07.md`.
