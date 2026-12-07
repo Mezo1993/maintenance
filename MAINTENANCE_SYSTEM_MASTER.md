@@ -130,7 +130,7 @@ Evidence:
 
 ## 10. CI evidence and limits
 
-Latest previously documented isolated test results vary by code commit. The latest recorded run in the status log is 140 passing tests, 0 failures, 0 skipped for the transfer helper test expansion. A separate status entry records 135 passing tests for an earlier code head. Always verify the latest Actions run and tested commit before relying on a test count.
+Latest verified isolated test run for this branch snapshot: GitHub Actions run 47763732557 on code commit 9eba8e2ccb4b0ab7556f7db1bdc0d7c1b8a48194 completed successfully with 142 passed, 0 failed, 0 skipped; the shipped browser bundle syntax check also passed. This adds two tests for the owner's separate System Administrator and Maintenance Engineer identities. These are pure helper tests with mocked token verification/principal resolution, not live Supabase Auth or API integration.
 
 These are pure unit tests with mocks; they do not prove live Supabase, Netlify, browser, RLS, Auth, or production integration.
 
