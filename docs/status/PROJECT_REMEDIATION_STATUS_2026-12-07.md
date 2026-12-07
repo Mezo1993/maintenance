@@ -1,0 +1,71 @@
+# Project remediation status — 2026-12-07
+
+## Executive status
+
+The application remains a live production system. Work in this update was limited to read-only production/test Supabase inspection and documentation-only commits on the remediation branch, except for one documented markdown-only commit that was inadvertently made on `main` (details below).
+
+**No production SQL, data, schema, RLS, grants, Auth users, roles, site assignments, Netlify settings, merge, or intentional deployment changes were made.**
+
+## GitHub remediation PR
+
+- PR: https://github.com/Mezo1993/maintenance/pull/1
+- State: open, Draft, not merged.
+- Branch: `maintenance/security-remediation-2026-12-06`
+- Latest verified branch head during this update: `151f47fa947d751e741dfde8567ae5b01e4e1cb2`
+- Latest code-bearing test run: https://github.com/Mezo1993/maintenance/actions/runs/47694948364 — success.
+- The commits after the tested code head are documentation-only; no new code tests were triggered for those docs-only commits.
+- The branch comparison from tested code head showed five added audit reports only.
+
+## New read-only findings documented
+
+1. `docs/audits/2026-12-07/NORMALIZED_VS_LEGACY_LIVE_DATA_REVALIDATION_2026-12-07.md`
+   - Exact public counts: roles 4, users 1, sites 1, app_storage 56.
+   - Legacy arrays: 9 users, 17 sites, 967 equipment, 30 work orders, 212 PM plans, 97 spare parts, 51 invoices, 24 purchase requests, 5 transfers, 109 activity records.
+   - Normalized role catalog contains four legacy roles and empty `permissions` JSON objects; system administrator and supervisor are absent from that catalog.
+
+2. `docs/audits/2026-12-07/LIVE_NETLIFY_API_AUTHORIZATION_WIRING_REVALIDATION_2026-12-07.md`
+   - Current Netlify data handler has no visible bearer-token verification, trusted principal resolution, role/site authorization, expected-version check, or idempotency enforcement.
+   - Whole-array GET/POST and wildcard CORS remain.
+
+3. `docs/audits/2026-12-07/PRODUCTION_PUBLIC_SCHEMA_RLS_AND_GRANT_REVALIDATION_2026-12-07.md`
+   - 14/14 public tables have RLS disabled; zero public policies.
+   - Both `anon` and `authenticated` have SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER on all 14 public tables.
+
+4. `docs/audits/2026-12-07/SECURITY_DEFINER_EVENT_TRIGGER_REVALIDATION_2026-12-07.md`
+   - `public.rls_auto_enable()` is SECURITY DEFINER, owner postgres, pinned `search_path=pg_catalog`, returns `event_trigger`, and is attached to enabled DDL event trigger `ensure_rls`.
+   - EXECUTE ACL includes PUBLIC/anon/authenticated/service_role. No direct RPC invocation or exploit path was tested or established.
+
+5. `docs/audits/2026-12-07/TEST_ENVIRONMENT_READINESS_REVALIDATION_2026-12-07.md`
+   - Test project is ACTIVE_HEALTHY with 14 public tables, RLS enabled, zero policies, no anon/authenticated table grants, and zero table rows.
+   - It is not yet an end-to-end app test environment.
+
+## Main-branch documentation-only commit — deployment verification caveat
+
+A documentation file for the event-trigger finding was inadvertently created on the default `main` branch because the branch argument was omitted from one GitHub file-create call.
+
+- Commit: `6dde3bd16bcce35081a0251b12190bb14c7bccf6`
+- Exact changed path: `docs/audits/2026-12-07/SECURITY_DEFINER_EVENT_TRIGGER_REVALIDATION_2026-12-07.md`
+- Commit diff confirms that this was the only changed file; it contains documentation only and no application code.
+- The same report was also committed to the remediation branch.
+- No GitHub Actions push workflow run was returned for that commit.
+- Netlify deployment state could not be verified through the available connected services. The repository's Netlify base directory/deploy configuration remains unverified; therefore do not claim that no automatic Netlify build/deploy occurred.
+- No further writes to `main`, no revert, and no deployment action were performed.
+
+## Current blockers — do not bypass
+
+1. Production authentication is not migrated to Supabase Auth; current legacy account mapping is incomplete.
+2. Site assignment values include ambiguous display-name matches and unmatched entries; do not auto-map.
+3. Production RLS/grants are unsafe, but changing them before verified identity/site policies risks outage.
+4. Netlify data endpoint still has no effective authz/site boundary and has whole-array concurrency risk.
+5. Normalized relational tables are not populated equivalently to legacy `app_storage`; migration cannot proceed from normalized tables alone.
+6. Test project lacks policies and grants needed for safe end-to-end validation.
+7. Current browser bundle has no verified reproducible source/build chain; historical JSX must not be restored wholesale.
+
+## Next safe work
+
+- Continue static source recovery and function/role/page audit without changing the shipped bundle.
+- Prepare a synthetic test harness and six-role/site policy test matrix for the isolated project.
+- Reconcile current account/site assignments using stable identifiers, aggregate-only reporting, and no writes.
+- Design atomic app_storage writes and image handling; do not connect pure helpers until a real transactional backend is available.
+- Verify Netlify deployment state through the owner's Netlify dashboard before asserting the main-branch markdown commit had no deploy effect.
+- Keep PR #1 in Draft and do not merge/deploy until all release blockers are resolved and explicit approval is given.
