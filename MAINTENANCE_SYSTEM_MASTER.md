@@ -160,3 +160,20 @@ These are pure unit tests with mocks; they do not prove live Supabase, Netlify, 
 No production SQL writes, schema/migration changes, RLS/grant changes, Auth identity creation/linking, password reset, role or site-membership changes, Netlify settings changes, PR merge, or intentional production deployment were performed in this review sequence.
 
 **System release status: NOT READY for authentication cutover or production security remediation.** Continue read-only verification, isolated test design, and documentation until a specific change receives explicit approval.
+
+
+## 14. Authentication integration boundary re-review (2026-12-07)
+
+Latest source review confirms `maintenance-site/netlify/functions/data.js` still has no visible bearer-token verification, Supabase Auth lookup, trusted principal resolution, or server-side role/site/record authorization. It accepts collection GET/POST, uses wildcard CORS, and does not implement expected-version/idempotency in the handler. The existing `auth-boundary.js` and `authorization-policy.js` remain unconnected design-stage helpers. The handler's CORS allow-header list does not currently include Authorization, so a frontend token-header change alone is not a valid integration.
+
+Required next design stages:
+- Private server-side username-to-verified-company-email resolution; never expose or commit the mapping.
+- Distinct Auth subject and existing application user mapping for the owner's two separate email/account identities.
+- Server-verified session and trusted actor resolution on every data API request.
+- Server-side action/collection/record/site authorization and restricted user collection handling.
+- Explicit approved-origin CORS, no-store behavior, staged compatibility, concurrency/idempotency, and transactional write design.
+- Remove pre-login operational data loading from browser startup only as part of a staged, tested authenticated boot flow.
+
+Detailed report: `docs/audits/2026-12-07/AUTHENTICATION_INTEGRATION_BOUNDARY_REVIEW_2026-12-07.md`.
+
+**Status remains blocked:** no source-of-truth mailbox mapping process, selected trusted mapping store/schema, deployed Netlify artifact verification, or isolated end-to-end Auth/API harness is established. No implementation or production changes were made in this review.
