@@ -373,3 +373,5 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - No production grants, revokes, RLS, Auth, SQL writes, or deployments changed.
 
 - ACL expansion addendum: PostgreSQL 17 also reports `MAINTAIN` for both `anon` and `authenticated`; no grant option was observed. Direct ACL expansion showed no separate `PUBLIC` grant in the filtered result. See the addendum in the table-grant audit.
+
+- Further read-only ACL review: all 12 public sequences grant `USAGE/SELECT/UPDATE` to both `anon` and `authenticated`; `public.rls_auto_enable()` is SECURITY DEFINER with EXECUTE granted to PUBLIC/anon/authenticated/service_role (event-trigger function; no invocation attempted); schema-specific default ACLs for both `postgres` and `supabase_admin` broadly grant table, sequence, and function privileges to anon/authenticated/service_role for future objects. See the addendum in the production table-grant audit. No SQL writes or ACL changes.
