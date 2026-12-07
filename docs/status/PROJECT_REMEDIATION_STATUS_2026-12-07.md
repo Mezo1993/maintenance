@@ -405,3 +405,8 @@ A documentation file for the event-trigger finding was inadvertently created on 
 
 
 - Further mapped historical JSX modules (login, dashboard, tables, edit/invoice/catalog/predictive/report components). Confirmed legacy full-data ImportPanel writes collections sequentially through the old save helper; a mid-import failure may leave partial changes. No restoration attempted; replacement requires preview, validation, concurrency/version control, audit logging and synthetic rollback tests.
+
+### Historical-to-current frontend feature inventory (2026-12-07)
+- Added `docs/audits/2026-12-07/HISTORICAL_TO_CURRENT_FRONTEND_FEATURE_INVENTORY_2026-12-07.md` with historical UI modules, 12 collection-key continuity checks, current minified helper markers, and explicit limits on static parity claims.
+- Current generic table export contract is visible in minified bundle. Full JSON import and equipment merge remain unverified; do not infer absence solely from minified names. Browser regression against synthetic fixtures is required before source recovery or redesign.
+- No code, data, SQL, Auth, role/site membership, RLS/grants, Netlify, deploy, merge, or PR status changes.
