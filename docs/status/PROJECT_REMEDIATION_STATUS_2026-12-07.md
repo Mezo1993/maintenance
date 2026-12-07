@@ -107,3 +107,13 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Commit `6288aff366590cdf6cf3125adb806dd3b32f098e` has a successful Netlify deploy-preview status (deployment ID `6b163dd282ca576f8b6132e0`).
 - The preview was not opened because its backend/API target remains unverified. This is not evidence of a production deployment.
 - The accidental `main` documentation-only commit `6dde3bd16bcce35081a0251b12190bb14c7bccf6` has no GitHub status checks reported; this does not establish whether Netlify automatically deployed it. Netlify site settings and deployed production commit remain unverified.
+
+### Six-role authorization policy test expansion (2026-12-07)
+- Reviewed the design-only authorization policy and auth-boundary tests against the role/workflow acceptance matrix.
+- Added four focused tests covering all technician task-scoped assignment checks, exclusive global admin/security actions, complete multi-site scope matching, and fail-closed behavior for users without operational site membership.
+- Test-only code commit: `f84c3a8a44483ad595a6e16e99191ba723e6b605`.
+- GitHub Actions PR run `47753814097` completed successfully: **110 tests passed, 0 failed, 0 skipped**; browser bundle syntax check also passed.
+- Added `docs/audits/2026-12-07/AUTHORIZATION_POLICY_TEST_COVERAGE_REVIEW_2026-12-07.md`.
+- The policy and auth-boundary helpers remain disconnected from the live Netlify handler. These synthetic unit tests do not prove live authentication, endpoint authorization, or RLS.
+- Netlify PR preview status succeeded, but the preview was not opened because its backend/API target remains unverified.
+- No production database, data, schema, grants, RLS, users, roles, memberships, Auth identities, Netlify settings, merge, or production deployment changed.
