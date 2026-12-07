@@ -220,3 +220,12 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Production release remains NOT READY. Do not simply wire a role check around the existing whole-array endpoint; first establish trusted Auth-to-user mapping, reviewed site memberships, server-side record resolution, per-record authorization, and isolated integration/concurrency tests.
 - No production API call, database query or mutation, Auth/user/role/membership change, Netlify setting, merge, or deployment was performed. PR #1 remains open and Draft.
 - This review is documentation-only; previously verified 132-test code coverage remains unchanged.
+
+
+### Role-policy acceptance gap review (2026-12-07)
+- Added `docs/audits/2026-12-07/ROLE_POLICY_ACCEPTANCE_GAP_REVIEW_2026-12-07.md`.
+- Confirmed all six approved role labels are present and all 61 action constants are granted to at least one role. This is internal policy reachability, not proof that every business requirement is covered or that the policy is enforced at runtime.
+- Identified product decisions/design gaps: whether system administrator needs global read-only operational oversight; how operational audit history can be resource/site-scoped while activitylog remains global-restricted; the need for endpoint-to-action mapping; and the absence of an integrated trusted assignment resolver for technician task scope.
+- No policy code or runtime behavior changed. No production data, database, Auth, roles, memberships, Netlify settings, merge, or deployment changed.
+- PR #1 remains open and Draft. Production remains NOT READY.
+- Claude is suitable for a local read-only trace of admin dashboards, activity-log event relationships, task-assignment write paths, and source/build provenance. A restricted prompt is included in the report; no Claude access or local execution is claimed.
