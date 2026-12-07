@@ -436,3 +436,13 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Migration continuity blockers: do not restrict `users` reads or legacy API access before a tested server-side username resolver, verified Auth session path, protected API, and post-login-only data loading are deployed in a controlled pilot. Remove credential fields from all general response/edit paths, not only exports.
 - No verified session lifecycle, refresh, revocation, logout, or expiry integration was found in the inspected source path. This is a source-review finding, not a claim about external browser state or the deployed artifact.
 - Documentation-only. No credentials/email addresses read, no runtime/DB/Auth/RLS/grant/role/site/Netlify changes, no merge or deployment.
+
+
+## 34. Employee account lifecycle and administration source review (2026-12-07)
+
+- Added `docs/audits/2026-12-07/EMPLOYEE_ACCOUNT_LIFECYCLE_AND_ADMINISTRATION_SOURCE_REVIEW_2026-12-07.md`.
+- Current login predicate compares username/password but does not check an active-account flag. The generic user editor exposes username, password, full name, role label, and site; no explicit active-state field or dedicated Auth password-reset/change flow was found in the inspected bundle.
+- Logout action clears only the local React user state; no provider sign-out or session revocation call is present in that action. No localStorage/sessionStorage session references were found in the bundle; this does not rule out external cookies or deployed-artifact differences.
+- UI role ranking still uses legacy role labels rather than the approved six-role server-side model.
+- Target lifecycle documented: verified-mailbox provisioning, one-to-one private identity mapping, server-enforced active state and authorization, Auth-managed password change/recovery, provider session termination, auditable disable/logout, and no secret logging.
+- Source-review observations only. No actual records/credentials were accessed; no user/Auth/role/site/DB/RLS/grant/runtime/Netlify/merge/deployment changes.
