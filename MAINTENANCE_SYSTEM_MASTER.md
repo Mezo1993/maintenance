@@ -524,3 +524,16 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - No fresh live parent-to-image-key reconciliation was run. Missing references, orphan candidates, duplicate keys, malformed image arrays, and embedded-vs-key conflicts remain unquantified. A safe aggregate-only reconciliation specification is included in the report.
 - Existing handler tests are mocked HTTPS tests; they do not prove live image-byte integrity or deployed behavior.
 - Documentation-only. No database reads/writes, payload access, source code, storage, permissions, Auth, Netlify settings, merge, or deployment changed.
+
+
+## 42. JSON export/import and attachment portability review (2026-12-07)
+
+- Added `docs/audits/2026-12-07/JSON_EXPORT_IMPORT_AND_ATTACHMENT_PORTABILITY_REVIEW_2026-12-07.md`.
+- Re-read current branch browser bundle at blob SHA `72a7cabe725e9f655039fb8e670748b1e2c273a8` and Netlify handler at blob SHA `7d9b6ef6a78df337a7dee8bcc4229bd19fb2787b`.
+- Confirmed the UI's "complete backup" clipboard JSON includes 11 business collections (equipment, workorders, pmplans, purchaserequests, transfers, sanitized users, spareparts, accessories, readings, invoices, sites) but omits `activitylog` and all separate `invimg-...` / `spimg-...` image-key arrays. Parent image references may therefore be exported without image content.
+- The action is clipboard serialization, not a downloadable/verified recovery artifact; no manifest, checksum, snapshot version, or restore verification exists. CSV exports selected display columns only.
+- Confirmed the available import is a narrow `equipment-merge.json` workflow requiring an equipment array. It previews changes and then separately saves sites (if new) and equipment. It does not restore other collections, activity history, or image keys. Existing equipment is matched by normalized name and only selected empty/malformed fields are filled/repaired.
+- Confirmed separate sequential site/equipment writes can partially persist if the later write fails. The handler's image-key allowlist only proves API support; the backup serializer does not include those keys.
+- Credential hygiene: the export strips three recognized password field spellings from user objects, but this does not secure the live users API or make the export safe to disclose.
+- Recommendations are design-only: accurately label partial exports; define a complete manifest and hashes; capture audit history and image objects; build isolated restore rehearsal; design idempotent/atomic or resumable imports with conflict reconciliation.
+- Documentation-only. No live export/import, database rows, SQL, image payloads, runtime code, tests, Auth, permissions, Netlify settings, merge, or deployment changed.
