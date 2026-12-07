@@ -290,3 +290,14 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Reconfirmed that client-supplied transfer history must not be trusted; the future server must load persisted state, validate asset/site/version and actor scope, then append one event transactionally.
 - Added `docs/audits/2026-12-07/LIVE_COLLECTION_API_TRANSFER_INTEGRATION_BOUNDARY_REVIEW_2026-12-07.md` with the evidence boundary, blockers, concurrency risks, and safe staged transition.
 - Documentation only. No production API request, database query/mutation, SQL, schema, RLS/grant, Auth, user/role/membership, Netlify configuration, merge, or deployment change was performed. The deployed Netlify artifact was not verified byte-for-byte. PR #1 remains Draft.
+
+
+### Live save/concurrency and invoice/image consistency audit (2026-12-07)
+- Re-read the remediation-branch browser bundle and both Netlify data-handler copies. The two handler copies still share blob SHA `7d9b6ef6a78df337a7dee8bcc4229bd19fb2787b`.
+- Confirmed the browser's `bo()` read-before-write snapshot check is separate from the subsequent whole-array POST. Two writers can both pass the check before either writes; this is a time-of-check/time-of-use race, not atomic compare-and-swap.
+- Confirmed the post-save verification in `il()` checks collection length only, not full content/hash equality. The handler's returned `updated_at` is not used as a server-enforced expected-version token.
+- Confirmed invoice creation saves an optional image key, then writes the complete invoice collection and spare-parts collection as separate requests. Failure can leave partial aggregate state.
+- Confirmed image migration writes image keys separately, then updates invoice and spare-part collections sequentially; the explicit save-helper bypass skips the usual client snapshot comparison. No automated deletion is present, which avoids unsafe cleanup but does not make the flow atomic.
+- Confirmed transfer UI persists the transfer collection before its after-save callback separately updates equipment/accessory site. Those writes can fail independently.
+- Added `docs/audits/2026-12-07/LIVE_SAVE_CONCURRENCY_AND_INVOICE_IMAGE_CONSISTENCY_AUDIT_2026-12-07.md` with findings and a staged target architecture using record-level transactions, expected versions, idempotency, and safe image finalization.
+- Source review only. No production API calls, database reads/writes, SQL, schema, RLS/grant, Auth, user/role/membership, Netlify, merge, or deployment changes. No claim is made that any actual production invoice/image is incomplete or orphaned. PR #1 remains Draft.
