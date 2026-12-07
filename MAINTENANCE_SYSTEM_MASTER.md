@@ -298,3 +298,13 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - No Netlify connector was available in this session. Production site settings and exact deployed artifacts remain unverified; Supabase logs do not substitute for Netlify function/deploy logs.
 - Detailed evidence and limitations: `docs/audits/2026-12-07/DEPLOYMENT_BOUNDARY_AND_PRODUCTION_API_ACTIVITY_REVALIDATION_2026-12-07.md`.
 - Read-only/documentation-only. No runtime, SQL, data, Auth, role/site membership, RLS/grant, Netlify setting, merge, or deployment changes.
+
+## 21. GitHub branch protection and CI guardrails (2026-12-07)
+
+- Read-only GitHub metadata confirms `main` has `protected=false`, protection disabled, required status-check enforcement off, and no required checks configured. Repository rulesets endpoint returned an empty list.
+- This is a confirmed repository governance gap. No unauthorized push/merge was established.
+- Workflow ID `442907065` is active but only syntax-checks the shipped JS bundle and runs isolated Node tests; it does not build the frontend, run browser/E2E or live Auth integration tests, create deploy artifacts, or deploy.
+- Documentation paths `docs/status/**`, `docs/audits/**`, `docs/architecture/**` are excluded from workflow path filters. Actions artifacts endpoint returned zero artifacts.
+- Proposed branch protection is not enabled; it requires explicit approval after evaluating contributor workflow and emergency bypass needs.
+- Detailed report: `docs/audits/2026-12-07/GITHUB_BRANCH_PROTECTION_AND_CI_GUARDRAIL_REVIEW_2026-12-07.md`.
+- Read-only review; no GitHub settings, code, database, Netlify settings, or deployment changes.
