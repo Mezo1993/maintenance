@@ -410,3 +410,6 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Added `docs/audits/2026-12-07/HISTORICAL_TO_CURRENT_FRONTEND_FEATURE_INVENTORY_2026-12-07.md` with historical UI modules, 12 collection-key continuity checks, current minified helper markers, and explicit limits on static parity claims.
 - Current generic table export contract is visible in minified bundle. Full JSON import and equipment merge remain unverified; do not infer absence solely from minified names. Browser regression against synthetic fixtures is required before source recovery or redesign.
 - No code, data, SQL, Auth, role/site membership, RLS/grants, Netlify, deploy, merge, or PR status changes.
+
+
+- Historical GitHub history shows repeated deletion/re-addition of `maintenance-site/index.html` across multiple commits. This is further evidence that historical JSX revisions are not automatically authoritative for the current minified bundle; no historical file restoration is approved.
