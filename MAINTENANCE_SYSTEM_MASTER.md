@@ -195,3 +195,8 @@ Additional frontend integration blocker: bundle API calls to `/.netlify/function
 ## 16. Production RLS/privilege revalidation (2026-12-07)
 
 Fresh read-only production catalog query reconfirmed 14 public tables with RLS disabled, 0 with RLS enabled, SELECT privilege for both `anon` and `authenticated` on all 14, and 0 public RLS policies. Current Supabase Security Advisor completed with 14 critical RLS-disabled findings and two warnings for executable `SECURITY DEFINER` function `public.rls_auto_enable()` (anon and authenticated). The function was not invoked. No production rows were queried in the aggregate check and no writes/privilege changes were made. Full report: `docs/audits/2026-12-07/PRODUCTION_RLS_PRIVILEGE_REVALIDATION_2026-12-07.md`.
+
+
+## 17. Frontend entrypoint/deployment provenance revalidation (2026-12-07)
+
+Added `docs/audits/2026-12-07/FRONTEND_ENTRYPOINT_AND_DEPLOYMENT_PROVENANCE_REVALIDATION_2026-12-07.md`. Reconfirmed the Arabic RTL entrypoint loads one minified `app.js?v=1793099656692`, includes inline CSS and inline error-handler JavaScript, and current `_headers` has no CSP. The site directory still lacks frontend source, package manifest, lockfile, source map, and build configuration. Netlify base directory, production branch, build command, deploy contexts, and deployed commit/artifact remain unverified; repository `netlify.toml` alone does not prove live settings. No settings, secrets, source runtime, or deployment changed.
