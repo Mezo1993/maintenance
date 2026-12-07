@@ -170,3 +170,50 @@ Fresh read-only catalog inventory confirms:
 This confirms that the customer-owned `postgres` default ACL entries are directly relevant to future objects created by `postgres` in `public`. The separate `supabase_admin` default ACL entries remain platform-managed and must not be altered by the project owner. Existing object grants must still be remediated individually; changing defaults does not retroactively change current tables or sequences.
 
 No SQL writes or ACL changes were made.
+
+## Fresh access-path correlation — browser → Netlify → Supabase Data API
+
+Re-fetched the current remediation-branch source files `maintenance-site/app.js`, `maintenance-site/netlify/functions/data.js`, and `maintenance-site/netlify.toml`.
+
+### Confirmed request chain
+
+1. Browser bundle calls `/.netlify/functions/data`:
+   - GET: `fetch(url, { cache: "no-store" })` with the collection key in the query string; no Authorization header is present.
+   - POST: `fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: ... })`; no Authorization header is present.
+2. Netlify handler accepts GET/POST and checks only a fixed key allowlist and array shape. It does not validate a user session, bearer token, trusted principal, application role, site membership, or record-level access.
+3. Netlify handler forwards requests to `/rest/v1/app_storage` using only the project's publishable key in the `apikey` header. It does not send a user JWT in `Authorization`.
+4. The handler returns the stored `value` array to the browser and permits any origin via `Access-Control-Allow-Origin: *`.
+5. The allowlist includes `users` as well as equipment, work orders, PM plans, purchase requests, transfers, sites, spare parts, activity log, invoices, accessories, readings, and per-record invoice/spare-part image keys.
+
+### Security consequence
+
+A publishable key is not a privileged secret and does not authenticate an individual employee. With no user Authorization JWT, the PostgREST request is made under the anonymous role context. Production catalog checks previously confirmed:
+- RLS is disabled on all 14 public tables, including `app_storage`;
+- `anon` has SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER, and MAINTAIN privileges on those tables.
+
+Therefore, **the current source code establishes a serious anonymous-access path to the allowlisted `app_storage` collections through the Netlify function**, with no employee identity or role/site boundary. GET for the `users` collection returns its complete stored array, which includes a credential-related field in the legacy record shape; this review did not read or reproduce any credential values and does not establish whether they are plaintext or securely hashed. POST accepts a complete array for an allowed key, so unauthorized modification/overwrite is also a serious risk. The allowlist limits keys but is not an authorization control.
+
+This is stronger than a generic concern about possible Data API exposure: the current source explicitly calls the Data API from the server function and the production database grants support the anonymous role. However, we did not send a live HTTP request or test exploitation. The exact deployed Netlify artifact still has not been matched to this repository commit, so this is a confirmed source-and-database configuration path, not proof that the currently deployed artifact is byte-for-byte identical.
+
+### CORS and key interpretation
+
+- `Access-Control-Allow-Origin: *` does not itself bypass server-side authorization, but the handler currently has no server-side user authorization to protect.
+- The publishable key is expected to be client-visible and is not a service-role secret. Its presence is not itself a secret leak.
+- The risk comes from the anonymous database role's broad grants, disabled RLS, and the unauthenticated Netlify proxy.
+
+### Required containment design (not applied)
+
+- Do not immediately revoke `anon` grants or enable RLS on production: that could break all current application reads/writes and cause user downtime.
+- First build and test a backward-compatible authenticated server boundary in an isolated environment, with trusted Supabase Auth verification, legacy identity mapping, server-derived six-role/site/record authorization, narrow operations, concurrency controls, and full test coverage.
+- Then prepare a separate, approved production containment/release plan with recovery proof, a short verification window, rollback steps, and data integrity checks.
+- Until then, treat the endpoint and its allowlisted collections as high-risk; avoid sharing the function URL or any data extracts. Do not perform live probing against production without a separately approved test plan.
+
+### Supabase documentation basis
+
+Supabase's current API security guidance explains that Data API access requires both PostgreSQL grants and RLS: grants determine whether a role can access an object, and RLS controls which rows that role can access. It warns that granted tables without RLS can be accessed by matching Data API roles. It also describes publishable keys as API keys, not employee identity tokens.
+
+References:
+- https://supabase.com/docs/guides/api/securing-your-api
+- https://supabase.com/docs/guides/getting-started/api-keys
+
+No production requests, SQL writes, grants/revokes, RLS changes, Auth changes, Netlify settings, deployment, or merge were performed.
