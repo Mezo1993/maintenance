@@ -446,3 +446,13 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - UI role ranking still uses legacy role labels rather than the approved six-role server-side model.
 - Target lifecycle documented: verified-mailbox provisioning, one-to-one private identity mapping, server-enforced active state and authorization, Auth-managed password change/recovery, provider session termination, auditable disable/logout, and no secret logging.
 - Source-review observations only. No actual records/credentials were accessed; no user/Auth/role/site/DB/RLS/grant/runtime/Netlify/merge/deployment changes.
+
+
+## 35. User administration privilege and deletion semantics review (2026-12-07)
+
+- Added `docs/audits/2026-12-07/USER_ADMINISTRATION_PRIVILEGE_AND_DELETION_SEMANTICS_REVIEW_2026-12-07.md`.
+- Users UI is gated and filtered using client-side legacy role-rank flags; it exposes editing of username, password, role label, and site ID. This is not server-side authorization.
+- Generic table renders edit but no reachable delete control in the inspected row renderer. The generic wrapper contains a destructive array-filter callback, but current UI does not appear to invoke it; deletion availability is therefore not established. Future design should prefer deactivation and history retention, not deletion.
+- User changes are persisted by replacing the full users array through the unauthenticated generic data handler. No server-side self-escalation prevention, last-admin invariant, canonical site validation, or role authorization was found. This also inherits documented concurrent whole-array overwrite risk.
+- Future controls: distinct server-authorized account actions, immutable IDs, approved role/site mappings, self-escalation and last-admin protections, audited deactivation, transactional per-record updates, and synthetic direct-API/concurrency tests.
+- Documentation-only; no user records, credentials, Auth, roles, site assignments, SQL/RLS/grants, runtime, Netlify, merge, or deployment changed.
