@@ -602,3 +602,5 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Do not run blanket REVOKE or RLS changes: the current legacy application data path has not been migrated to verified authenticated server-side access and could break.
 - Detailed report: `docs/audits/2026-12-07/PRODUCTION_TABLE_GRANTS_AND_ANON_WRITE_PRIVILEGE_REVALIDATION_2026-12-07.md`.
 - No production changes made.
+
+- Follow-up ACL expansion also confirmed `MAINTAIN` is granted to `anon` and `authenticated` on the same public tables; no grant option observed. No permission changes made.
