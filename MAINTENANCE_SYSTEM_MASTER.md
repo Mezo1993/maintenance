@@ -403,3 +403,15 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Latest separately recorded isolated CI result in the current branch history: GitHub Actions run `47763732557` — **142 passed, 0 failed, 0 skipped**, including browser bundle syntax check. These are synthetic/unit tests, not live API/Auth/RLS/browser integration tests.
 - PR #1 was rechecked after the report commit: open and Draft, not merged. GitHub's current snapshot reports `mergeable=false` / `mergeable_state=dirty`; this must be investigated before any future merge consideration. No merge or deployment was attempted.
 - No production data, SQL, schema, RLS, grants, Auth identities, roles, memberships, Netlify settings, or application runtime was changed.
+
+
+## 30. Live save path and versioned-write integration revalidation — 2026-12-07
+
+- Added `docs/audits/2026-12-07/LIVE_SAVE_PATH_AND_VERSIONED_WRITE_INTEGRATION_REVALIDATION_2026-12-07.md`.
+- Confirmed the browser performs a local fingerprint comparison and a separate pre-save GET before POST. This reduces some stale-page overwrites but is non-atomic; a second writer can commit between the check and full-array POST (TOCTOU race).
+- Confirmed the post-save check compares collection length, not a canonical payload digest or authoritative committed version.
+- Confirmed the pure `versioned-write-policy.js` helper is not imported by the live handler; the handler does not accept expected version or idempotency metadata and still upserts full collection arrays.
+- The 10 helper tests prove decision logic only, not atomicity or live handler integration.
+- Revalidated latest CI run `47763732557`: 142 tests passed, 0 failed; browser bundle syntax check passed. Executed commit `9eba8e2ccb4b0ab7556f7db1bdc0d7c1b8a48194`; run is associated with PR #1. This does not prove live API/Auth/RLS/browser E2E/concurrency safety.
+- The test-coverage report was corrected to include this later CI evidence: `docs/audits/2026-12-07/NETLIFY_DATA_HANDLER_TEST_COVERAGE_GAP_REVIEW_2026-12-07.md`.
+- No app runtime code, production database, SQL, RLS, grants, Auth identities, Netlify configuration, merge, or deployment was changed.
