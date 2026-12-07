@@ -352,3 +352,12 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - This is consistent with the legacy browser-side login design found in source, but does not prove the exact deployed artifact.
 - Detailed report: `docs/audits/2026-12-07/PRODUCTION_AUTH_AND_STORAGE_RECOVERY_INVENTORY_2026-12-07.md`.
 - No Auth, Storage, application data, schema, or deployment changes.
+
+## 27. Legacy image storage and backup scope revalidation (2026-12-07)
+
+- Production `app_storage` schema is `key text, value jsonb, updated_at timestamptz`.
+- Aggregate-only counts: 42 `invimg-*` rows (8,386,658 JSONB bytes) and 3 `spimg-*` rows (682,861 JSONB bytes), total 45 image-key rows / 9,069,519 JSONB bytes. No image contents or full key suffixes were read.
+- Current branch `app.js` uses the Netlify data API to store/load these image values as JSONB under `invimg-*` and `spimg-*` keys; inspected source does not use Supabase Storage APIs. Current deployed artifact identity is still unverified.
+- Supabase Storage's zero buckets/objects does not mean the application has no images. A complete database dump must include `app_storage` data and JSONB image payloads.
+- Detailed report: `docs/audits/2026-12-07/LEGACY_IMAGE_STORAGE_AND_BACKUP_SCOPE_REVALIDATION_2026-12-07.md`.
+- Read-only source and aggregate data inspection only; no production changes.
