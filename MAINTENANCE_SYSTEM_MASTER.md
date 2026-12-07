@@ -512,3 +512,15 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Historical aggregate context only: the prior image-storage review observed 42 invoice-image rows and 3 spare-part-image rows (9,069,519 JSONB bytes) and zero Supabase Storage objects at that time. These counts were not refreshed by section 40.
 - Future design requires private controlled storage for new binary uploads only after approval, server-side identity/site authorization, content and size validation, immutable staging, operation IDs, SHA-256 verification, idempotent parent-reference finalization, read-only reconciliation, and isolated restore parity.
 - Documentation-only. No payloads, database, schema, RLS, grants, Auth, storage objects, Netlify settings, source application code, merge, or deployment changed.
+
+
+## 41. Attachment reference integrity and verification review (2026-12-07)
+
+- Added `docs/audits/2026-12-07/ATTACHMENT_REFERENCE_INTEGRITY_AND_VERIFICATION_REVIEW_2026-12-07.md` after a focused static reinspection of image upload, migration, save, read-back, and display paths.
+- Clarification: the 5.4-million threshold is a browser-side `JSON.stringify(collection).length` guard for a whole collection save. It is not a per-image byte limit and is not enforced by the Netlify handler.
+- Generic collection save verifies the read-back array length, not exact element equality or a decoded-image SHA-256 digest. The legacy image migration similarly checks that a first value exists and has the same string length; same-length content mismatch is not excluded.
+- New invoice image keys are written before the invoice and spare-parts parent collections, which are then saved separately. A later failure can leave an orphan image-key row or a partially persisted invoice/parts operation. The legacy migration leaves original embedded image values in the parent arrays until the parent-array updates succeed; it does not intentionally delete those originals during the key-write stage.
+- The display path consumes the first element of the image-key array. The handler accepts arrays but does not validate a single valid JPEG data URL or decoded image integrity.
+- No fresh live parent-to-image-key reconciliation was run. Missing references, orphan candidates, duplicate keys, malformed image arrays, and embedded-vs-key conflicts remain unquantified. A safe aggregate-only reconciliation specification is included in the report.
+- Existing handler tests are mocked HTTPS tests; they do not prove live image-byte integrity or deployed behavior.
+- Documentation-only. No database reads/writes, payload access, source code, storage, permissions, Auth, Netlify settings, merge, or deployment changed.
