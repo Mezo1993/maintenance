@@ -432,3 +432,12 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Current-branch findings are clearly separated from target requirements; helper-module presence is not treated as proof of runtime enforcement.
 - No code, database, Auth, roles, RLS/grants, synthetic data, tests, Netlify configuration, deployment, merge, or production data changed.
 - Next blocker remains evidence of deployed Netlify artifact/configuration or reproducible frontend source/build, followed by a proven isolated environment compatible with the legacy collection contract.
+
+
+### Current API handler/auth helper source revalidation (2026-12-07)
+- Re-fetched current branch handler, auth helper, authorization policy helper, helper tests, Netlify config, and headers.
+- Confirmed current `data.js` still has no bearer verification or trusted principal/role/site authorization; it supports collection GET and array POST, wildcard CORS, and does not allow Authorization in CORS headers.
+- Confirmed auth/policy helpers remain explicitly design-stage and unintegrated. Unit tests use injected mocks; they do not prove real Supabase Auth or deployed handler enforcement.
+- Confirmed repository Netlify config does not establish live Netlify settings or deployed artifact. Publishable API key in source is not classified as a service-role secret; effective security depends on Auth, database privileges, RLS, and deployed configuration.
+- Added detailed evidence and safe sequencing in `docs/audits/2026-12-07/CURRENT_API_HANDLER_AUTH_HELPER_SOURCE_REVALIDATION_2026-12-07.md`.
+- No app code, SQL, data, Auth, role/site membership, RLS/grants, Netlify settings, deployment, or PR status changed.
