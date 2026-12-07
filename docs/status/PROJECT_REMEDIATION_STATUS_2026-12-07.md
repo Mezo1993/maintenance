@@ -612,3 +612,10 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Per-owner default ACLs for `postgres` and `supabase_admin` broadly grant table/sequence/function privileges for future objects in `public`.
 - A safe privilege remediation must include existing table ACLs, sequence ACLs, routine EXECUTE ACLs, and future-object default ACLs. No changes have been applied.
 - Detailed findings: `docs/audits/2026-12-07/PRODUCTION_TABLE_GRANTS_AND_ANON_WRITE_PRIVILEGE_REVALIDATION_2026-12-07.md`.
+
+## Corrective interpretation and verification limits
+
+- Supabase Security Advisor flags `public.rls_auto_enable()` as callable via RPC by anon/authenticated; catalog confirms SECURITY DEFINER but return type is `event_trigger` and body depends on event-trigger context. No direct call was attempted, so successful arbitrary RPC execution remains unproven. Keep as an exposed EXECUTE concern requiring review.
+- Observed `supabase_admin` default ACLs are platform-managed; do not change them. Review customer-owned `postgres` defaults separately.
+- Actual Data API exposed-schema settings and direct RPC reachability remain unverified. The PostgREST log path metadata was insufficient to establish request paths.
+- Corrective details: `docs/audits/2026-12-07/PRODUCTION_TABLE_GRANTS_AND_ANON_WRITE_PRIVILEGE_REVALIDATION_2026-12-07.md`.
