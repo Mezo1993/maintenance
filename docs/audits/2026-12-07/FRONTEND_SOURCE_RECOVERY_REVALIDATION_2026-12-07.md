@@ -64,6 +64,27 @@ A second focused marker comparison was run against the current remediation-branc
 
 The historical source itself contains the old `admin123` fallback, so it is demonstrably unsafe to restore wholesale even aside from its age and unverified equivalence.
 
+## Exact role and section constants in the remediation bundle
+
+The Unicode-decoded current remediation bundle exposes this role-rank object in readable text:
+
+```js
+var ROLE_RANK = {
+  فني: 0,
+  "مسؤول صيانة": 1,
+  "مهندس صيانة": 2,
+  "مدير الصيانة": 3,
+  أدمن: 4
+};
+function rankOf(user) {
+  return ROLE_RANK[user && user.role_name] ?? 0;
+}
+```
+
+The actual minified identifiers are different, but the values above are the exact decoded object semantics. The object has five legacy roles; the approved `مشرف الصيانة` role is not represented, and unknown roles fall back to rank 0. This is a confirmed client-side authorization/UI compatibility gap. It is not a statement that role assignments were changed or that unauthorized access has been exploited.
+
+The same bundle maps these operational sections: equipment, workorders, pmplans, purchaserequests, transfers, spareparts, users, sites, invoices, accessories, and readings. Their Arabic labels are present. The prior trace therefore isolates the full-data restore UI as a missing workflow while the core operational section labels remain present; this is not a full behavioral regression test of those pages.
+
 ## Decision — do not restore or replace source yet
 
 Do not copy the historical HTML over the current shell, do not replace `app.js`, and do not hand-edit the minified bundle. A replacement could remove later UI functionality, alter data workflows, or disrupt the live system.
