@@ -64,6 +64,8 @@ function validTransfer(transfer) {
     item.type === expected[index] &&
     typeof item.actorId === "string" && item.actorId.trim() !== "" &&
     KNOWN_ROLES.has(item.actorRole) && validTime(item.at) &&
+    (index === 0 ? item.siteId === transfer.fromSiteId : true) &&
+    (index === 1 ? item.fromSiteId === transfer.fromSiteId && item.toSiteId === transfer.toSiteId : true) &&
     (index === 2 ? item.siteId === transfer.fromSiteId : true) &&
     (index === 3 ? item.siteId === transfer.toSiteId : true) &&
     (index === 0 || Date.parse(item.at) >= Date.parse(transfer.events[index - 1].at))
@@ -126,7 +128,7 @@ function requestTransfer({ asset, destinationSiteId, reason, actor, at, transfer
     reason: reason.trim(),
     status: "requested",
     events: [{
-      type: "requested", actorId: actor.userId, actorRole: actor.role, at,
+      type: "requested", actorId: actor.userId, actorRole: actor.role, at, siteId: asset.siteId,
     }],
   };
   return { ok: true, asset, transfer };
@@ -153,7 +155,9 @@ function approveTransfer({ transfer, asset, actor, at } = {}) {
 
   return {
     ok: true,
-    transfer: appendEvent({ ...transfer, status: "approved" }, "approved", actor, at),
+    transfer: appendEvent({ ...transfer, status: "approved" }, "approved", actor, at, {
+      fromSiteId: transfer.fromSiteId, toSiteId: transfer.toSiteId,
+    }),
   };
 }
 
