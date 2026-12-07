@@ -50,3 +50,18 @@ The function was not invoked. Its body, search_path, side effects, and intended 
 
 ## Explicit non-actions
 No `ALTER TABLE`, `CREATE POLICY`, `GRANT`, `REVOKE`, function execution, Auth user changes, row reads, row writes, or production deployment occurred during this revalidation.
+
+
+## Read-only inspection of `public.rls_auto_enable()`
+Catalog inspection of the function and event-trigger registration found:
+- Function signature: `public.rls_auto_enable()`
+- Owner: `postgres`
+- `SECURITY DEFINER`: true
+- Function setting: `search_path=pg_catalog`
+- ACL includes EXECUTE for `anon`, `authenticated`, `service_role`, and owner.
+- It is registered as enabled event trigger `ensure_rls` for `ddl_command_end`, limited to `CREATE TABLE`, `CREATE TABLE AS`, and `SELECT INTO`.
+- Its body attempts to enable RLS on newly created tables in `public`, and logs failures.
+
+This clarifies the advisor warning: the function is an event-trigger function, not an ordinary application RPC. The current evidence does **not** establish that an anon/authenticated caller can successfully invoke it through PostgREST; no invocation was attempted. The enabled DDL event trigger appears intended to enable RLS on newly created public tables, but it does not retroactively enable RLS on existing tables. The existing 14-table RLS-disabled finding remains confirmed.
+
+The EXECUTE grants to anon/authenticated are unnecessary-looking exposure and should be reviewed, but do not revoke them or alter the event trigger without a tested change plan and explicit approval. The configured `search_path=pg_catalog` is a positive hardening detail; it does not remove the advisor's ACL warning.
