@@ -42,6 +42,17 @@ A read-only aggregate over selected `app_storage` JSON arrays returned:
 
 The `app_storage` table currently contains 56 rows in total. The inventory above lists the 11 core collection keys only; it does not enumerate the 45 image-key rows.
 
+## Normalized role catalog metadata
+
+A read-only metadata-only query returned four normalized role rows:
+
+- `مدير الصيانة`
+- `مهندس صيانة`
+- `مسؤول صيانة`
+- `فني`
+
+Each row currently has an empty JSON object in `permissions` (`{}`). The normalized catalog therefore does not itself express the approved six-role matrix: `مدير النظام` and `مشرف الصيانة` are not present in this four-row catalog. This is a catalog observation only; no account or role was added, renamed, or remapped.
+
 ## Confirmed interpretation
 
 1. The relational `public.users` and `public.sites` tables do not currently contain the same number of records as the legacy application collections (1 vs 9 users; 1 vs 17 sites).
