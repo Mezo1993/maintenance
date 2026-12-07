@@ -216,3 +216,6 @@ Historical source structure was further inventoried: named UI modules include Lo
 ## 19. Historical-to-current frontend feature inventory (2026-12-07)
 
 Added `docs/audits/2026-12-07/HISTORICAL_TO_CURRENT_FRONTEND_FEATURE_INVENTORY_2026-12-07.md`. The review records the historical named UI modules, verifies that all 12 legacy collection-key literals remain in the current bundle, and distinguishes minified/current evidence from unverified feature parity. A minified generic table export contract is visible; full JSON import and equipment merge are not confirmed in the current bundle and remain browser-test items. Historical component-name absence alone is not proof of feature removal. No source or runtime was modified.
+
+
+Historical GitHub path review found three separate commits deleting older versions of `maintenance-site/index.html` (497, 529, and 813 removed lines in inspected patches), followed by a later re-add of a JSX/Babel source candidate. This confirms repeated entrypoint churn and further weakens any assumption that one historical HTML revision is the canonical source for the current bundle. All historical versions remain reference evidence only. See the expanded source/CI provenance audit.
