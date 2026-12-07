@@ -545,3 +545,10 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Documentation paths are excluded from workflow triggers; Actions artifacts listing is empty.
 - No protection setting or workflow was changed. Enabling branch protection requires explicit approval.
 - Detailed report: `docs/audits/2026-12-07/GITHUB_BRANCH_PROTECTION_AND_CI_GUARDRAIL_REVIEW_2026-12-07.md`.
+
+## Netlify deploy check revalidation
+
+- GitHub check-runs for remediation head `317721fc171be05edf785131e077f4bfa46942bc` show three Netlify App checks (redirect rules, header rules, pages changed), all neutral with output title `Deploy canceled`, pointing to deploy ID `6b165c14d867759351c81cdd`.
+- Cancellation reason and whether this was production or preview remain unknown because Netlify deploy detail/log access is unavailable.
+- Do not retry deploy until logs/reason are reviewed. No deployment was initiated.
+- Details: `docs/audits/2026-12-07/DEPLOYMENT_BOUNDARY_AND_PRODUCTION_API_ACTIVITY_REVALIDATION_2026-12-07.md`.
