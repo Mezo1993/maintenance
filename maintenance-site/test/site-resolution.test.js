@@ -108,6 +108,44 @@ test("transfer site scope deduplicates same-site endpoints", () => {
   }), { kind: "multi_site", siteIds: ["SITE-A"] });
 });
 
+test("equipment transfer source must match the asset's persisted current site", () => {
+  assert.deepEqual(resolve("transfers", {
+    transfer_id: "TR6", equipment_id: "EQ1", from_site_id: "SITE-A", to_site_id: "SITE-B",
+  }), { kind: "multi_site", siteIds: ["SITE-A", "SITE-B"] });
+  assert.deepEqual(resolve("transfers", {
+    transfer_id: "TR7", equipment_id: "EQ1", from_site_id: "SITE-B", to_site_id: "SITE-A",
+  }), { kind: "conflict", reason: "transfer_source_differs_from_equipment_current_site" });
+  assert.equal(resolve("transfers", {
+    transfer_id: "TR8", equipment_id: "EQ1", from_site_id: "SITE-A", to_site_id: "SITE-B",
+  }, { equipmentById: { EQ1: { equipment_id: "EQ1" } } }).reason, "missing_transfer_asset_current_site");
+  assert.equal(resolve("transfers", {
+    transfer_id: "TR9", equipment_id: "EQ1", from_site_id: "SITE-A", to_site_id: "SITE-B",
+  }, { equipmentById: { EQ1: { equipment_id: "EQ1", site_id: "LEGACY" } } }).reason, "unknown_transfer_asset_current_site");
+});
+
+test("accessory transfer source and linked equipment site must be consistent", () => {
+  assert.deepEqual(resolve("transfers", {
+    transfer_id: "TR10", accessory_id: "ACC1", from_site_id: "SITE-A", to_site_id: "SITE-B",
+  }), { kind: "multi_site", siteIds: ["SITE-A", "SITE-B"] });
+  assert.deepEqual(resolve("transfers", {
+    transfer_id: "TR11", accessory_id: "ACC1", from_site_id: "SITE-B", to_site_id: "SITE-A",
+  }), { kind: "conflict", reason: "transfer_source_differs_from_accessory_current_site" });
+  assert.deepEqual(resolve("transfers", {
+    transfer_id: "TR12", accessory_id: "ACC1", from_site_id: "SITE-A", to_site_id: "SITE-B",
+  }, { accessoryById: { ACC1: { acc_id: "ACC1", site_id: "SITE-A", equipment_id: "EQ2" } } }),
+  { kind: "conflict", reason: "transfer_accessory_equipment_site_mismatch" });
+  assert.equal(resolve("transfers", {
+    transfer_id: "TR13", accessory_id: "ACC1", from_site_id: "SITE-A", to_site_id: "SITE-B",
+  }, { accessoryById: { ACC1: { acc_id: "ACC1", equipment_id: "EQ1" } } }).reason, "missing_transfer_asset_current_site");
+});
+
+test("transfer with both asset references is rejected as ambiguous", () => {
+  assert.equal(resolve("transfers", {
+    transfer_id: "TR14", equipment_id: "EQ1", accessory_id: "ACC1",
+    from_site_id: "SITE-A", to_site_id: "SITE-B",
+  }).reason, "transfer_asset_missing_or_ambiguous");
+});
+
 test("user membership requires an exact canonical site ID", () => {
   assert.deepEqual(resolve("users", { user_id: "U1", site_id: "SITE-A" }), {
     kind: "single_site", siteIds: ["SITE-A"],
