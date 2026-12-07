@@ -183,3 +183,12 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Added review-only reconciliation process in `docs/audits/2026-12-07/PRODUCTION_SITE_RECONCILIATION_REVIEW_PLAN_2026-12-07.md`; no raw production identifiers or proposed mappings are committed.
 - The helper remains disconnected from the live API; its boolean evidence/identity inputs must be supplied by trusted systems. These unit tests do not establish production authorization.
 - No production reads/writes were performed in the helper/test change; no data, schema, RLS, grants, Auth users, memberships, Netlify settings, merge, or deployment changed. PR #1 remains Draft.
+
+
+### Production release readiness gate review (2026-12-07)
+- Added `docs/status/PRODUCTION_RELEASE_READINESS_GATES_2026-12-07.md`.
+- Decision: **not ready for production merge/deployment**. PR #1 remains Draft.
+- Consolidated mandatory evidence gates for backup restore/recovery, identity and site membership, record-level API authorization, concurrency/idempotency, unresolved site reconciliation, isolated end-to-end testing, reproducible frontend provenance, and verified Netlify environment targeting.
+- Explicitly prohibited blanket RLS/grant changes, legacy data replacement, fuzzy site mapping, premature legacy-login shutdown, and opening an unverified preview.
+- Latest verified automated test result remains 132 passed / 0 failed on run `47756860300`; documentation-only commits after that test do not change tested code.
+- No production data/configuration, database schema, RLS/grants, Auth, memberships, Netlify settings, merge, or deployment changed.
