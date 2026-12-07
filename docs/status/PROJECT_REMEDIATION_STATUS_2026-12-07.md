@@ -260,3 +260,16 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - The proposed role matrix remains a business-process recommendation; no role permissions or user assignments were changed.
 - Handler integration must load trusted persisted transfer/asset state and server-side memberships, not accept client-supplied event history.
 - No production data, SQL, Auth, roles, memberships, RLS, grants, Netlify, merge, or deployment changes. PR #1 remains Draft.
+
+
+### Transfer lifecycle event chronology hardening (2026-12-07)
+- Added a shared non-decreasing event-time guard to approval, source handover, destination receipt, and completion. New events earlier than the latest prior event are rejected before returning success.
+- Added regression coverage for backward timestamps at each transition.
+- CI run `47760204860`: **139 passed, 0 failed, 0 skipped**; browser bundle syntax check passed.
+- Evidence: `docs/audits/2026-12-07/TRANSFER_LIFECYCLE_EVENT_CHRONOLOGY_HARDENING_2026-12-07.md`.
+- Server-side timestamps and durable atomic event persistence remain future handler/database requirements; the helper alone cannot guarantee them.
+
+### Transfer lifecycle role-boundary review (2026-12-07)
+- Confirmed the helper currently permits any recognized role with matching site membership to request, hand over, or receive; only final approval is manager-only. Completion requires the same actor as receipt but does not independently restrict the actor's role.
+- Recorded the proposed six-role responsibility boundary and required narrow action vocabulary in `docs/audits/2026-12-07/TRANSFER_LIFECYCLE_ROLE_BOUNDARY_REVIEW_2026-12-07.md`.
+- This role matrix remains a recommendation pending business-process confirmation. No user role, permission, or membership was changed.
