@@ -1,0 +1,47 @@
+# Frontend Source Recovery Revalidation — 2026-12-07
+
+## Scope and safety
+Read-only Git history and file inspection. No application file, database, account, permission, Netlify setting, or production deployment was changed. This report is documentation only.
+
+## Confirmed repository facts
+
+1. Historical readable frontend source exists at commit `f381a7b31eaf3d3bc1c5af490023186ecb11f9e8`, path `maintenance-site/index.html`. It is a full React 18.2 + ReactDOM + Babel Standalone page and was 2,245 lines / approximately 119 KB in the earlier repository inventory. It includes the legacy `ImportPanel` implementation.
+   - https://github.com/Mezo1993/maintenance/blob/f381a7b31eaf3d3bc1c5af490023186ecb11f9e8/maintenance-site/index.html
+
+2. Commit `3df7a2ed7eb1af8d0023846fec95f94c34d76718` removed the historical `maintenance-site/index.html`; at that commit the path is an empty blob (SHA `e69de29...`).
+   - https://github.com/Mezo1993/maintenance/commit/3df7a2ed7eb1af8d0023846fec95f94c34d76718
+
+3. Commit `c7839f6ad78c7588c1af32cac342ac37b9603be8` subsequently added a new 68-line HTML shell and `maintenance-site/app.js`. The shell loads `app.js?v=1793097450361`; the app.js blob at this commit is 317,046 characters (blob SHA `72777108e4502853e64e5c2e1596a9f061dc20e6`). The commit diff shows the HTML shell addition, while GitHub did not provide a textual app.js patch.
+   - https://github.com/Mezo1993/maintenance/commit/c7839f6ad78c7588c1af32cac342ac37b9603be8
+
+4. The current default-branch HTML shell has blob SHA `16b6692a1f4038d4d8a5ff11df07c317c04297b7`, is approximately 5.3 KB, and loads `app.js?v=1793099656692`. The current default-branch app.js has blob SHA `092bdff3bd9cd229a1dbe3769eb4d5a783455cc0` and is approximately 314,781 characters. The same current app.js blob is present at commit `9c3474464d6b3394dcf58acf3668ab01a6eac694`.
+   - https://github.com/Mezo1993/maintenance/blob/main/maintenance-site/index.html
+   - https://github.com/Mezo1993/maintenance/blob/main/maintenance-site/app.js
+
+5. The checked current `maintenance-site/app.js.map` path returns 404. No `package.json`, lockfile, or recognizable build configuration was found by the earlier repository inventory/search. Absence from this inspected path/search is not proof that no external build process or local source archive exists.
+
+6. The older readable source at `f381a7b` is not the same artifact as the current deployment entry point. The current shell and compiled bundle were introduced later. The historic source predates the shell/bundle transition and may contain behavior not present in the current bundle or omit later changes.
+
+## Assessment
+
+- **Confirmed:** readable historical source is recoverable from Git history.
+- **Confirmed:** the current app is served from a small HTML shell plus a compiled/minified `app.js`.
+- **Confirmed:** no source map was found at the expected adjacent path.
+- **Not established:** exact source revision and build command that generated the current 314,781-character bundle.
+- **Not established:** byte-for-byte or full behavioral equivalence between the historic 2,245-line source and the current compiled bundle.
+- **Not established:** whether the currently deployed Netlify artifact exactly matches the GitHub default branch or a particular commit. The Netlify status/deploy configuration still needs independent verification.
+
+## Decision — do not restore or replace source yet
+
+Do not copy the historical HTML over the current shell, do not replace `app.js`, and do not hand-edit the minified bundle. A replacement could remove later UI functionality, alter data workflows, or disrupt the live system.
+
+## Safe next steps
+
+1. Continue commit-level comparison of the readable source, intermediate bundle versions, and current bundle; enumerate semantic differences before considering restoration.
+2. Search available Git tags, branches, artifacts, and local project archives for the exact source and build metadata that generated the current bundle.
+3. Recover the exact deployed commit and Netlify build context read-only before preparing any candidate rebuild.
+4. If source reconstruction is necessary, perform it on a separate branch and isolated preview. Preserve the current bundle unchanged as a rollback artifact; compare all screens, data keys, save paths, and existing workflows before requesting approval.
+5. Keep the six-role authorization and site-isolation remediation separate from source restoration; restoring readable source does not secure the current API or database.
+
+## Status
+Documentation/research only. No production, database, Netlify, user, or permission changes. No merge or deployment authorized.
