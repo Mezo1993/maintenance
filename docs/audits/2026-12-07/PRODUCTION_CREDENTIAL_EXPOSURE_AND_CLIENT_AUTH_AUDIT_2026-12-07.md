@@ -70,3 +70,10 @@ A fresh read-only Supabase Security Issues check on 2026-12-07 reports:
 - `authenticated_security_definer_function_executable`: warning, 1 function (`public.rls_auto_enable()`).
 
 The function was not invoked and no grants or event triggers were modified. These advisor findings reinforce that the issue is broader than the JSON `users` collection. Do not blanket-enable RLS or revoke privileges without an application-wide staged policy plan, because this could disrupt production.
+
+
+## Additional client bootstrap finding
+
+A further source inspection of the browser bootstrap shows that its initial effect calls `Promise.all` for all 12 core collections — including `users`, equipment, work orders, PM plans, purchase requests, transfers, sites, spare parts, activity log, invoices, accessories, and readings — before the component renders the login screen. The local login check occurs only after this data load.
+
+Combined with the unauthenticated collection GET in the reviewed handler and the production `anon` SELECT grant/RLS-disabled state, this means the reviewed architecture has no server-side confidentiality boundary around those collections. If the reviewed source matches the deployed artifact and the Data API is exposed as configured, a visitor need not pass the UI login to request collection data. The deployed artifact and Data API exposure settings still require read-only verification; no direct credential or operational-record retrieval was attempted.
