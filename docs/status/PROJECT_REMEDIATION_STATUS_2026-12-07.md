@@ -91,3 +91,13 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Re-fetched `maintenance-site/netlify/functions/data.js` and `maintenance-site/data.js` from the remediation branch.
 - Both files are exactly identical by fetched text and share blob SHA `7d9b6ef6a78df337a7dee8bcc4229bd19fb2787b` (5,226 characters).
 - This confirms repository-copy parity only; it does not establish the deployed Netlify function matches these files or that the endpoint is authenticated/authorized.
+
+
+### Fresh production RLS and table-grant revalidation (2026-12-07 05:01 UTC)
+- Rechecked both Supabase projects: production and test projects report ACTIVE_HEALTHY.
+- Production still has 14/14 public tables with RLS disabled; current table inventory reports 56 rows in `app_storage`.
+- Fresh Security Advisor observation reports 14 critical RLS-disabled findings plus warnings for `public.rls_auto_enable()` being executable by both `anon` and `authenticated` as a SECURITY DEFINER function.
+- A fresh read-only aggregate query against `information_schema.role_table_grants` confirms both `anon` and `authenticated` have SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, and TRIGGER on all 14 inspected public tables.
+- Detailed evidence: `docs/audits/2026-12-07/PRODUCTION_RLS_AND_GRANTS_REVALIDATION_2026-12-07_0501UTC.md`.
+- No RPC invocation, production write, SQL mutation, RLS/grant change, Auth change, merge, or deployment was performed. The findings do not prove a malicious invocation or specific data extraction.
+- Do not apply blanket RLS-enable SQL or blanket privilege revocation; first complete identity/site reconciliation, isolated authorization tests, backup/restore proof, and an explicitly approved containment plan.
