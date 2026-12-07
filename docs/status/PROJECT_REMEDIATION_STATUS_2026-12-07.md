@@ -229,3 +229,14 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - No policy code or runtime behavior changed. No production data, database, Auth, roles, memberships, Netlify settings, merge, or deployment changed.
 - PR #1 remains open and Draft. Production remains NOT READY.
 - Claude is suitable for a local read-only trace of admin dashboards, activity-log event relationships, task-assignment write paths, and source/build provenance. A restricted prompt is included in the report; no Claude access or local execution is claimed.
+
+
+### Transfer source-site validation remediation (2026-12-07)
+- Repaired the pure `site-resolution.js` transfer resolver so the referenced equipment/accessory must exist, have a canonical current `site_id`, and match the declared `from_site_id`. Accessory-to-equipment site consistency is also checked; ambiguous dual asset references are rejected.
+- Added regression tests for equipment/accessory source mismatch, missing/unknown current site, linked accessory/equipment mismatch, and ambiguous asset references.
+- Code commits: `2e5770ef6d9f89488327d4d5fa1320d7ab99e036` and `b253b696c049e44e7f403f7291d26710ae9dd237`; corrected one expected-result assertion in `0e65129e6f79d278f8fba06a7d7de93ffb33ce26`.
+- First CI run `47759573095` caught one expected-reason mismatch (134 passed, 1 failed); the assertion was corrected.
+- Full rerun `47759622626` succeeded: **135 passed, 0 failed, 0 skipped**; browser bundle syntax check passed.
+- Detailed evidence: `docs/audits/2026-12-07/TRANSFER_SOURCE_SITE_VALIDATION_REMEDIATION_2026-12-07.md`.
+- This is isolated pure-helper/test remediation only. `site-resolution.js` remains disconnected from the live Netlify handler; no production transfer/equipment data, SQL, schema, RLS, grants, Auth, users, roles, memberships, Netlify configuration, merge, or deployment was changed.
+- PR #1 remains open and Draft. Do not infer production transfer security from this unit-level result.
