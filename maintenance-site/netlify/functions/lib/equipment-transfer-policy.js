@@ -31,6 +31,14 @@ function validTime(value) {
     !Number.isNaN(Date.parse(value));
 }
 
+function eventTimeFollowsHistory(transfer, at) {
+  if (!validTime(at) || !Array.isArray(transfer?.events) || transfer.events.length === 0) {
+    return false;
+  }
+  const previous = transfer.events[transfer.events.length - 1];
+  return !!previous && validTime(previous.at) && Date.parse(at) >= Date.parse(previous.at);
+}
+
 function validTransfer(transfer) {
   if (!transfer || typeof transfer !== "object" || Array.isArray(transfer) ||
       typeof transfer.transferId !== "string" || !transfer.transferId.trim() ||
@@ -140,7 +148,7 @@ function approveTransfer({ transfer, asset, actor, at } = {}) {
   if (!hasSite(actor, transfer.fromSiteId) || !hasSite(actor, transfer.toSiteId)) {
     return fail("manager_scope_must_cover_both_sites");
   }
-  if (!validTime(at)) return fail("invalid_event_time");
+  if (!eventTimeFollowsHistory(transfer, at)) return fail("invalid_event_time");
   if (!sourceAssetIsCurrent(transfer, asset)) return fail("stale_or_mismatched_asset");
 
   return {
@@ -153,7 +161,7 @@ function recordHandover({ transfer, asset, actor, at, notes = "" } = {}) {
   if (!validTransfer(transfer)) return fail("invalid_transfer");
   if (transfer.status !== "approved") return fail("invalid_state");
   if (!hasSite(actor, transfer.fromSiteId)) return fail("source_handover_scope_denied");
-  if (!validTime(at) || typeof notes !== "string") return fail("invalid_handover_evidence");
+  if (!eventTimeFollowsHistory(transfer, at) || typeof notes !== "string") return fail("invalid_handover_evidence");
   if (!sourceAssetIsCurrent(transfer, asset)) return fail("stale_or_mismatched_asset");
 
   return {
@@ -167,7 +175,7 @@ function recordReceipt({ transfer, asset, actor, at, notes = "", accepted = true
   if (!validTransfer(transfer)) return fail("invalid_transfer");
   if (transfer.status !== "in_transit") return fail("invalid_state");
   if (!hasSite(actor, transfer.toSiteId)) return fail("destination_receipt_scope_denied");
-  if (!validTime(at) || typeof notes !== "string") return fail("invalid_receipt_evidence");
+  if (!eventTimeFollowsHistory(transfer, at) || typeof notes !== "string") return fail("invalid_receipt_evidence");
   if (accepted !== true) return fail("destination_receipt_not_accepted");
   if (!sourceAssetIsCurrent(transfer, asset)) return fail("stale_or_mismatched_asset");
 
@@ -191,7 +199,7 @@ function completeTransfer({ transfer, asset, actor, at } = {}) {
       !hasSite(actor, transfer.toSiteId)) {
     return fail("completion_must_match_destination_receiver");
   }
-  if (!validTime(at)) return fail("invalid_event_time");
+  if (!eventTimeFollowsHistory(transfer, at)) return fail("invalid_event_time");
 
   const updatedAsset = { ...asset, siteId: transfer.toSiteId, version: asset.version + 1 };
   const completedTransfer = appendEvent({ ...transfer, status: "completed" },
