@@ -449,3 +449,12 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Explicitly prohibits naive dual-write, stale backup restore, production backfill/cutover, and destructive cleanup without separate approval and verified controls.
 - Long-term canonical storage model remains an open architecture decision; current test project is not a compatible staging clone.
 - Documentation only; no production query/write, SQL, schema, RLS/grant, Auth, data, role/membership, Netlify, deployment, merge, dual-read/write, or tests executed.
+
+
+### Authorization and domain helper integration readiness (2026-12-07)
+- Added `docs/audits/2026-12-07/AUTHORIZATION_HELPER_INTEGRATION_READINESS_REVIEW_2026-12-07.md`.
+- Re-fetched current branch handler, policy helpers, site resolver, transfer/work-order lifecycle modules, associated tests, and CI workflow.
+- Confirmed helper modules are not wired into the live handler and their pure tests do not establish API/Auth/database integration.
+- Identified the need for a lossless adapter between legacy record field variants and helper input contracts; unresolved historical site ownership must not be auto-mapped.
+- Decision: do not connect helpers directly to whole-array collection GET/POST. Require trusted loaders, narrow commands, transaction/CAS/idempotency, actual handler integration tests, and synthetic browser/API parity first.
+- Documentation only; no tests or runtime/database/Auth/permission/Netlify/deployment changes.
