@@ -326,3 +326,10 @@ A documentation file for the event-trigger finding was inadvertently created on 
 
 
 - Additional source confirmation: browser startup requests all 12 core collections concurrently before rendering the login screen; local credential comparison happens only after loading. Combined with the reviewed unauthenticated GET handler and production anon SELECT/RLS state, this indicates no server-side confidentiality boundary in the reviewed architecture. Actual deployed bundle and Data API exposure must still be verified read-only before asserting deployed exposure.
+
+
+### Production role catalogue drift (2026-12-07)
+- Read-only aggregate check confirms `app_storage.roles` contains 4 distinct strings: فني، مدير الصيانة، مسؤول صيانة، مهندس صيانة.
+- The 9 current user records span 4 labels: أدمن (1)، فني (1)، مسؤول صيانة (4)، مهندس صيانة (3). No user-identifying fields were retrieved.
+- Compared with the approved six roles, the catalogue lacks مدير النظام and مشرف الصيانة; the user collection uses legacy أدمن rather than مدير النظام. The browser role-rank map also lacks مشرف الصيانة.
+- Added `docs/audits/2026-12-07/PRODUCTION_ROLE_CATALOGUE_AND_USER_ROLE_DRIFT_REVIEW_2026-12-07.md`. No role or user assignment was changed. Do not auto-map or rename roles.
