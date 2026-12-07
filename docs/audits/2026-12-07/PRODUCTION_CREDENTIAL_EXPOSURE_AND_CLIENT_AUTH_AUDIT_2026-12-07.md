@@ -60,3 +60,13 @@ Recommended controlled sequence:
 ## Required decision
 
 This finding should take priority over cosmetic UI work and noncritical enhancements. Approval is required before any production containment or account migration action. The first safe next action is a read-only verification of the deployed artifacts and Data API exposure, followed by a staged remediation plan.
+
+
+## Additional current Security Advisor confirmation
+
+A fresh read-only Supabase Security Issues check on 2026-12-07 reports:
+- `rls_disabled_in_public`: **critical**, 14 affected public tables. The list includes `app_storage`, `users`, `roles`, `sites`, `equipment`, `work_orders`, `equipment_transfers`, and other operational tables.
+- `anon_security_definer_function_executable`: warning, 1 function (`public.rls_auto_enable()`).
+- `authenticated_security_definer_function_executable`: warning, 1 function (`public.rls_auto_enable()`).
+
+The function was not invoked and no grants or event triggers were modified. These advisor findings reinforce that the issue is broader than the JSON `users` collection. Do not blanket-enable RLS or revoke privileges without an application-wide staged policy plan, because this could disrupt production.
