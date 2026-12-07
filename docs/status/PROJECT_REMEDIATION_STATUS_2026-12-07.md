@@ -164,3 +164,12 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Helper is pure and disconnected from the live Netlify handler. It does not establish production Auth, RLS, API authorization, or trusted relationship-map loading.
 - Production unresolved classifications remain as documented in `PRODUCTION_COLLECTION_SITE_METADATA_REVALIDATION_2026-12-07.md`.
 - No production changes, merge, or deployment. PR #1 remains Draft.
+
+
+### Production site-reconciliation review plan (2026-12-07)
+- Added `docs/audits/2026-12-07/PRODUCTION_SITE_RECONCILIATION_REVIEW_PLAN_2026-12-07.md`.
+- Consolidated the latest unresolved aggregate classifications: purchase requests 10/24, spare parts 45/97, invoice headers 25/51, user site assignments 6/9 non-exact, transfers 2/5 missing source, and activity log 109/109 without inspected site/resource references.
+- Documented evidence requirements, independent review, per-collection decision rules, privacy boundaries, change-register requirements, concurrency safeguards, rollback/compensation, and post-change acceptance criteria.
+- The report contains no raw record identifiers, site names/IDs, user identifiers, business descriptions, or image data. It proposes no actual record mappings.
+- Review-only documentation. No production query or mutation was performed in this step; no record, schema, RLS/grant, Auth, membership, Netlify, merge, or deployment change was made.
+- All unresolved records remain unresolved pending fresh validation, trusted evidence, independent approval, and explicit authorization for any exact production change.
