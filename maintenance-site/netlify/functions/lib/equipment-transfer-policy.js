@@ -56,6 +56,8 @@ function validTransfer(transfer) {
     item.type === expected[index] &&
     typeof item.actorId === "string" && item.actorId.trim() !== "" &&
     KNOWN_ROLES.has(item.actorRole) && validTime(item.at) &&
+    (index === 2 ? item.siteId === transfer.fromSiteId : true) &&
+    (index === 3 ? item.siteId === transfer.toSiteId : true) &&
     (index === 0 || Date.parse(item.at) >= Date.parse(transfer.events[index - 1].at))
   );
   if (!eventsValid) return false;
