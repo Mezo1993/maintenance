@@ -139,3 +139,17 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Added `docs/audits/2026-12-07/COLLECTION_SITE_RESOLUTION_INVENTORY_2026-12-07.md`.
 - This is static-source evidence only. No fresh production record-content query was performed; unresolved/missing/conflicting relationship counts still require a metadata-only read-only audit.
 - No production data/schema/RLS/grants/Auth/site membership/Netlify configuration changed. PR #1 remains Draft; no merge or deployment.
+
+
+### Fresh production collection/site metadata revalidation (2026-12-07)
+- Revalidated production project status as `ACTIVE_HEALTHY`, PostgreSQL 17.6.1.166.
+- Read-only aggregate counts: equipment 967, workorders 30, pmplans 212, purchaserequests 24, transfers 5, sites 17, spareparts 97, activitylog 109, invoices 51, users 9; accessories and readings currently empty.
+- Equipment: all 967 have valid exact site IDs. Work orders 30/30 and PM plans 212/212 have resolvable equipment references and depend on equipment for site resolution.
+- Purchase requests: 17/24 have equipment references; 3 are dangling; 7 have neither equipment nor site. Total 10/24 currently unresolved.
+- Spare parts: 52/97 link to equipment; remaining 45 have no equipment link and their site values do not match current site IDs, names, or aliases. Total 45/97 unresolved.
+- Invoices: 51/51 have site values; 26 headers contain equipment_ids arrays with 28 equipment links, all valid and same-site. The other 25 invoice header site values do not match current site IDs, names, or aliases.
+- Users: 3/9 site assignments match exact IDs, 5/9 match display names only, 1/9 unmatched. Site catalogue has 17 unique IDs and 16 distinct normalized names.
+- Transfers: all 5 have valid destination IDs; 2 lack source IDs; all 5 lack status/stage. Current asset location matches destination for all five, but the absence of lifecycle state prevents inferring completion.
+- Activity log: 109/109 have no site/resource relationship in inspected fields; keep restricted global until a trusted event-resource model exists.
+- Added `docs/audits/2026-12-07/PRODUCTION_COLLECTION_SITE_METADATA_REVALIDATION_2026-12-07.md`. Corrected invoice relationship description in the static inventory.
+- No production data, schema, RLS, grants, Auth users, site memberships, Netlify settings, merge, or deployment changed. PR #1 remains Draft.
