@@ -537,3 +537,11 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Netlify production settings/deployed artifact remain unverified because no Netlify connector was available. Do not infer deployment from GitHub branch state or Supabase gateway logs.
 - Detailed report: `docs/audits/2026-12-07/DEPLOYMENT_BOUNDARY_AND_PRODUCTION_API_ACTIVITY_REVALIDATION_2026-12-07.md`.
 - No production/runtime/permissions/deployment changes.
+
+## GitHub branch protection and CI guardrails
+
+- Confirmed: GitHub reports `main` unprotected, required checks disabled, and no repository rulesets. No unauthorized push/merge was established.
+- Active workflow `442907065` is limited to bundle syntax check and isolated Node tests; no frontend build, browser/E2E, live Auth integration, artifact publication, or deployment.
+- Documentation paths are excluded from workflow triggers; Actions artifacts listing is empty.
+- No protection setting or workflow was changed. Enabling branch protection requires explicit approval.
+- Detailed report: `docs/audits/2026-12-07/GITHUB_BRANCH_PROTECTION_AND_CI_GUARDRAIL_REVIEW_2026-12-07.md`.
