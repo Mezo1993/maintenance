@@ -138,11 +138,43 @@ test("asset location and version are revalidated at approval, handover, and rece
   assert.equal(moving.status, "in_transit");
 });
 
-test("handover and receipt events carry explicit source and destination site evidence", () => {
-  const moving = handover().transfer;
+test("request, approval, handover, and receipt events bind their canonical site scope", () => {
+  const pending = makeRequest();
+  assert.equal(pending.events[0].siteId, "SITE-A");
+
+  const approved = approve(pending).transfer;
+  assert.equal(approved.events[1].fromSiteId, "SITE-A");
+  assert.equal(approved.events[1].toSiteId, "SITE-B");
+
+  const moving = handover(approved).transfer;
   assert.equal(moving.events[2].siteId, "SITE-A");
+
   const received = receipt(moving).transfer;
   assert.equal(received.events[3].siteId, "SITE-B");
+});
+
+test("request and approval history with forged site scope is rejected", () => {
+  const pending = makeRequest();
+  const forgedRequest = {
+    ...pending,
+    events: pending.events.map((event, index) =>
+      index === 0 ? { ...event, siteId: "SITE-X" } : event),
+  };
+  assert.equal(approveTransfer({
+    transfer: forgedRequest, asset: asset(), actor: manager,
+    at: "2026-12-06T11:00:00Z",
+  }).reason, "invalid_transfer");
+
+  const approved = approve().transfer;
+  const forgedApproval = {
+    ...approved,
+    events: approved.events.map((event, index) =>
+      index === 1 ? { ...event, toSiteId: "SITE-X" } : event),
+  };
+  assert.equal(recordHandover({
+    transfer: forgedApproval, asset: asset(), actor: source,
+    at: "2026-12-06T12:00:00Z",
+  }).reason, "invalid_transfer");
 });
 
 test("transfer history with missing or forged handover/receipt site attribution is rejected", () => {
