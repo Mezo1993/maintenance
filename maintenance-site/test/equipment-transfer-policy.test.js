@@ -182,6 +182,32 @@ test("stale asset version, changed site, or wrong asset blocks completion", () =
   }
 });
 
+test("every transition rejects timestamps earlier than its immediately preceding event", () => {
+  const pending = makeRequest();
+  assert.equal(approveTransfer({
+    transfer: pending, asset: asset(), actor: manager,
+    at: "2026-12-06T09:59:59Z",
+  }).reason, "invalid_event_time");
+
+  const approved = approve().transfer;
+  assert.equal(recordHandover({
+    transfer: approved, asset: asset(), actor: source,
+    at: "2026-12-06T10:59:59Z",
+  }).reason, "invalid_handover_evidence");
+
+  const moving = handover().transfer;
+  assert.equal(recordReceipt({
+    transfer: moving, asset: asset(), actor: destination,
+    at: "2026-12-06T11:59:59Z",
+  }).reason, "invalid_receipt_evidence");
+
+  const received = receipt().transfer;
+  assert.equal(completeTransfer({
+    transfer: received, asset: asset(), actor: destination,
+    at: "2026-12-06T12:59:59Z",
+  }).reason, "invalid_event_time");
+});
+
 test("invalid timestamps and malformed actor context are rejected at each transition", () => {
   const approved = approve().transfer;
   assert.equal(recordHandover({
