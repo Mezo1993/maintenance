@@ -7,7 +7,37 @@ const { EventEmitter } = require("node:events");
 
 const fs = require("node:fs");
 const path = require("node:path");
+
+// Unit tests use a synthetic test-mode configuration and mocked transport only.
+const TEST_ENV = {
+  MAINTENANCE_ENV: "test",
+  SUPABASE_URL: "https://fjmjvehivjcodevqhihe.supabase.co",
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_unit_test_placeholder",
+};
+for (const [key, value] of Object.entries(TEST_ENV)) process.env[key] = value;
+
 const { handler } = require("../netlify/functions/data.js");
+
+async function withEnv(overrides, run) {
+  const keys = new Set([...Object.keys(TEST_ENV), ...Object.keys(overrides)]);
+  const previous = new Map([...keys].map((key) => [key, process.env[key]]));
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(overrides, key)) {
+      if (overrides[key] === undefined) delete process.env[key];
+      else process.env[key] = overrides[key];
+    } else if (Object.prototype.hasOwnProperty.call(TEST_ENV, key)) {
+      process.env[key] = TEST_ENV[key];
+    }
+  }
+  try {
+    return await run();
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
 
 test("static publish copy stays byte-for-byte identical to the Netlify function", () => {
   const staticCopy = fs.readFileSync(path.join(__dirname, "../data.js"));
@@ -82,8 +112,9 @@ test("GET returns valid collection data and preserves Arabic UTF-8", async () =>
     const result = await handler(event("GET", { key: "equipment" }));
     assert.equal(result.statusCode, 200);
     assert.deepEqual(JSON.parse(result.body).value, [{ label: "معدة اختبار" }]);
-    assert.equal(JSON.parse(result.body).fn_version, 3);
+    assert.equal(JSON.parse(result.body).fn_version, 4);
     assert.equal(getRequest().options.method, "GET");
+    assert.equal(getRequest().options.hostname, "fjmjvehivjcodevqhihe.supabase.co");
   });
 });
 
@@ -95,6 +126,7 @@ test("POST accepts a known collection and sends the requested array", async () =
     assert.equal(JSON.parse(result.body).count, 1);
     const request = getRequest();
     assert.equal(request.options.method, "POST");
+    assert.equal(request.options.hostname, "fjmjvehivjcodevqhihe.supabase.co");
     assert.deepEqual(JSON.parse(request.body).value, value);
     assert.equal(JSON.parse(request.body).key, "equipment");
   });
@@ -184,5 +216,68 @@ test("unexpected handler errors return a generic message", async () => {
     assert.equal(result.body.includes("internal host"), false);
   } finally {
     https.request = originalRequest;
+  }
+});
+
+
+test("test mode refuses the production project before any upstream request", async () => {
+  await withEnv({
+    MAINTENANCE_ENV: "test",
+    SUPABASE_URL: "https://ccypshhswmzsyevprzyt.supabase.co",
+  }, async () => {
+    await withMockedHttps(200, "[]", async (getRequest) => {
+      const get = await handler(event("GET", { key: "equipment" }));
+      const post = await handler(event("POST", { body: { key: "equipment", value: [] } }));
+      assert.equal(get.statusCode, 500);
+      assert.equal(post.statusCode, 500);
+      assert.equal(getRequest(), null);
+    });
+  });
+});
+
+test("missing environment, URL, or publishable key fails closed", async () => {
+  const invalidConfigs = [
+    { MAINTENANCE_ENV: undefined },
+    { SUPABASE_URL: undefined },
+    { SUPABASE_PUBLISHABLE_KEY: undefined },
+    { SUPABASE_PUBLISHABLE_KEY: "service_role_or_secret_key_not_allowed" },
+  ];
+  for (const overrides of invalidConfigs) {
+    await withEnv(overrides, async () => {
+      await withMockedHttps(200, "[]", async (getRequest) => {
+        const result = await handler(event("GET", { key: "equipment" }));
+        assert.equal(result.statusCode, 500);
+        assert.equal(getRequest(), null);
+      });
+    });
+  }
+});
+
+test("production mode refuses the isolated test project", async () => {
+  await withEnv({
+    MAINTENANCE_ENV: "production",
+    SUPABASE_URL: "https://fjmjvehivjcodevqhihe.supabase.co",
+  }, async () => {
+    await withMockedHttps(200, "[]", async (getRequest) => {
+      const result = await handler(event("GET", { key: "equipment" }));
+      assert.equal(result.statusCode, 500);
+      assert.equal(getRequest(), null);
+    });
+  });
+});
+
+test("invalid protocol, URL path, and unknown project hosts fail closed", async () => {
+  for (const SUPABASE_URL of [
+    "http://fjmjvehivjcodevqhihe.supabase.co",
+    "https://fjmjvehivjcodevqhihe.supabase.co.evil.example",
+    "https://fjmjvehivjcodevqhihe.supabase.co/other",
+  ]) {
+    await withEnv({ SUPABASE_URL }, async () => {
+      await withMockedHttps(200, "[]", async (getRequest) => {
+        const result = await handler(event("GET", { key: "equipment" }));
+        assert.equal(result.statusCode, 500);
+        assert.equal(getRequest(), null);
+      });
+    });
   }
 });
