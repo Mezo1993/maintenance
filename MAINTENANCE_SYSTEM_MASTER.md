@@ -380,3 +380,5 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Default ACL ownership: observed `supabase_admin` defaults are platform-managed metadata and must not be altered as customer settings. Review `postgres` defaults separately; do not change either without a tested plan.
 - Data API exposed-schema settings remain unverified: project metadata did not surface them, runtime setting query returned NULL, and 24-hour PostgREST log path field only showed `/`.
 - Corrective detail and current Supabase documentation references are in the production table-grant audit addendum.
+
+- Ownership mapping: all 14 public base tables and 12 public sequences are owned by `postgres`; the only public SECURITY DEFINER routine observed is also owned by `postgres`. Thus customer-owned `postgres` defaults apply to future objects created by that owner; `supabase_admin` defaults remain platform-managed and must not be modified. Existing grants require separate object-level remediation.
