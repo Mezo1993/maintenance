@@ -415,3 +415,13 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Revalidated latest CI run `47763732557`: 142 tests passed, 0 failed; browser bundle syntax check passed. Executed commit `9eba8e2ccb4b0ab7556f7db1bdc0d7c1b8a48194`; run is associated with PR #1. This does not prove live API/Auth/RLS/browser E2E/concurrency safety.
 - The test-coverage report was corrected to include this later CI evidence: `docs/audits/2026-12-07/NETLIFY_DATA_HANDLER_TEST_COVERAGE_GAP_REVIEW_2026-12-07.md`.
 - No app runtime code, production database, SQL, RLS, grants, Auth identities, Netlify configuration, merge, or deployment was changed.
+
+
+## 31. PR #1 base-divergence and merge-readiness revalidation — 2026-12-07
+
+- Added `docs/audits/2026-12-07/PR_BASE_DIVERGENCE_AND_MERGE_READINESS_REVALIDATION_2026-12-07.md`.
+- Latest comparison: main `e7c0f412f61acd31a57041f540b4461d61693a3c`; PR branch `73d31227afda6072eaa6afbc6519334cb22fa8c4`; merge base `9c3474464d6b3394dcf58acf3668ab01a6eac694`; branch is 483 commits ahead and 3 behind.
+- The three main-side commits after merge base are documentation-only. File-content comparison found the event-trigger report identical on both branches; master and project-status markdown differ, with the PR branch carrying the expanded records.
+- PR #1 remains open Draft and GitHub reports `mergeable=false`. Exact merge conflict calculation was not forced or experimentally resolved; no rebase, cherry-pick, merge, force-push, or deploy occurred.
+- Future reconciliation must preserve all unique facts from main and PR branch, then re-run CI on the final candidate.
+- No runtime files were changed by the three main-side commits inspected; they touched only the master, project-status, and event-trigger audit markdown files.
