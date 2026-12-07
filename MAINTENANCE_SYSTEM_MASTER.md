@@ -323,3 +323,13 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - It defines conservative role boundaries and proposed resource/action permissions for the six approved roles, plus mandatory company/branch/site scope, attachment/export/audit controls, and separation-of-duties principles.
 - This is a proposal only, not an approved permission baseline. Explicit business decisions remain open for financial approvals, work-order closure, stock movements, site scope, exports, and emergency access.
 - No legacy role labels or ambiguous site values were mapped. No production role/site membership, API, RLS, grant, Auth, SQL, or deployment changes.
+
+## 24. Supabase security/performance advisor revalidation (2026-12-07)
+
+- Fresh Security Advisor result: 14 public tables still report RLS disabled; two warnings report broad EXECUTE ACL on `public.rls_auto_enable()` for anon/authenticated.
+- Read-only catalog metadata confirms `rls_auto_enable()` is SECURITY DEFINER with `search_path=pg_catalog`, and is registered as event-trigger function `ensure_rls` on `ddl_command_end` for CREATE TABLE / CREATE TABLE AS / SELECT INTO. No invocation attempted. Advisor ACL warning is not proof that ordinary RPC invocation works.
+- The event trigger does not retroactively protect existing tables; the 14 findings remain.
+- Fresh Performance Advisor reports 18 unindexed foreign keys across attendance, employees, equipment, equipment_transfers, preventive_maintenance_plans, purchase_requests, spare_parts, users, work_order_parts, and work_orders. These are INFO recommendations; no indexes were added.
+- Production project is ACTIVE_HEALTHY; Supabase branch listing for this project is empty. Backup/PITR and restore rehearsal remain unverified through the available read-only project metadata.
+- Detailed evidence: `docs/audits/2026-12-07/SUPABASE_SECURITY_PERFORMANCE_ADVISOR_REVALIDATION_2026-12-07.md`.
+- No production SQL, DDL, RLS, grants, function ACL, indexes, Auth, backup/restore, or deployment changes.
