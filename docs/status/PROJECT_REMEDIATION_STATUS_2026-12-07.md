@@ -476,3 +476,11 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - The inspected `innerHTML`/`dangerouslySetInnerHTML` markers were React DOM runtime code; marker presence alone is not an application vulnerability.
 - No confirmed exploitable issue was established. Minification/no source map prevents full taint tracing; browser hostile-input tests and source-level review remain required.
 - Limited static review only; no code, test, CI, header/CSP, Netlify, or production change.
+
+
+### Work-order and preventive-maintenance compatibility review (2026-12-07)
+- Added `docs/audits/2026-12-07/WORK_ORDER_AND_PREVENTIVE_MAINTENANCE_COMPATIBILITY_REVIEW_2026-12-07.md`.
+- Confirmed current work-order UI status values are Arabic legacy states and use `closed_at`; isolated helper expects English `closed/cancelled/approved` and structured closure fields. Direct integration on raw legacy records is blocked pending a lossless status/field adapter.
+- Confirmed PM plan editor exposes equipment and notes only; recurrence/due dates/assignment/checklist/execution evidence are not exposed in this editor. Underlying PM record schema still requires metadata-only inventory.
+- Invoice site resolver requires direct canonical site ID before associations; decision to derive invoice ownership from equipment associations remains unresolved pending real data-shape/business rule verification.
+- No code, DB, permissions, CI, Netlify, or production changes.
