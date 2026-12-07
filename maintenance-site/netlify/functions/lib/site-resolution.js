@@ -122,14 +122,38 @@ function resolveCollectionSite({
     if (invalidFrom) return invalidFrom;
     const invalidTo = requireValidSite(toSite, "to_site_id");
     if (invalidTo) return invalidTo;
-    if (!record.equipment_id && !record.accessory_id) {
-      return unresolved("transfer_asset_missing");
+    if (Boolean(record.equipment_id) === Boolean(record.accessory_id)) {
+      return unresolved("transfer_asset_missing_or_ambiguous");
     }
-    if (record.equipment_id && !lookup(equipmentById, record.equipment_id)) {
-      return unresolved("transfer_equipment_not_found");
+    if (record.equipment_id) {
+      const equipment = lookup(equipmentById, record.equipment_id);
+      if (!equipment) return unresolved("transfer_equipment_not_found");
+      const currentSite = typeof equipment.site_id === "string" ? equipment.site_id : "";
+      const invalidCurrentSite = requireValidSite(currentSite, "transfer_asset_current_site");
+      if (invalidCurrentSite) return invalidCurrentSite;
+      if (currentSite !== fromSite) {
+        return conflict("transfer_source_differs_from_equipment_current_site");
+      }
     }
-    if (record.accessory_id && !lookup(accessoryById, record.accessory_id)) {
-      return unresolved("transfer_accessory_not_found");
+    if (record.accessory_id) {
+      const accessory = lookup(accessoryById, record.accessory_id);
+      if (!accessory) return unresolved("transfer_accessory_not_found");
+      const currentSite = typeof accessory.site_id === "string" ? accessory.site_id : "";
+      const invalidCurrentSite = requireValidSite(currentSite, "transfer_asset_current_site");
+      if (invalidCurrentSite) return invalidCurrentSite;
+      if (currentSite !== fromSite) {
+        return conflict("transfer_source_differs_from_accessory_current_site");
+      }
+      if (accessory.equipment_id) {
+        const equipment = lookup(equipmentById, accessory.equipment_id);
+        if (!equipment) return unresolved("transfer_accessory_equipment_not_found");
+        const equipmentSite = typeof equipment.site_id === "string" ? equipment.site_id : "";
+        const invalidEquipmentSite = requireValidSite(equipmentSite, "transfer_linked_equipment_site");
+        if (invalidEquipmentSite) return invalidEquipmentSite;
+        if (equipmentSite !== currentSite) {
+          return conflict("transfer_accessory_equipment_site_mismatch");
+        }
+      }
     }
     return { kind: "multi_site", siteIds: [...new Set([fromSite, toSite])] };
   }
