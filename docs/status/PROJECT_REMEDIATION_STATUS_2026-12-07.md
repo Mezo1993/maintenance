@@ -117,3 +117,12 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - The policy and auth-boundary helpers remain disconnected from the live Netlify handler. These synthetic unit tests do not prove live authentication, endpoint authorization, or RLS.
 - Netlify PR preview status succeeded, but the preview was not opened because its backend/API target remains unverified.
 - No production database, data, schema, grants, RLS, users, roles, memberships, Auth identities, Netlify settings, merge, or production deployment changed.
+
+### Netlify collection API authorization integration boundary (2026-12-07)
+- Re-fetched the current remediation-branch browser bundle, Netlify data handler, and design-stage auth-boundary helper.
+- Confirmed the browser GET and POST calls currently send no bearer Authorization header. The client performs a pre-save snapshot comparison and post-save array-length check; these are not server-side atomic concurrency protection or proof that identical records were persisted.
+- Confirmed the handler remains collection-level: GET returns a complete collection array and POST upserts a complete array. It has no trusted actor resolution, role/site authorization, per-record site filtering, record-level diff authorization, atomic CAS, or idempotency.
+- Traced the site-resolution compatibility issue: equipment records use `site_id`; work orders may rely on linked equipment to derive site and legacy work orders may have no own `site_id`. A generic request-level site check or whole-array policy call cannot securely isolate records.
+- Added `docs/audits/2026-12-07/NETLIFY_COLLECTION_API_AUTHORIZATION_INTEGRATION_DESIGN_2026-12-07.md` with the required trusted-auth contract, record-level site/assignment checks, staged frontend compatibility plan, and future synthetic integration acceptance matrix.
+- Design only. No handler, browser runtime, production database, Auth account, role, site membership, Netlify setting, merge, or deployment changed.
+- PR #1 remains open and Draft. The helper remains disconnected until verified Auth mapping, site reconciliation, record resolvers, and isolated transactional tests exist.
