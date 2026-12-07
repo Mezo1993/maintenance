@@ -413,3 +413,6 @@ A documentation file for the event-trigger finding was inadvertently created on 
 
 
 - Historical GitHub history shows repeated deletion/re-addition of `maintenance-site/index.html` across multiple commits. This is further evidence that historical JSX revisions are not automatically authoritative for the current minified bundle; no historical file restoration is approved.
+
+
+- Re-listed exact GitHub directories: no readable frontend source tree, package/lock files, source map, or frontend build configuration exists in `maintenance-site/`; only the data-function test workflow is present. No Netlify connector is available in this session, so live site settings/deployed artifact remain unverified. See the updated frontend feature inventory audit. No deployment or configuration changes.
