@@ -395,3 +395,10 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Rechecked site directory inventory: no readable frontend source tree, package manifest, lockfile, source map, or frontend build config. No hand-edit or historical source replacement attempted.
 - Netlify live base directory, production branch, build command, deploy contexts, and deployed commit/artifact remain unverified. Added detailed report `docs/audits/2026-12-07/FRONTEND_ENTRYPOINT_AND_DEPLOYMENT_PROVENANCE_REVALIDATION_2026-12-07.md`.
 - No Netlify settings, environment variables, deployment, frontend runtime, production DB/Auth/RLS/grants, or user access changes made.
+
+
+### Historical frontend source and CI/build provenance (2026-12-07)
+- Read historical `maintenance-site/index.html` at commit `f381a7b`: the 119,476-character JSX application is embedded in HTML and loads React/ReactDOM 18.2.0 UMD plus Babel Standalone 7.24.7. It contains the old ImportPanel and a hard-coded fallback credential marker that is absent from the current compiled bundle. Do not restore it wholesale.
+- Current `app.js` remains a 314,841-character minified artifact. Current CI (Node 24) only syntax-checks the bundle and runs isolated Node tests; it does not compile the frontend, run browser regressions, or deploy.
+- No reproducible frontend build chain or live Netlify deploy provenance established. Detailed report: `docs/audits/2026-12-07/HISTORICAL_FRONTEND_SOURCE_AND_CI_BUILD_PROVENANCE_REVIEW_2026-12-07.md`.
+- Documentation-only update. No application code, data, SQL, Auth, permissions, Netlify settings, deployment, merge, or PR status changes. PR #1 remains Draft.
