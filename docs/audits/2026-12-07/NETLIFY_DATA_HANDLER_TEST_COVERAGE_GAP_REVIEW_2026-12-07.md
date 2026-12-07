@@ -63,7 +63,7 @@ These are source findings, not proof that a particular user has exploited the en
 - Workflow command: `node --test maintenance-site/test/*.test.js`.
 - Workflow also runs `node --check maintenance-site/app.js`.
 
-The inventory therefore contains 28 declared Node test cases at the inspected branch state. This count is not a claim that all 28 have passed in a fresh run. Existing historical CI results must be interpreted against the exact commit and test files they executed.
+The two inspected files contain 28 declared test cases in total. This is not a count of the complete workflow suite: the workflow glob also runs any other `maintenance-site/test/*.test.js` files, which were not all inventoried in this focused review. The 28-case count is not a claim that all 28 have passed in a fresh run. Existing historical CI results must be interpreted against the exact commit and test files they executed.
 
 ## Required test coverage before handler integration can be considered ready
 
