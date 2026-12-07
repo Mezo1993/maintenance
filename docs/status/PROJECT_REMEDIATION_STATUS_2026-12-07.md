@@ -381,3 +381,10 @@ A documentation file for the event-trigger finding was inadvertently created on 
 
 
 - Further frontend review confirms current browser calls to `/.netlify/functions/data` do not send Authorization; POST sends only Content-Type. There is no login/auth Netlify function. The maintenance-site directory contains compiled/minified app.js but no human-readable frontend source tree, package manifest, or lockfile. Source recovery/reproducible build is a blocker before safe frontend auth integration; no minified-bundle patch was attempted. Existing _headers has no CSP; do not add one without compatibility testing.
+
+
+### Production RLS/privilege revalidation (2026-12-07)
+- Fresh aggregate read-only catalog query: 14 public tables RLS-disabled, 0 enabled, anon SELECT on all 14, authenticated SELECT on all 14, and zero public policies.
+- Current Security Advisor completed: 14 critical `rls_disabled_in_public` findings; warnings that anon and authenticated can execute `public.rls_auto_enable()` as SECURITY DEFINER. Function was not invoked.
+- Full evidence and cautious risk classification recorded in `docs/audits/2026-12-07/PRODUCTION_RLS_PRIVILEGE_REVALIDATION_2026-12-07.md`.
+- No production row data, SQL writes, grants, revokes, policies, function invocation, Auth changes, or deployment actions were performed. Blanket RLS/revoke remediation remains prohibited without tested table-by-table policy and explicit approval.
