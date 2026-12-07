@@ -468,3 +468,11 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Historical JSX revision is not proven to be the source of the current React 19.2.8 bundle. Do not restore it or edit the minified bundle as a primary development strategy.
 - Decision: recover original source/build provenance or reconstruct a documented source tree and prove behavior parity before UI/auth changes. Static marker scan limitations are recorded.
 - Documentation only; no source/build/dependency/CI/Netlify/deployment/runtime/production changes.
+
+
+### Current frontend bundle static sink review (2026-12-07)
+- Added `docs/audits/2026-12-07/CURRENT_FRONTEND_BUNDLE_STATIC_SINK_REVIEW_2026-12-07.md` for the current bundle SHA `72a7cabe725e9f655039fb8e670748b1e2c273a8`.
+- Identified HTML escaping in the inspected print/export HTML path and formula-leading cell sanitization in CSV export.
+- The inspected `innerHTML`/`dangerouslySetInnerHTML` markers were React DOM runtime code; marker presence alone is not an application vulnerability.
+- No confirmed exploitable issue was established. Minification/no source map prevents full taint tracing; browser hostile-input tests and source-level review remain required.
+- Limited static review only; no code, test, CI, header/CSP, Netlify, or production change.
