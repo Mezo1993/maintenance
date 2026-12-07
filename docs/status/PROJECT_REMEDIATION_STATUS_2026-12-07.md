@@ -192,3 +192,12 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Explicitly prohibited blanket RLS/grant changes, legacy data replacement, fuzzy site mapping, premature legacy-login shutdown, and opening an unverified preview.
 - Latest verified automated test result remains 132 passed / 0 failed on run `47756860300`; documentation-only commits after that test do not change tested code.
 - No production data/configuration, database schema, RLS/grants, Auth, memberships, Netlify settings, merge, or deployment changed.
+
+
+### Frontend delivery/runtime boundary review (2026-12-07)
+- Added `docs/audits/2026-12-07/FRONTEND_DELIVERY_AND_RUNTIME_BOUNDARY_REVIEW_2026-12-07.md`.
+- Revalidated the checked-in HTML shell, compiled bundle, Netlify configuration, headers, live data handler, and disconnected auth-boundary helper.
+- Confirmed `maintenance-site/_headers` contains nosniff, referrer, frame, permissions, and HSTS headers; no CSP is configured. A strict CSP is deferred because the HTML contains inline code and all runtime sources must be inventoried first.
+- Confirmed inspected delivery paths do not include a package manifest/lockfile or frontend build command; bundle source map marker absent. Reproducible frontend build/source provenance remains a release gap.
+- Reconfirmed the live handler's wildcard CORS and whole-array GET/POST behavior, without visible trusted actor, role/site authorization, record schema, request-size bound, or concurrency/idempotency precondition. Key allowlisting does not solve these boundaries.
+- No runtime browser or live API test was performed. No production or Netlify change was made.
