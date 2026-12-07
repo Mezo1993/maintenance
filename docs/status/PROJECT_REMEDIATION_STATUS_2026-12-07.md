@@ -552,3 +552,11 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Cancellation reason and whether this was production or preview remain unknown because Netlify deploy detail/log access is unavailable.
 - Do not retry deploy until logs/reason are reviewed. No deployment was initiated.
 - Details: `docs/audits/2026-12-07/DEPLOYMENT_BOUNDARY_AND_PRODUCTION_API_ACTIVITY_REVALIDATION_2026-12-07.md`.
+
+## Proposed six-role permission matrix
+
+- Added a conservative owner-review proposal at `docs/architecture/2026-12-07/PROPOSED_SIX_ROLE_PERMISSION_MATRIX_FOR_OWNER_REVIEW_2026-12-07.md`.
+- It distinguishes system administration from operational approval, limits technician/supervisor/engineer/coordination scope, and requires server-derived site/record scope and separation of duties.
+- It is not approved for implementation. Business decisions about company-wide scope, financial thresholds, work-order closure, stock movement, exports, and emergency access remain unresolved.
+- Existing legacy role labels and ambiguous site assignments remain unchanged and unmapped.
+- Documentation only; no production permissions or data changed.
