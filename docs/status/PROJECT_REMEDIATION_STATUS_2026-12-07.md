@@ -594,3 +594,11 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Database backup must include all `app_storage` values, including image payloads. Deployed Netlify artifact still needs identity verification.
 - Detailed report: `docs/audits/2026-12-07/LEGACY_IMAGE_STORAGE_AND_BACKUP_SCOPE_REVALIDATION_2026-12-07.md`.
 - Read-only only; no production changes.
+
+## Priority-one production privilege finding
+
+- Fresh read-only grant inventory confirms `anon` and `authenticated` hold SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, and TRIGGER on all 14 public tables.
+- Combined with RLS disabled on all 14 tables, this is a critical configuration gap. It does not prove successful external access or exploitation; actual Data API reachability still requires verification.
+- Do not run blanket REVOKE or RLS changes: the current legacy application data path has not been migrated to verified authenticated server-side access and could break.
+- Detailed report: `docs/audits/2026-12-07/PRODUCTION_TABLE_GRANTS_AND_ANON_WRITE_PRIVILEGE_REVALIDATION_2026-12-07.md`.
+- No production changes made.
