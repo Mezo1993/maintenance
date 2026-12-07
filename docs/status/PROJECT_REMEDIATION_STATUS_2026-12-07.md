@@ -501,3 +501,12 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Confirmed purchase-request expiry is browser-calculated as three calendar months via `Date.setMonth`; month-end overflow and policy definition require deterministic tests and procurement-owner confirmation.
 - Catalogue aggregation totals purchase/receipt rows but is not proof of available stock or a complete stock ledger.
 - No production values queried; no runtime/DB/storage/permissions/CI/Netlify/deployment changes.
+
+
+### Dashboard KPI and reporting scope review (2026-12-07)
+- Added `docs/audits/2026-12-07/DASHBOARD_KPI_AND_REPORTING_SCOPE_REVIEW_2026-12-07.md`.
+- Confirmed completion rate counts exact `مكتمل` status over all supplied rows; displayed open count is total minus completed, not an explicit count of open statuses. Average closure duration omits rows without valid date pairs and does not show sample size.
+- Per-site dashboard counts work orders by equipment IDs currently mapped to each site; unresolved/no-equipment and historical-site semantics need reconciliation.
+- Invoice reports filter non-manager rows by direct `site_id`; totals are recomputed from linked spare-part rows, creating potential omission or mismatch when linkage is incomplete.
+- Positive controls confirmed: CSV formula-prefix neutralization and HTML escaping for print. Clipboard JSON export removes known password-related keys but is not a verified backup process.
+- No production values queried; no runtime, DB, permission, CI, Netlify, or deployment changes.
