@@ -106,3 +106,13 @@ Resources with ambiguous/missing site ownership (including historical transfers 
 
 ## Conclusion
 Proceed next with source/deployment inventory and an isolated synthetic test harness design. Do not implement the production login cutover yet. The current test project is healthy but empty and structurally different; it needs an approved staging strategy before it can validate compatibility. No database, Auth, user, role, membership, RLS, grant, Netlify, merge, or deployment changes were made for this review.
+
+
+## Relationship to existing approved design references
+This document consolidates, rather than replaces, the existing branch design references:
+- `AUTH_IDENTITY_AND_SITE_MEMBERSHIP_SCHEMA_DESIGN.md` remains the detailed conceptual identity/membership schema and role-scope reference. Its one-to-one Auth UUID ↔ legacy business user ID mapping is the canonical identity invariant.
+- `AUTH_ACCOUNT_RECONCILIATION_TEMPLATE.md` remains the intentionally blank nine-account reconciliation register. Do not fill it with production account details in Git.
+- `BROWSER_UI_SOURCE_RECOVERY_AND_BUILD_GATE.md` remains the frontend source recovery/reproducible-build gate. Historical JSX is a reference candidate only, not a verified replacement for the shipped bundle.
+- `NETLIFY_DEPLOYMENT_PATH_AND_API_BOUNDARY_AUDIT.md` remains the Netlify configuration and endpoint boundary reference.
+
+The username-to-email lookup needed to preserve the current username login UX is a separate private login index/lookup concern. It must resolve only after a verified account reconciliation and must not change the canonical one-to-one Auth UUID ↔ legacy user ID mapping. Whether email is stored in that private lookup or resolved by a server-side Auth administration lookup remains an implementation choice; no physical schema is selected by this design.
