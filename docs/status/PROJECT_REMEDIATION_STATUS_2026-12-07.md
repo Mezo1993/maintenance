@@ -492,3 +492,12 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Spare-parts equipment association is labelled optional but save validation requires a valid equipment reference. Confirm central-stock business rule before changing validation.
 - Transfer UI has source/destination/date/reason but no explicit approval/handover/receipt evidence. Transfer helper remains disconnected and existing two-step persistence risk remains.
 - No production/database/runtime/UI/CI/deployment changes.
+
+
+### Procurement, invoice, and spare-parts financial workflow review (2026-12-07)
+- Added `docs/audits/2026-12-07/PROCUREMENT_INVOICE_AND_SPARE_PARTS_FINANCIAL_WORKFLOW_REVIEW_2026-12-07.md`.
+- Confirmed invoice subtotal/VAT/total arithmetic is performed in browser code, with VAT rate hard-coded at 15%; the API must independently validate and recompute authoritative amounts and rounding.
+- Confirmed invoice image storage, invoice-header persistence, and spare-part receipt persistence are separate operations. Collection preflight does not provide cross-collection atomicity; partial aggregate/orphan image risk remains.
+- Confirmed purchase-request expiry is browser-calculated as three calendar months via `Date.setMonth`; month-end overflow and policy definition require deterministic tests and procurement-owner confirmation.
+- Catalogue aggregation totals purchase/receipt rows but is not proof of available stock or a complete stock ledger.
+- No production values queried; no runtime/DB/storage/permissions/CI/Netlify/deployment changes.
