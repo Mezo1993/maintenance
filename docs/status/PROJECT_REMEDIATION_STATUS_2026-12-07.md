@@ -369,3 +369,6 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Documented required separate login resolver and authenticated collection API contracts, owner two-account mapping, pre-login data-load concern, and unresolved deployment/mailbox/mapping-store blockers in `docs/audits/2026-12-07/AUTHENTICATION_INTEGRATION_BOUNDARY_REVIEW_2026-12-07.md`.
 - Updated `MAINTENANCE_SYSTEM_MASTER.md` with the new review.
 - This is source-only review and documentation. No application code, tests, SQL, Auth users, production/test records, policies, grants, Netlify settings, merge, or deployment were changed.
+
+
+- Re-read current branch browser bundle `maintenance-site/app.js` (blob SHA `72a7cabe725e9f655039fb8e670748b1e2c273a8`): startup loads all 12 core collections in `Promise.all` before login; login compares username/password locally against the loaded users array. Added this direct source-bundle evidence to the auth integration review. Exact deployed Netlify artifact still not verified.
