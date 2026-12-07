@@ -424,3 +424,11 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Permission outcomes are deliberately marked unresolved until the business owner approves read/create/edit/delete/approve/export and company/branch/site scope per role. No legacy role mapping or permission grant was inferred.
 - Synthetic fixture definitions use fictional IDs/sites only; no fixtures or tests were executed.
 - Test execution remains blocked on a schema-compatible isolated environment and verified frontend source/build/deployed artifact. No production writes, SQL, Auth, roles, RLS/grants, app code, Netlify, merge, or deploy changes.
+
+
+### API authentication and authorization contract test specification (2026-12-07)
+- Added `docs/testing/2026-12-07/API_AUTHENTICATION_AUTHORIZATION_CONTRACT_TEST_SPEC_2026-12-07.md`.
+- Defined target invariants and cases for authentication gate, trusted principal resolution, role/site/record authorization, client payload tampering, CORS/input validation, concurrency/idempotency, safe error responses, and frontend session integration.
+- Current-branch findings are clearly separated from target requirements; helper-module presence is not treated as proof of runtime enforcement.
+- No code, database, Auth, roles, RLS/grants, synthetic data, tests, Netlify configuration, deployment, merge, or production data changed.
+- Next blocker remains evidence of deployed Netlify artifact/configuration or reproducible frontend source/build, followed by a proven isolated environment compatible with the legacy collection contract.
