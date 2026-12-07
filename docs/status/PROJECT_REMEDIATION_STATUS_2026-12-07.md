@@ -316,3 +316,10 @@ A documentation file for the event-trigger finding was inadvertently created on 
 
 - Fresh Supabase Security Issues check confirms 14 public tables with RLS disabled (critical), including `app_storage`, `users`, roles, sites, equipment, work orders, and transfers; it also reports one anon-executable and one authenticated-executable SECURITY DEFINER warning for `public.rls_auto_enable()`. The function was not invoked.
 - The credential-exposure report now includes this current advisor evidence. Do not blanket-enable RLS or revoke grants as an emergency shortcut; that could break the live application.
+
+
+### Controlled authentication migration design (2026-12-07)
+- Added `docs/architecture/2026-12-07/CONTROLLED_AUTHENTICATION_MIGRATION_PLAN_2026-12-07.md`.
+- Documented the unresolved identity constraint: current accounts use username/password only, while Supabase password Auth uses email or phone identities. The owner must select a verified email, verified phone, or a separately reviewed server-side username-auth design. No synthetic identity aliases should be invented.
+- Plan preserves existing application `user_id` records and business relationships, maps verified Auth subjects server-side, enforces the six approved roles and site scopes, and retires legacy credential exposure only after staged compatibility and rollback tests.
+- Plan requires approval before production Auth, user, role, membership, SQL, RLS/grant, Netlify, or deployment changes.
