@@ -578,3 +578,11 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Database backups exclude Storage object bytes; both database and Storage require recovery coverage.
 - No backup, restore, plan, billing, or production change performed.
 - Backup/recovery remains a critical blocker. Detailed evidence and safe procedure: `docs/audits/2026-12-07/PRODUCTION_BACKUP_AND_RECOVERY_READINESS_REVIEW_2026-12-07.md`.
+
+## Auth and Storage recovery inventory
+
+- Fresh aggregate counts: `auth.users=0`, `storage.buckets=0`, `storage.objects=0`.
+- Legacy `app_storage` still contains the previously verified 9 application user records; these are not Supabase Auth users.
+- The app's image references are not shown to be Supabase Storage objects. Actual deployed file storage path remains to be identified before backups can be designed.
+- Detailed report: `docs/audits/2026-12-07/PRODUCTION_AUTH_AND_STORAGE_RECOVERY_INVENTORY_2026-12-07.md`.
+- Read-only inspection only; no user, file, schema, or deployment changes.
