@@ -372,3 +372,9 @@ A documentation file for the event-trigger finding was inadvertently created on 
 
 
 - Re-read current branch browser bundle `maintenance-site/app.js` (blob SHA `72a7cabe725e9f655039fb8e670748b1e2c273a8`): startup loads all 12 core collections in `Promise.all` before login; login compares username/password locally against the loaded users array. Added this direct source-bundle evidence to the auth integration review. Exact deployed Netlify artifact still not verified.
+
+
+### Controlled authentication migration architecture and fresh environment check (2026-12-07)
+- Added `docs/architecture/2026-12-07/CONTROLLED_AUTHENTICATION_MIGRATION_ARCHITECTURE_2026-12-07.md` with proposed login/API contracts, private mapping-store alternatives, two-owner-account isolation, multi-site checks, legacy compatibility constraints, test/release gates, and explicit approval boundaries.
+- Rechecked Supabase project health read-only: production and test projects are ACTIVE_HEALTHY. Test project still has 14 public tables with RLS enabled and zero rows. Its normalized users/roles/sites schema differs from production legacy app_storage collection model; no test Auth users/data created. It is not yet a drop-in end-to-end staging environment.
+- No SQL, schema, Auth, user, role, membership, RLS/grant, Netlify configuration, application code, merge, or deployment changes were made.
