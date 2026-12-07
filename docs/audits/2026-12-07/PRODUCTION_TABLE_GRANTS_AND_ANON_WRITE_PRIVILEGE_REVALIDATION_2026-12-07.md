@@ -69,3 +69,13 @@ No permission change is authorized by this audit. This report is a priority-one 
 ## Change record
 
 Read-only privilege metadata query and documentation only. No production rows, grants, revokes, RLS, policies, Auth users, functions, schema, indexes, backups, Netlify settings, deployment, or merge changed.
+
+## Addendum — direct ACL expansion check
+
+A follow-up read-only catalog query expanded table ACL entries using `aclexplode`. It confirms the same direct grants and additionally surfaces PostgreSQL 17's `MAINTAIN` table privilege for both `anon` and `authenticated` on the public tables. The effective listed privilege set is therefore:
+
+`DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE`
+
+No grant option was observed for these entries. The ACL expansion query filtered for `PUBLIC`, `anon`, `authenticated`, and `service_role`; the returned rows showed direct `anon` and `authenticated` grants, not a separate `PUBLIC` grant. This does not reduce the severity of the direct role grants.
+
+No privileges were changed.
