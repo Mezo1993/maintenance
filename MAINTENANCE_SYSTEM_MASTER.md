@@ -537,3 +537,16 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Credential hygiene: the export strips three recognized password field spellings from user objects, but this does not secure the live users API or make the export safe to disclose.
 - Recommendations are design-only: accurately label partial exports; define a complete manifest and hashes; capture audit history and image objects; build isolated restore rehearsal; design idempotent/atomic or resumable imports with conflict reconciliation.
 - Documentation-only. No live export/import, database rows, SQL, image payloads, runtime code, tests, Auth, permissions, Netlify settings, merge, or deployment changed.
+
+
+## 43. Test coverage and integration gap review (2026-12-07)
+
+- Added `docs/audits/2026-12-07/TEST_COVERAGE_AND_INTEGRATION_GAP_REVIEW_2026-12-07.md`.
+- Recounted current branch test suite: 12 files, 142 named Node test cases.
+- Inventory: auth boundary 14; authorization policy 36; CSV export safety 5; data handler 14; equipment transfer policy 19; generic delete safety 2; security headers 1; site reconciliation 8; site resolution 17; user export safety 3; versioned write policy 10; work-order policy 13.
+- CI workflow uses Node.js 24, `node --check maintenance-site/app.js`, and `node --test maintenance-site/test/*.test.js`, with contents:read permission. It does not execute browser E2E, real Supabase Auth, live RLS, database transactions, or deployed smoke tests.
+- Confirmed source integration gap: `netlify/functions/data.js` does not import/invoke auth-boundary, authorization-policy, site-resolution, versioned-write, equipment-transfer, or work-order policy modules. `auth-boundary.js` explicitly describes itself as design-stage and not wired to the live handler.
+- Current handler unit tests use mocked HTTPS; valid GET/POST tests omit Authorization and expect success. They test current anonymous handler semantics and request formatting, not authenticated authorization. Do not flip tests to 401 until a safe, backward-compatible account migration and no-lockout rollout are designed and approved.
+- Confirmed coverage gaps: no browser E2E, actual Auth/session lifecycle, direct API six-role/site matrix, live route-policy invocation, multi-step failure injection, real concurrent writers, image round-trip/digest and restore checks, mobile/RTL/accessibility, or deployment artifact parity.
+- Prioritized P0/P1/P2 test plan and release interpretation are documented in the report.
+- Documentation-only; no code/tests, database, SQL, production records, Auth, permissions, Netlify settings, merge, or deployment changed.
