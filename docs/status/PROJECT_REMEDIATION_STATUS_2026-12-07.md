@@ -604,3 +604,11 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - No production changes made.
 
 - Follow-up ACL expansion also confirmed `MAINTAIN` is granted to `anon` and `authenticated` on the same public tables; no grant option observed. No permission changes made.
+
+## Additional privilege-surface findings
+
+- 12 public sequences grant `USAGE/SELECT/UPDATE` to `anon` and `authenticated`.
+- `public.rls_auto_enable()` is SECURITY DEFINER and has EXECUTE grants to PUBLIC/anon/authenticated/service_role; it is an event-trigger function and was not invoked.
+- Per-owner default ACLs for `postgres` and `supabase_admin` broadly grant table/sequence/function privileges for future objects in `public`.
+- A safe privilege remediation must include existing table ACLs, sequence ACLs, routine EXECUTE ACLs, and future-object default ACLs. No changes have been applied.
+- Detailed findings: `docs/audits/2026-12-07/PRODUCTION_TABLE_GRANTS_AND_ANON_WRITE_PRIVILEGE_REVALIDATION_2026-12-07.md`.
