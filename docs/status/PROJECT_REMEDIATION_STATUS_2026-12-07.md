@@ -201,3 +201,10 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Confirmed inspected delivery paths do not include a package manifest/lockfile or frontend build command; bundle source map marker absent. Reproducible frontend build/source provenance remains a release gap.
 - Reconfirmed the live handler's wildcard CORS and whole-array GET/POST behavior, without visible trusted actor, role/site authorization, record schema, request-size bound, or concurrency/idempotency precondition. Key allowlisting does not solve these boundaries.
 - No runtime browser or live API test was performed. No production or Netlify change was made.
+
+
+### Branch divergence and tested-code boundary recheck (2026-12-07)
+- Compared remediation branch with `main`: branch is 289 commits ahead and 1 commit behind at this check. The single main-only commit is `6dde3bd16bcce35081a0251b12190bb14c7bccf6`, a documentation-only revalidation of the SECURITY DEFINER event-trigger metadata. No merge/rebase was performed.
+- Compared the last code-tested commit `9ca5e00b041b2c56c1d7c2af38dbd10ce540251d` with the remediation branch: branch is 6 commits ahead, 0 behind; the reported changed files are documentation-only. Thus the 132-test CI evidence still covers the branch's code files; subsequent changes in this sequence are docs-only.
+- PR #1 was rechecked and remains open and Draft.
+- This comparison is a safety checkpoint only. No branch synchronization, merge, rebase, production change, or deployment was performed.
