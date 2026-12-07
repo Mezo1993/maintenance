@@ -586,3 +586,11 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - The app's image references are not shown to be Supabase Storage objects. Actual deployed file storage path remains to be identified before backups can be designed.
 - Detailed report: `docs/audits/2026-12-07/PRODUCTION_AUTH_AND_STORAGE_RECOVERY_INVENTORY_2026-12-07.md`.
 - Read-only inspection only; no user, file, schema, or deployment changes.
+
+## Legacy image storage / backup scope
+
+- Production has 42 `invimg-*` and 3 `spimg-*` rows in `app_storage` (aggregate JSONB size 9,069,519 bytes). Image values were not read.
+- Current branch source stores/loads these image payloads through the Netlify data API as `app_storage.value` JSONB. Supabase Storage remains empty; this does not mean no application images exist.
+- Database backup must include all `app_storage` values, including image payloads. Deployed Netlify artifact still needs identity verification.
+- Detailed report: `docs/audits/2026-12-07/LEGACY_IMAGE_STORAGE_AND_BACKUP_SCOPE_REVALIDATION_2026-12-07.md`.
+- Read-only only; no production changes.
