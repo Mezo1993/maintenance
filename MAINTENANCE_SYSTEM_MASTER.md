@@ -456,3 +456,14 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - User changes are persisted by replacing the full users array through the unauthenticated generic data handler. No server-side self-escalation prevention, last-admin invariant, canonical site validation, or role authorization was found. This also inherits documented concurrent whole-array overwrite risk.
 - Future controls: distinct server-authorized account actions, immutable IDs, approved role/site mappings, self-escalation and last-admin protections, audited deactivation, transactional per-record updates, and synthetic direct-API/concurrency tests.
 - Documentation-only; no user records, credentials, Auth, roles, site assignments, SQL/RLS/grants, runtime, Netlify, merge, or deployment changed.
+
+
+## 36. Activity log integrity and administrative audit review (2026-12-07)
+
+- Added `docs/audits/2026-12-07/ACTIVITY_LOG_INTEGRITY_AND_ADMIN_AUDIT_REVIEW_2026-12-07.md`.
+- Activity actor fields (`username`, `full_name`) and event metadata are assembled from browser state; they are not derived from a verified server-side principal.
+- Each event is prepended to the client-loaded activity array, sliced to 500 records, and the entire array is POSTed. This is not append-only authoritative audit storage and normal use can discard older history.
+- The audit helper updates local UI state before persistence and suppresses persistence errors, so the screen may show an event that did not persist.
+- Audit UI is read-only, but the common unauthenticated full-array API does not enforce append-only immutability. No dedicated activity-log integrity/retention/failure test file was found among the 12 inspected test files.
+- Future baseline: trusted server-derived actor, dedicated append-only transactional/outbox path, explicit failure handling, durable retention/archive, server/database immutability, and synthetic forgery/concurrency/failure tests.
+- Documentation-only. No audit records, business data, SQL/Auth/RLS/grants, runtime, Netlify, merge, or deployment changed.
