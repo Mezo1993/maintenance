@@ -1,0 +1,62 @@
+[
+  {
+    "id": "R1",
+    "name": "مشرف الصيانة: لا زر إضافة ولا تعديل في أوامر العمل (القرار المعتمد: يغلق ولا ينشئ)",
+    "result": "FAIL",
+    "evidence": "{\"add\":false,\"edit\":0,\"del\":0,\"rows\":3} → لا يستطيع الإغلاق اليوم"
+  },
+  {
+    "id": "R2",
+    "name": "مسؤول الصيانة: لا يغلق ولا يحذف (القرار المعتمد)",
+    "result": "FAIL",
+    "evidence": "{\"add\":true,\"edit\":3,\"del\":3,\"rows\":3} → يملك تعديلًا وحذفًا كاملين"
+  },
+  {
+    "id": "R3",
+    "name": "الفني: قراءة فقط",
+    "result": "PASS",
+    "evidence": "{\"add\":false,\"edit\":0,\"del\":0,\"rows\":3}"
+  },
+  {
+    "id": "R4",
+    "name": "مدير الصيانة لا يغير الأدوار ولا يصدر رموز تفعيل (القرار)",
+    "result": "FAIL",
+    "evidence": "مدير الصيانة يرى نموذج المستخدمين بحقل «الصلاحية» وخيارات [فني، مسؤول صيانة، مهندس صيانة، مدير الصيانة] ويملك تعديل كلمات المرور؛ لا مفهوم لرموز التفعيل في الكود"
+  },
+  {
+    "id": "R5",
+    "name": "الدور «مشرف الصيانة» غير معرّف في خيارات الأدوار (لا يمكن إسناده من الواجهة)",
+    "result": "FAIL",
+    "evidence": "خيارات الأدوار في نموذج المستخدمين لا تتضمنه"
+  },
+  {
+    "id": "F2b",
+    "name": "النسخة الكاملة: الصور المنقولة (invimg/spimg) غير مشمولة؛ الصور المضمّنة القديمة مشمولة؛ سجل النشاط غير مشمول",
+    "result": "PASS",
+    "evidence": "الصورة المنقولة invimg داخل النسخة=false; صورة spimg=false; الصورة المضمّنة القديمة=true; activitylog=false; مفاتيح النسخة=equipment,workorders,pmplans,purchaserequests,transfers,users,spareparts,accessories,readings,invoices,sites"
+  },
+  {
+    "id": "F4b",
+    "name": "«تصدير Excel» ينتج ملفًا",
+    "result": "PASS",
+    "evidence": "download 535B firstchar=U+feff arabic=true"
+  },
+  {
+    "id": "F6b",
+    "name": "[خطر] حقن صيغ: قيمة تبدأ بـ = تُصدَّر دون بادئة تعطيل",
+    "result": "FAIL",
+    "evidence": "الصيغة موجودة في download"
+  },
+  {
+    "id": "E5b",
+    "name": "[خلل] فشل حفظ القطع ثم إعادة المحاولة: الفاتورة الأولى تُستبدل بأخرى بمعرّف جديد وتبقى صورتها يتيمة",
+    "result": "FAIL",
+    "evidence": "{\"before\":[\"INV-T000001\"],\"afterFail\":[\"INV-T000001\",\"INV-IVJLX8A\"],\"afterRetry\":[\"INV-T000001\",\"INV-JM89OHC\"],\"imgs_after_fail\":[\"invimg-INV-IVJLX8A\"],\"imgs_after_retry\":[\"invimg-INV-IVJLX8A\",\"invimg-INV-JM89OHC\"],\"orphan_images\":[\"invimg-INV-IVJLX8A\"],\"parts\":2}"
+  },
+  {
+    "id": "E7",
+    "name": "تجاوز حد 5.4 مليون حرف يُرفض برسالة ولا يُحفظ",
+    "result": "PASS",
+    "evidence": "msg=تعذر الحفظ: حجم هذا القسم (5.5 مليون حرف) تجاوز الحد الآمن للخادم (5.4 مليون). افتح لوحة التحكم ← \"نقل صور الفواتير\" لتخفيف الحجم.; workorders=4"
+  }
+]
