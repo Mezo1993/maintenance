@@ -570,3 +570,11 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Backup/PITR and restore rehearsal remain unverified. No backup or restore action initiated.
 - Detailed report: `docs/audits/2026-12-07/SUPABASE_SECURITY_PERFORMANCE_ADVISOR_REVALIDATION_2026-12-07.md`.
 - Read-only inspection/documentation only; no production changes.
+
+## Production backup/recovery gate
+
+- Supabase organization metadata reports Free plan; official Supabase documentation says automatic daily backups are for Pro/Team/Enterprise. Free projects should maintain manual off-site exports.
+- No current database export, Storage export, PITR recovery point, or successful restore rehearsal was verified. This does not prove no backup exists outside connected tools.
+- Database backups exclude Storage object bytes; both database and Storage require recovery coverage.
+- No backup, restore, plan, billing, or production change performed.
+- Backup/recovery remains a critical blocker. Detailed evidence and safe procedure: `docs/audits/2026-12-07/PRODUCTION_BACKUP_AND_RECOVERY_READINESS_REVIEW_2026-12-07.md`.
