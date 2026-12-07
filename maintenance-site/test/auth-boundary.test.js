@@ -136,3 +136,78 @@ test("missing verifier configuration fails closed", async () => {
   const result = await authenticateRequest({ headers: { authorization: "Bearer valid" } }, {});
   assert.deepEqual(result, { ok: false, statusCode: 500, error: "auth_boundary_not_configured" });
 });
+
+
+test("two accounts used by one operator remain separate Auth subjects and application principals", async () => {
+  const mappings = new Map([
+    ["AUTH-SYSTEM-ADMIN", principal({
+      authSubject: "AUTH-SYSTEM-ADMIN",
+      userId: "EXISTING-ADMIN-USER",
+      role: "مدير النظام",
+      siteIds: [],
+    })],
+    ["AUTH-MAINTENANCE-ENGINEER", principal({
+      authSubject: "AUTH-MAINTENANCE-ENGINEER",
+      userId: "EXISTING-ENGINEER-USER",
+      role: "مهندس الصيانة",
+      siteIds: ["SITE-ENGINEERING"],
+    })],
+  ]);
+
+  const authenticate = async (subject, forgedBody) => authenticateRequest({
+    headers: { authorization: `Bearer ${subject}` },
+    body: JSON.stringify(forgedBody),
+  }, {
+    verifyAccessToken: async (token) => ({ id: token }),
+    resolvePrincipal: async (authSubject) => mappings.get(authSubject) || null,
+  });
+
+  const admin = await authenticate("AUTH-SYSTEM-ADMIN", {
+    userId: "EXISTING-ENGINEER-USER",
+    role: "مهندس الصيانة",
+    siteIds: ["SITE-ENGINEERING"],
+  });
+  const engineer = await authenticate("AUTH-MAINTENANCE-ENGINEER", {
+    userId: "EXISTING-ADMIN-USER",
+    role: "مدير النظام",
+    siteIds: [],
+  });
+
+  assert.equal(admin.ok, true);
+  assert.equal(engineer.ok, true);
+  assert.deepEqual(admin.actor, {
+    authSubject: "AUTH-SYSTEM-ADMIN",
+    userId: "EXISTING-ADMIN-USER",
+    role: "مدير النظام",
+    siteIds: [],
+  });
+  assert.deepEqual(engineer.actor, {
+    authSubject: "AUTH-MAINTENANCE-ENGINEER",
+    userId: "EXISTING-ENGINEER-USER",
+    role: "مهندس الصيانة",
+    siteIds: ["SITE-ENGINEERING"],
+  });
+  assert.notEqual(admin.actor.authSubject, engineer.actor.authSubject);
+  assert.notEqual(admin.actor.userId, engineer.actor.userId);
+});
+
+test("one account cannot use the other account's Auth subject to inherit its principal", async () => {
+  const result = await authenticateRequest({
+    headers: { authorization: "Bearer AUTH-MAINTENANCE-ENGINEER" },
+    body: JSON.stringify({
+      userId: "EXISTING-ADMIN-USER",
+      role: "مدير النظام",
+      siteIds: [],
+    }),
+  }, {
+    verifyAccessToken: async () => ({ id: "AUTH-MAINTENANCE-ENGINEER" }),
+    resolvePrincipal: async (authSubject) => principal({
+      authSubject: "AUTH-SYSTEM-ADMIN",
+      userId: "EXISTING-ADMIN-USER",
+      role: "مدير النظام",
+      siteIds: [],
+    }),
+  });
+
+  assert.deepEqual(result, { ok: false, statusCode: 403, error: "forbidden" });
+});
