@@ -383,3 +383,110 @@ test("spare-part usage is restricted to technicians within their assigned site",
     assignedToUserId: "TECH-1",
   }), { allowed: false, reason: "site_scope_denied" });
 });
+
+
+test("every technician task-scoped action requires an explicit matching assignment", () => {
+  const taskActions = [
+    ACTION.OPERATIONAL_READ,
+    ACTION.AUDIT_READ,
+    ACTION.WORK_ORDER_READ,
+    ACTION.WORK_ORDER_EXECUTE,
+    ACTION.TECHNICAL_UPDATE,
+    ACTION.WORK_ORDER_WAIT_RECORD,
+    ACTION.WORK_ORDER_TECHNICAL_COMPLETE,
+    ACTION.PM_EXECUTE,
+    ACTION.TRANSFER_EVIDENCE,
+    ACTION.SPARE_PART_USE,
+  ];
+  for (const action of taskActions) {
+    const base = {
+      actor: actor(ROLE.TECHNICIAN, ["SITE-A"], "TECH-1"),
+      action,
+      resourceSiteIds: ["SITE-A"],
+    };
+    assert.deepEqual(
+      authorize({ ...base, assignedToUserId: "TECH-1" }),
+      { allowed: true, reason: "allowed" },
+      action + " should allow the assigned technician",
+    );
+    for (const assignedToUserId of [undefined, "TECH-2"]) {
+      assert.deepEqual(
+        authorize({ ...base, assignedToUserId }),
+        { allowed: false, reason: "not_assigned_to_actor" },
+        action + " should deny missing or mismatched assignment",
+      );
+    }
+  }
+});
+
+test("global role and security actions remain exclusive to the system administrator", () => {
+  const globalActions = [
+    ACTION.USER_ROLE_MANAGE,
+    ACTION.SECURITY_MANAGE,
+    ACTION.SECURITY_AUDIT_READ,
+  ];
+  for (const role of [
+    ROLE.MAINTENANCE_MANAGER,
+    ROLE.MAINTENANCE_ENGINEER,
+    ROLE.MAINTENANCE_SUPERVISOR,
+    ROLE.TECHNICIAN,
+    ROLE.MAINTENANCE_OFFICER,
+  ]) {
+    for (const action of globalActions) {
+      assert.deepEqual(
+        authorize({ actor: actor(role, []), action }),
+        { allowed: false, reason: "role_action_denied" },
+        role + " must not receive " + action,
+      );
+    }
+  }
+  for (const action of globalActions) {
+    assert.deepEqual(
+      authorize({ actor: actor(ROLE.SYSTEM_ADMIN, []), action }),
+      { allowed: true, reason: "allowed" },
+    );
+  }
+});
+
+test("all resource sites must be within the actor's explicit membership set", () => {
+  const scopedActor = actor(ROLE.MAINTENANCE_ENGINEER, ["SITE-A", "SITE-C"]);
+  assert.deepEqual(authorize({
+    actor: scopedActor,
+    action: ACTION.WORK_ORDER_READ,
+    resourceSiteIds: ["SITE-A", "SITE-C"],
+  }), { allowed: true, reason: "allowed" });
+  for (const resourceSiteIds of [
+    ["SITE-A", "SITE-B"],
+    ["SITE-B", "SITE-A"],
+    ["SITE-A", ""],
+    [],
+  ]) {
+    assert.equal(authorize({
+      actor: scopedActor,
+      action: ACTION.WORK_ORDER_READ,
+      resourceSiteIds,
+    }).allowed, false);
+  }
+});
+
+test("operational actions fail closed for users with no site memberships", () => {
+  for (const role of [
+    ROLE.MAINTENANCE_MANAGER,
+    ROLE.MAINTENANCE_ENGINEER,
+    ROLE.MAINTENANCE_SUPERVISOR,
+    ROLE.TECHNICIAN,
+    ROLE.MAINTENANCE_OFFICER,
+  ]) {
+    assert.equal(authorize({
+      actor: actor(role, []),
+      action: ACTION.OPERATIONAL_READ,
+      resourceSiteIds: ["SITE-A"],
+      assignedToUserId: "U-1",
+    }).allowed, false);
+  }
+  assert.equal(authorize({
+    actor: actor(ROLE.SYSTEM_ADMIN, []),
+    action: ACTION.OPERATIONAL_READ,
+    resourceSiteIds: ["SITE-A"],
+  }).allowed, false);
+});
