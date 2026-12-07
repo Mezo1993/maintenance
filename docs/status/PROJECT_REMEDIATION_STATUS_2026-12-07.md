@@ -101,3 +101,9 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Detailed evidence: `docs/audits/2026-12-07/PRODUCTION_RLS_AND_GRANTS_REVALIDATION_2026-12-07_0501UTC.md`.
 - No RPC invocation, production write, SQL mutation, RLS/grant change, Auth change, merge, or deployment was performed. The findings do not prove a malicious invocation or specific data extraction.
 - Do not apply blanket RLS-enable SQL or blanket privilege revocation; first complete identity/site reconciliation, isolated authorization tests, backup/restore proof, and an explicitly approved containment plan.
+
+
+### PR preview check after latest documentation-only update
+- Commit `6288aff366590cdf6cf3125adb806dd3b32f098e` has a successful Netlify deploy-preview status (deployment ID `6b163dd282ca576f8b6132e0`).
+- The preview was not opened because its backend/API target remains unverified. This is not evidence of a production deployment.
+- The accidental `main` documentation-only commit `6dde3bd16bcce35081a0251b12190bb14c7bccf6` has no GitHub status checks reported; this does not establish whether Netlify automatically deployed it. Netlify site settings and deployed production commit remain unverified.
