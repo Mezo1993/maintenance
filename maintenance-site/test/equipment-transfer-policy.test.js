@@ -17,12 +17,12 @@ const makeRequest = (overrides = {}) => requestTransfer({
   asset: asset(), destinationSiteId: "SITE-B", reason: "Operational move",
   actor: requester, at: "2026-12-06T10:00:00Z", transferId: "TR-1", ...overrides,
 }).transfer;
-const approve = (transfer = makeRequest(), actor = manager) =>
-  approveTransfer({ transfer, actor, at: "2026-12-06T11:00:00Z" });
-const handover = (transfer = approve().transfer, actor = source) =>
-  recordHandover({ transfer, actor, at: "2026-12-06T12:00:00Z", notes: "Source check" });
-const receipt = (transfer = handover().transfer, actor = destination) =>
-  recordReceipt({ transfer, actor, at: "2026-12-06T13:00:00Z", notes: "Received" });
+const approve = (transfer = makeRequest(), actor = manager, currentAsset = asset()) =>
+  approveTransfer({ transfer, asset: currentAsset, actor, at: "2026-12-06T11:00:00Z" });
+const handover = (transfer = approve().transfer, actor = source, currentAsset = asset()) =>
+  recordHandover({ transfer, asset: currentAsset, actor, at: "2026-12-06T12:00:00Z", notes: "Source check" });
+const receipt = (transfer = handover().transfer, actor = destination, currentAsset = asset()) =>
+  recordReceipt({ transfer, asset: currentAsset, actor, at: "2026-12-06T13:00:00Z", notes: "Received" });
 
 test("request requires a valid actor, source-site membership, distinct destination, reason, and timestamp", () => {
   const original = asset();
@@ -114,6 +114,37 @@ test("completion changes location only for the authenticated destination receive
   assert.equal(original.siteId, "SITE-A");
 });
 
+test("asset location and version are revalidated at approval, handover, and receipt", () => {
+  const pending = makeRequest();
+  const staleVersions = [
+    { ...asset(), version: 8 },
+    { ...asset(), siteId: "SITE-C" },
+    { ...asset(), assetId: "ASSET-OTHER" },
+  ];
+  for (const stale of staleVersions) {
+    assert.equal(approve(pending, manager, stale).reason, "stale_or_mismatched_asset");
+  }
+
+  const approved = approve(pending).transfer;
+  for (const stale of staleVersions) {
+    assert.equal(handover(approved, source, stale).reason, "stale_or_mismatched_asset");
+  }
+
+  const moving = handover(approved).transfer;
+  for (const stale of staleVersions) {
+    assert.equal(receipt(moving, destination, stale).reason, "stale_or_mismatched_asset");
+  }
+  assert.equal(approved.status, "approved");
+  assert.equal(moving.status, "in_transit");
+});
+
+test("handover and receipt events carry explicit source and destination site evidence", () => {
+  const moving = handover().transfer;
+  assert.equal(moving.events[2].siteId, "SITE-A");
+  const received = receipt(moving).transfer;
+  assert.equal(received.events[3].siteId, "SITE-B");
+});
+
 test("stale asset version, changed site, or wrong asset blocks completion", () => {
   const transfer = receipt().transfer;
   for (const changed of [
@@ -145,7 +176,7 @@ test("invalid timestamps and malformed actor context are rejected at each transi
 test("out-of-order and replayed transitions are rejected", () => {
   const pending = makeRequest();
   assert.equal(approveTransfer({
-    transfer: pending, actor: manager, at: "2026-12-06T11:00:00Z",
+    transfer: pending, asset: asset(), actor: manager, at: "2026-12-06T11:00:00Z",
   }).ok, true);
   const done = completeTransfer({
     transfer: receipt().transfer, asset: asset(), actor: destination,
