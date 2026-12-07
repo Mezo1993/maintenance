@@ -388,3 +388,10 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Current Security Advisor completed: 14 critical `rls_disabled_in_public` findings; warnings that anon and authenticated can execute `public.rls_auto_enable()` as SECURITY DEFINER. Function was not invoked.
 - Full evidence and cautious risk classification recorded in `docs/audits/2026-12-07/PRODUCTION_RLS_PRIVILEGE_REVALIDATION_2026-12-07.md`.
 - No production row data, SQL writes, grants, revokes, policies, function invocation, Auth changes, or deployment actions were performed. Blanket RLS/revoke remediation remains prohibited without tested table-by-table policy and explicit approval.
+
+
+### Frontend entrypoint and deployment provenance revalidation (2026-12-07)
+- Re-read current `maintenance-site/index.html`: Arabic RTL, inline CSS, inline runtime error listener, and one external `app.js?v=1793099656692` script. Existing headers have no CSP.
+- Rechecked site directory inventory: no readable frontend source tree, package manifest, lockfile, source map, or frontend build config. No hand-edit or historical source replacement attempted.
+- Netlify live base directory, production branch, build command, deploy contexts, and deployed commit/artifact remain unverified. Added detailed report `docs/audits/2026-12-07/FRONTEND_ENTRYPOINT_AND_DEPLOYMENT_PROVENANCE_REVALIDATION_2026-12-07.md`.
+- No Netlify settings, environment variables, deployment, frontend runtime, production DB/Auth/RLS/grants, or user access changes made.
