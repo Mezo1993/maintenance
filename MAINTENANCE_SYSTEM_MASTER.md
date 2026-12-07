@@ -382,3 +382,12 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Corrective detail and current Supabase documentation references are in the production table-grant audit addendum.
 
 - Ownership mapping: all 14 public base tables and 12 public sequences are owned by `postgres`; the only public SECURITY DEFINER routine observed is also owned by `postgres`. Thus customer-owned `postgres` defaults apply to future objects created by that owner; `supabase_admin` defaults remain platform-managed and must not be modified. Existing grants require separate object-level remediation.
+
+## Correlated anonymous access path — 2026-12-07
+
+- Re-fetched current branch browser bundle and Netlify function. Browser GET and POST calls to `/.netlify/functions/data` omit Authorization; Netlify forwards to `/rest/v1/app_storage` with only the publishable `apikey`.
+- Netlify handler has wildcard CORS, no employee session verification, no trusted principal/role/site authorization, and returns full collection arrays. Its allowlist includes `users` and the other legacy collections plus per-record image keys.
+- Production database inspection confirms `anon` has broad DML/TRUNCATE privileges on all 14 public tables and RLS is disabled. Therefore this source/database combination establishes a serious anonymous access path to the allowlisted legacy collections. This is not proof of a live exploit or of the exact deployed Netlify artifact matching this branch; no live request was sent.
+- The `users` collection contains a credential-related field in its legacy record shape; no credential values were read, and storage format remains unclassified. Do not assume plaintext or secure hashing.
+- Immediate production REVOKE/RLS changes remain unsafe before an authenticated replacement path and rollback plan are tested. Full analysis and containment gates: `docs/audits/2026-12-07/PRODUCTION_TABLE_GRANTS_AND_ANON_WRITE_PRIVILEGE_REVALIDATION_2026-12-07.md`.
+- No production requests, SQL writes, ACL/RLS/Auth changes, Netlify settings, deployment, or merge.
