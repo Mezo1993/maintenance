@@ -341,3 +341,14 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Added `docs/architecture/2026-12-07/VERIFIED_COMPANY_EMAIL_IDENTITY_BINDING_DECISION_2026-12-07.md`.
 - This authorizes design and isolated synthetic testing only. It does not authorize production email collection, account linking/creation, Auth changes, password resets, SQL writes, role/site changes, RLS/grant changes, Netlify changes, or deployment.
 - Before a production pilot, confirm authoritative employee-email ownership, individual mailbox availability for all accounts, account-linking approver, and pilot account/window.
+
+
+### Owner's two-account email decision and test-project revalidation (2026-12-07)
+- Owner confirmed each employee has one individual account, while the owner will operate two distinct application accounts: مدير النظام and مهندس الصيانة.
+- Owner selected two separate company email addresses, one for each account. Treat these as separate Supabase Auth identities and separate application user mappings; do not merge, share credentials, or inherit roles between them.
+- Added `docs/architecture/2026-12-07/OWNER_TWO_ACCOUNT_SEPARATE_EMAIL_DECISION_2026-12-07.md`; verified the created file by fetching it from the working branch.
+- Re-read the current branch `data.js`, `auth-boundary.js`, `authorization-policy.js`, and `auth-boundary.test.js`. The auth boundary and role policy remain design-stage helpers and are not imported by the live data handler. The handler still accepts collection GET/POST without visible bearer verification, principal resolution, role/site authorization, or server-side concurrency preconditions.
+- Revalidated the isolated test project read-only: ACTIVE_HEALTHY; 14 public tables; RLS enabled on all 14; zero public policies; zero Supabase Auth users; no anon/authenticated table grants returned by the inspected information_schema grant query. This is not yet an end-to-end app test environment.
+- Root-level `MAINTENANCE_SYSTEM_MASTER.md` was not present on the working branch (GitHub contents lookup returned 404); created a new central master reference at the repository root and verified its creation commit.
+- No actual email addresses were collected or committed. No test or production Auth users, policies, grants, SQL writes, migrations, roles, memberships, Netlify settings, merge, or deployment were changed.
+- PR #1 remains open and Draft. The master reference is documentation/navigation, not a security certification; production remains NOT READY for auth cutover.
