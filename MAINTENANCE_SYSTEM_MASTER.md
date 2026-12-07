@@ -490,3 +490,13 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Quantity semantics (on-hand balance vs received/record quantity) remain unverified. Do not calculate or adjust live stock from this assumption.
 - Target design requirements documented for backward-compatible work-order assignment/execution history, immutable stock issue/return movements, invoice receipt provenance, server-enforced site scope, and isolated concurrency/failure tests.
 - Documentation-only; no schema, runtime, business data, SQL, roles, site assignments, RLS/grants, Auth, Netlify, deployment, or PR merge changed.
+
+
+## 39. Backup export execution safety and recovery evidence gate (2026-12-07)
+
+- Added `docs/audits/2026-12-07/BACKUP_EXPORT_EXECUTION_SAFETY_AND_RECOVERY_EVIDENCE_GATE_2026-12-07.md`.
+- Revalidated production project metadata: still `ACTIVE_HEALTHY`, PostgreSQL 17.6.1.166. Previously documented organization metadata reports Free tier; current Supabase guidance says Free projects should create regular CLI exports and off-site backups, while automatic daily backups are for paid plans.
+- No connected read-only action can enumerate manual export artifacts, PITR points, or restore-test records. This does not prove that no backup exists elsewhere.
+- Clarified that application images are currently evidenced in legacy `public.app_storage` JSONB rows (45 image-key rows, 9,069,519 JSONB bytes), despite zero Supabase Storage buckets/objects in the prior aggregate check.
+- Added an important CLI v3 guard: since 2026-11-04, hosted database commands require explicit `--remote`; verify installed CLI version and `db dump --help` before any future export. No command was run.
+- Recovery remains blocked pending an operator-verified encrypted off-site database export and an isolated restore rehearsal. No backup/restore, plan change, SQL, Storage, Auth, runtime, Netlify, or deployment operation was performed.
