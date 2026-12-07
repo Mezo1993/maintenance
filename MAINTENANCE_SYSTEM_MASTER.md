@@ -371,3 +371,5 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Priority sequence: verify Data API exposure read-only, inventory legitimate clients, design per-table grants and RLS, test in schema-compatible isolation, then seek explicit approval for production changes.
 - Detailed report: `docs/audits/2026-12-07/PRODUCTION_TABLE_GRANTS_AND_ANON_WRITE_PRIVILEGE_REVALIDATION_2026-12-07.md`.
 - No production grants, revokes, RLS, Auth, SQL writes, or deployments changed.
+
+- ACL expansion addendum: PostgreSQL 17 also reports `MAINTAIN` for both `anon` and `authenticated`; no grant option was observed. Direct ACL expansion showed no separate `PUBLIC` grant in the filtered result. See the addendum in the table-grant audit.
