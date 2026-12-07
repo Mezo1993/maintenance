@@ -361,3 +361,13 @@ Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_P
 - Supabase Storage's zero buckets/objects does not mean the application has no images. A complete database dump must include `app_storage` data and JSONB image payloads.
 - Detailed report: `docs/audits/2026-12-07/LEGACY_IMAGE_STORAGE_AND_BACKUP_SCOPE_REVALIDATION_2026-12-07.md`.
 - Read-only source and aggregate data inspection only; no production changes.
+
+## 28. Production table-grant revalidation — priority-one security blocker (2026-12-07)
+
+- Fresh read-only `information_schema.role_table_grants` query found both `anon` and `authenticated` have `DELETE, INSERT, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE` on all 14 public tables.
+- This is a confirmed database privilege configuration gap, including destructive table privileges. Combined with RLS disabled on all 14 tables, it is high severity.
+- It is not proof of successful external access, data exfiltration, or destructive operations. Actual Data API reachability/configuration still needs verification.
+- Do not blanket REVOKE or enable RLS blindly: current legacy Netlify data handler depends on `app_storage` and does not yet have verified Auth integration. A blind change could interrupt live operations.
+- Priority sequence: verify Data API exposure read-only, inventory legitimate clients, design per-table grants and RLS, test in schema-compatible isolation, then seek explicit approval for production changes.
+- Detailed report: `docs/audits/2026-12-07/PRODUCTION_TABLE_GRANTS_AND_ANON_WRITE_PRIVILEGE_REVALIDATION_2026-12-07.md`.
+- No production grants, revokes, RLS, Auth, SQL writes, or deployments changed.
