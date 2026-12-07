@@ -222,3 +222,8 @@ Historical GitHub path review found three separate commits deleting older versio
 
 
 Exact GitHub directory inventory recheck: `maintenance-site/` contains only the shipped bundle, HTML shell, Netlify config/headers, function source and tests; no `src/`, `components/`, frontend package manifest, lockfile, source map, or bundler config exists there. The only workflow is the data-function syntax/unit-test workflow. No Netlify connector/action is available in this session, so deployed artifact/site settings remain externally unverified. Details appended to the frontend feature inventory audit. No deployment was attempted.
+
+
+## 20. Role-based browser test matrix and synthetic fixtures (2026-12-07)
+
+Added `docs/testing/2026-12-07/ROLE_BASED_BROWSER_TEST_MATRIX_AND_SYNTHETIC_FIXTURE_PLAN_2026-12-07.md`. It defines a non-executed test plan for the six approved roles and all 12 legacy collections, with explicit cross-site authorization cases, synthetic-only fixtures, authentication/session tests, collection concurrency, invoice/attachment partial failures, transfer lifecycle, import rollback rehearsal, export leakage, and RTL/mobile regression. Exact allow/deny permissions remain unresolved pending an owner-approved role/action/site-scope matrix; no permissions were inferred from legacy labels. Test execution is blocked until an isolated schema-compatible environment and frontend build/deployment provenance are established. Documentation only: no fixtures inserted, browser tests run, application/SQL/Auth/role/RLS/Netlify changes, merge, or deployment.
