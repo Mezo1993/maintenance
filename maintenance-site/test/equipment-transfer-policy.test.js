@@ -145,6 +145,30 @@ test("handover and receipt events carry explicit source and destination site evi
   assert.equal(received.events[3].siteId, "SITE-B");
 });
 
+test("transfer history with missing or forged handover/receipt site attribution is rejected", () => {
+  const validMoving = handover().transfer;
+  const missingHandoverSite = {
+    ...validMoving,
+    events: validMoving.events.map((event, index) =>
+      index === 2 ? (({ siteId, ...rest }) => rest)(event) : event),
+  };
+  assert.equal(recordReceipt({
+    transfer: missingHandoverSite, asset: asset(), actor: destination,
+    at: "2026-12-06T13:00:00Z",
+  }).reason, "invalid_transfer");
+
+  const validReceived = receipt().transfer;
+  const forgedReceiptSite = {
+    ...validReceived,
+    events: validReceived.events.map((event, index) =>
+      index === 3 ? { ...event, siteId: "SITE-A" } : event),
+  };
+  assert.equal(completeTransfer({
+    transfer: forgedReceiptSite, asset: asset(), actor: destination,
+    at: "2026-12-06T14:00:00Z",
+  }).reason, "invalid_transfer");
+});
+
 test("stale asset version, changed site, or wrong asset blocks completion", () => {
   const transfer = receipt().transfer;
   for (const changed of [
