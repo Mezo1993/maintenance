@@ -240,3 +240,14 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - Detailed evidence: `docs/audits/2026-12-07/TRANSFER_SOURCE_SITE_VALIDATION_REMEDIATION_2026-12-07.md`.
 - This is isolated pure-helper/test remediation only. `site-resolution.js` remains disconnected from the live Netlify handler; no production transfer/equipment data, SQL, schema, RLS, grants, Auth, users, roles, memberships, Netlify configuration, merge, or deployment was changed.
 - PR #1 remains open and Draft. Do not infer production transfer security from this unit-level result.
+
+
+### Transfer lifecycle revalidation and evidence hardening (2026-12-07)
+- Found that the design-stage transfer helper revalidated asset site/version only at final completion, allowing a stale transfer to progress through approval, handover, and receipt before being rejected at completion.
+- Added a shared exact asset ID/site/version guard to approval, source handover, destination receipt, and completion.
+- Added explicit source-site and destination-site attribution to handover/receipt events; historical validation rejects missing or incorrect event-site attribution.
+- Added regression tests for stale version/site/asset at each transition and forged/missing site evidence.
+- CI run `47759978525`: **138 passed, 0 failed, 0 skipped**; browser bundle syntax check passed.
+- Detailed evidence: `docs/audits/2026-12-07/TRANSFER_LIFECYCLE_REVALIDATION_AND_EVIDENCE_HARDENING_2026-12-07.md`.
+- Helper remains disconnected from the live Netlify handler. The pure function does not provide database transactions, CAS, durable idempotency, or trusted identity.
+- No production records, SQL, schema, Auth, roles, memberships, RLS, grants, Netlify configuration, merge, or deployment changed. PR #1 remains Draft.
