@@ -333,3 +333,11 @@ A documentation file for the event-trigger finding was inadvertently created on 
 - The 9 current user records span 4 labels: أدمن (1)، فني (1)، مسؤول صيانة (4)، مهندس صيانة (3). No user-identifying fields were retrieved.
 - Compared with the approved six roles, the catalogue lacks مدير النظام and مشرف الصيانة; the user collection uses legacy أدمن rather than مدير النظام. The browser role-rank map also lacks مشرف الصيانة.
 - Added `docs/audits/2026-12-07/PRODUCTION_ROLE_CATALOGUE_AND_USER_ROLE_DRIFT_REVIEW_2026-12-07.md`. No role or user assignment was changed. Do not auto-map or rename roles.
+
+
+### Owner decision: verified company email for authentication (2026-12-07)
+- Owner confirmed that employee accounts can be associated with email addresses.
+- Adopted verified company email as the preferred identity channel for the controlled migration, while recommending that employees retain username entry at the login screen and the server privately resolve username to verified Auth email.
+- Added `docs/architecture/2026-12-07/VERIFIED_COMPANY_EMAIL_IDENTITY_BINDING_DECISION_2026-12-07.md`.
+- This authorizes design and isolated synthetic testing only. It does not authorize production email collection, account linking/creation, Auth changes, password resets, SQL writes, role/site changes, RLS/grant changes, Netlify changes, or deployment.
+- Before a production pilot, confirm authoritative employee-email ownership, individual mailbox availability for all accounts, account-linking approver, and pilot account/window.
