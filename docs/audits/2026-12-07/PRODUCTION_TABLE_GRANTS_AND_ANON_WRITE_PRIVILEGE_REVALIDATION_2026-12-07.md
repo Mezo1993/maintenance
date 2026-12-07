@@ -159,3 +159,14 @@ The connected project metadata does not expose the Data API dashboard's enabled/
 - Supabase changelog, Breaking Change: Tables not exposed to Data and GraphQL API automatically (2026-04-28): https://supabase.com/changelog/45329-breaking-change-tables-not-exposed-to-data-and-graphql-api-automatically
 
 No function invocation, SQL write, ACL change, Data API setting change, or production modification was made.
+
+## Addendum — ownership mapping for applying the correct default-ACL scope
+
+Fresh read-only catalog inventory confirms:
+- all 14 public base tables are owned by `postgres`;
+- all 12 public sequences are owned by `postgres`;
+- the only public SECURITY DEFINER routine found in this inspection is `public.rls_auto_enable()`, also owned by `postgres`.
+
+This confirms that the customer-owned `postgres` default ACL entries are directly relevant to future objects created by `postgres` in `public`. The separate `supabase_admin` default ACL entries remain platform-managed and must not be altered by the project owner. Existing object grants must still be remediated individually; changing defaults does not retroactively change current tables or sequences.
+
+No SQL writes or ACL changes were made.
