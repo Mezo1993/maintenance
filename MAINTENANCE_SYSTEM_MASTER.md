@@ -287,3 +287,14 @@ Added `docs/audits/2026-12-07/ROLE_AUTHORIZATION_AND_SITE_ISOLATION_INTEGRATION_
 ## 32. Prioritized security remediation execution plan (2026-12-07)
 
 Added `docs/architecture/2026-12-07/PRIORITIZED_SECURITY_REMEDIATION_EXECUTION_PLAN_2026-12-07.md`. Establishes gated sequence: verify deployed Netlify/API boundary; prove backup restore and forward recovery; build a synthetic legacy-compatible test environment; recover reproducible frontend source; reconcile Auth identity, six-role and canonical site mappings; implement authenticated narrow API commands with trusted record-derived scope and concurrency controls; design/test RLS and grants table-by-table; run six-role browser/API negative tests; then separately approved pilot and release. Explicitly records current blockers and prohibits production changes until each gate is evidenced and separately approved. Documentation only.
+
+
+## 20. Deployment boundary and production API activity revalidation (2026-12-07)
+
+- Revalidated branch head `44e13b6b39508abccab3c0293a789eb3c3a4d43e`: PR #1 remains open, Draft, not merged, targeting `main`.
+- The latest head commit changes only `docs/status/PROJECT_REMEDIATION_STATUS_2026-12-07.md`. The sole workflow's path filters do not include `docs/status/**`, `docs/audits/**`, or `docs/architecture/**`; no workflow run was returned for the head SHA on either `pull_request` or `push`. This is an expected path-filter skip, not a failed test.
+- Current production Supabase project is ACTIVE_HEALTHY; current Security Issues check reports 14 critical public-table RLS-disabled findings.
+- Aggregate last-24-hour Supabase logs show 1,376 successful `GET /rest/v1/app_storage` requests (HTTP 200). This proves active Data API traffic, but does not identify callers, authentication state, deployed frontend/function version, or unauthorized access.
+- No Netlify connector was available in this session. Production site settings and exact deployed artifacts remain unverified; Supabase logs do not substitute for Netlify function/deploy logs.
+- Detailed evidence and limitations: `docs/audits/2026-12-07/DEPLOYMENT_BOUNDARY_AND_PRODUCTION_API_ACTIVITY_REVALIDATION_2026-12-07.md`.
+- Read-only/documentation-only. No runtime, SQL, data, Auth, role/site membership, RLS/grant, Netlify setting, merge, or deployment changes.
