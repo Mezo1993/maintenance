@@ -28,7 +28,8 @@ Important interpretation: PostgreSQL event-trigger functions are not ordinary RP
 ### Operational storage metadata
 - app_storage rows: 56.
 - One row has key users; one row has key activitylog.
-- No values, usernames, passwords, or activity records were selected or exposed.
+- Users collection contains 9 records; all 9 contain a password field with a non-empty value, verified using aggregate predicates only.
+- No password values, usernames, or activity records were selected or exposed.
 
 ## Assessment
 - Critical RLS and broad anon privilege exposure remains unchanged and confirmed.
