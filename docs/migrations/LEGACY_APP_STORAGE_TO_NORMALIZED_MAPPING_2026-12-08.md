@@ -9,7 +9,7 @@ The operational records are currently stored in `public.app_storage.value` as JS
 
 Production snapshot observed during this audit:
 - `app_storage`: 56 rows.
-- Legacy collections: equipment 967, workorders 30, pmplans 212, purchaserequests 24, transfers 5, sites 17, users 9, spareparts 97, invoices 51, activitylog 109.
+- Legacy collections: equipment 967, workorders 30, pmplans 212, purchaserequests 24, transfers 5, sites 17, users 9, spareparts 97, invoices 51, activitylog 109, roles 4.
 - Normalized reference tables: sites 1, roles 4, users 1.
 - Normalized operational tables: equipment, equipment_transfers, work_orders, preventive_maintenance_plans, spare_parts, work_order_parts, suppliers, purchase_requests, employees and attendance: 0 rows each.
 
@@ -34,7 +34,7 @@ The field names below were obtained from JSON object-key aggregation. Occurrence
 
 Sensitive legacy user fields are intentionally not copied into this report. The existence of a `password` property on the 9 legacy user records does not establish its storage format or permit direct transfer to `password_hash`.
 
-## 3. Normalized schema observed
+### Separately stored image payloads\n\nThe 56-row `app_storage` inventory also contains 45 dedicated image keys in addition to the 11 collection keys: 42 invoice-image keys (`invimg-*`) and 3 spare-part-image keys (`spimg-*`). Each of these 45 values is a one-element JSON array containing a string with a `data:image/...;base64,` prefix. These are substantial image payloads, not disposable cache rows. Preserve every payload and its key-to-record relationship during any future migration. The normalized database schema has no invoice table and Supabase Storage was previously observed to have no buckets or objects; do not assume these images have been moved elsewhere.\n\n## 3. Normalized schema observed
 
 | Table | Columns (observed) | Legacy mapping notes |
 |---|---|---|
