@@ -140,3 +140,30 @@ Do not merge or deploy authentication/RLS changes until all are true:
 ## 10. Explicit non-actions in this design
 
 This document does not create Auth users, alter passwords, change role assignments, create tables, change RLS/grants, modify production data, deploy Netlify, or merge any pull request. Those actions require a separately reviewed implementation plan and the applicable approvals.
+
+
+## 1.1 Production revalidation — 2026-12-08
+
+Read-only checks were repeated against the current production project after the initial draft. These values supersede earlier assumptions where they differ:
+
+- Project status: `ACTIVE_HEALTHY`; PostgreSQL 17.6.
+- `public.app_storage`: 56 rows; the `users` and `sites` collection keys each exist and the users value is an array.
+- Legacy users array: 9 accounts. Role distribution observed: `أدمن` (1), `فني` (1), `مسؤول صيانة` (4), `مهندس صيانة` (3). No blank usernames or blank site assignments were reported by the earlier aggregate check.
+- Four distinct legacy user site identifiers occur in the users collection. This is a count only; no site identifiers or user records are reproduced here.
+- The current UI role-level map recognizes `مهندس صيانة`, whereas the approved canonical role label is `مهندس الصيانة`. The spelling difference must be handled through an explicit, reviewed compatibility mapping; do not rewrite existing user records automatically.
+- Legacy `أدمن` is not one of the six approved canonical role names. It must not silently become `مدير النظام` until the business owner confirms that mapping.
+- The normalized tables are not a complete representation of the live application data. A read-only exact count returned 1 row in `public.users`, 4 rows in `public.roles`, and 1 row in `public.sites`, while the operational collection remains in `app_storage`. The table-list metadata reported zero rows for these normalized tables, so this discrepancy must be reconciled before relying on metadata estimates.
+- `auth.users` currently contains 0 rows.
+- The normalized roles currently contain four role names: `فني`, `مدير الصيانة`, `مسؤول صيانة`, and `مهندس الصيانة`; only one normalized user currently has a resolvable role relation in the aggregate query.
+- No row, password, username, user ID, or site ID values were read into this report. No database writes were performed.
+
+### Consequences for migration design
+
+1. Treat `app_storage.users` as the authoritative legacy account inventory until a separately verified reconciliation proves otherwise.
+2. Do not provision all nine accounts based only on the normalized `public.users` table.
+3. Create a reviewed alias table in the migration design (not yet in the database) for legacy labels. Proposed aliases requiring owner approval:
+   - `مهندس صيانة` → `مهندس الصيانة` (label normalization only; retain original source value).
+   - `أدمن` → `مدير النظام` (unconfirmed; do not apply without explicit business confirmation).
+4. The four distinct legacy site identifiers must be reconciled to the authoritative 17-site business inventory, including historical/renamed references, before any scope is assigned.
+5. The difference between exact SQL row counts and table-list metadata must be investigated using a consistent snapshot/query method before designing a dual-write or cutover.
+
