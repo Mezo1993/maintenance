@@ -30,7 +30,7 @@ on:
       - "LEGACY_NETLIFY_DATA_API_RISK_REGISTER_2026-12-06.md"
   push:
     branches:
-      - maintenance/security-remediation-2026-12-06
+      - maintenance/safe-containment-2026-12-08
     paths:
       - "maintenance-site/netlify/functions/data.js"
       - "maintenance-site/netlify/functions/lib/**"
