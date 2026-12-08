@@ -48,6 +48,13 @@
 - `docs/security/CSV_FORMULA_INJECTION_AND_EXPORT_SANITIZATION_AUDIT_2026-12-08.md`
 - `docs/audit/PREDICTIVE_MAINTENANCE_HEURISTIC_VALIDITY_AND_DATA_READINESS_AUDIT_2026-12-08.md`
 
+| R-22 | P2 متوسط | رفع الصور | المعالجة تقرأ الملف كاملًا وتفك ترميزه قبل التصغير؛ لا حد مسبق لحجم الملف أو عدد البكسلات | استهلاك ذاكرة/CPU المتصفح وفشل رفع الصور على الأجهزة المحدودة | حد حجم ونوع وأبعاد قبل المعالجة، واختبارات على أجهزة منخفضة الموارد |
+| R-23 | P2 متوسط | رؤوس HTTP | ملف netlify.toml لا يحدد رؤوس أمان؛ إعدادات لوحة Netlify والاستجابة الفعلية غير متاحة للفحص | احتمال غياب CSP وHSTS وnosniff وحماية framing | فحص headers المنشورة، ثم سياسة تدريجية واختبار preview |
+
+تفاصيل إضافية:
+- `docs/security/IMAGE_UPLOAD_SIZE_VALIDATION_AND_BROWSER_RESOURCE_EXHAUSTION_AUDIT_2026-12-08.md`
+- `docs/security/NETLIFY_SECURITY_HEADERS_CONFIGURATION_GAP_AUDIT_2026-12-08.md`
+
 ## 4. تسلسل الإصلاح المقترح
 
 ### المرحلة 0 — بوابة السلامة
