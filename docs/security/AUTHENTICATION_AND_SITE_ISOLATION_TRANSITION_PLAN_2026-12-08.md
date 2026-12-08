@@ -167,3 +167,44 @@ Read-only checks were repeated against the current production project after the 
 4. The four distinct legacy site identifiers must be reconciled to the authoritative 17-site business inventory, including historical/renamed references, before any scope is assigned.
 5. The difference between exact SQL row counts and table-list metadata must be investigated using a consistent snapshot/query method before designing a dual-write or cutover.
 
+
+
+### 1.2 Exact production row counts and legacy collection snapshot
+
+A second read-only SQL count across all 14 current public tables confirms the exact row counts (not the compact table-list estimates):
+
+| Normalized table | Exact rows |
+|---|---:|
+| `app_storage` | 56 |
+| `sites` | 1 |
+| `roles` | 4 |
+| `users` | 1 |
+| `equipment` | 0 |
+| `equipment_transfers` | 0 |
+| `work_orders` | 0 |
+| `preventive_maintenance_plans` | 0 |
+| `spare_parts` | 0 |
+| `work_order_parts` | 0 |
+| `suppliers` | 0 |
+| `purchase_requests` | 0 |
+| `employees` | 0 |
+| `attendance` | 0 |
+
+The following live operational collections remain populated in `app_storage`:
+
+| Collection | Items | Last recorded update (UTC) |
+|---|---:|---|
+| `equipment` | 967 | 2026-10-27 11:28 |
+| `workorders` | 30 | 2026-09-29 14:58 |
+| `pmplans` | 212 | 2026-09-29 14:58 |
+| `purchaserequests` | 24 | 2026-10-05 06:44 |
+| `transfers` | 5 | 2026-10-08 05:44 |
+| `sites` | 17 | 2026-10-27 11:46 |
+| `users` | 9 | 2026-10-27 11:47 |
+| `spareparts` | 97 | 2026-12-06 05:45 |
+| `invoices` | 51 | 2026-12-06 05:45 |
+| `activitylog` | 109 | 2026-12-06 05:45 |
+
+All listed legacy values are arrays. The current `accessories` and `readings` keys were not returned by this query and must not be assumed to exist in production merely because the browser requests them.
+
+**Interpretation:** the normalized schema is not the source of truth for the populated equipment and maintenance workload today. A migration that starts from normalized tables alone would omit the populated legacy collections. Do not dual-write, migrate, or enable new authorization policies based on normalized table names without first designing a lossless mapping from every legacy collection and verifying referential integrity. Collection `updated_at` timestamps are metadata, not proof that no later browser activity occurred; confirm live request/write telemetry before cutover.
