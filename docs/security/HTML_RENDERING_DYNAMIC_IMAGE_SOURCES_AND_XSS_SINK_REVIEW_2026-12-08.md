@@ -34,3 +34,11 @@
 - No source code, database, permissions, user records, production settings, or deployment changed.
 - No payload was sent to production.
 - No claim is made that the application is free of XSS vulnerabilities.
+
+
+## Bootstrap HTML follow-up
+- Also reviewed `maintenance-site/index.html` on `main`, blob SHA `16b6692a1f4038d4d8a5ff11df07c317c04297b7`.
+- The inline bootstrap error handler writes a fallback message using `root.innerHTML`; before interpolation it replaces the less-than character (`<`) in `e.message` with `&lt;`. In this text-node position, this prevents an injected closing/opening HTML tag from being parsed as markup. Ampersands in the message may be entity-decoded for display, but do not cause a second HTML parse.
+- The application script is loaded from the same-origin relative path `app.js?v=1793099656692`; no third-party script source was present in the inspected HTML.
+- No CSP meta element was present. The Netlify config separately inspected earlier contains only build/publish settings and no explicit security-header rules. This is a configuration gap, not evidence of an exploit.
+- This follow-up does not change the assessment above: no confirmed XSS exploit was established.
