@@ -60,6 +60,18 @@
 تفاصيل إعادة الفحص:
 - `docs/audit/INVOICE_SPAREPARTS_LEDGER_AND_VALUE_INTEGRITY_RECHECK_2026-12-08.md`
 
+
+| R-25 | P2 متوسط | وظيفة البيانات الخلفية | لا توجد حدود صريحة لحجم POST أو عناصر المصفوفة أو حجم استجابة Supabase؛ ورسائل أخطاء Supabase والاستثناءات تُعاد للعميل | استهلاك موارد محتمل وكشف تفاصيل تشخيصية داخلية؛ لم يثبت استغلال أو تسريب أسرار | تحديد حدود bytes/depth/count، والتحقق من المخطط، وإخفاء تفاصيل الأخطاء عن العميل مع تسجيل آمن |
+
+تفاصيل:
+- `docs/security/NETLIFY_DATA_FUNCTION_INPUT_BOUNDS_AND_ERROR_DISCLOSURE_REVIEW_2026-12-08.md`
+
+| R-26 | P2 متوسط | قابلية إعادة بناء الحزمة | لم يُعثر على package manifest أو lockfile في المسارات المفحوصة، ومصدر وإعدادات بناء Netlify المنشورة غير متاحة للتحقق | تعذر التحقق الكامل من إصدارات الاعتماديات وإعادة إنتاج artifact ومطابقة المنشور للمصدر | تحديد build source، وحفظ manifest/lockfile المطابقين، وإنتاج SBOM والتحقق من commit/checksum قبل النشر |
+
+تفاصيل:
+- `docs/security/FRONTEND_DEPENDENCY_AND_SOFTWARE_SUPPLY_CHAIN_REVIEW_2026-12-08.md`
+- `docs/security/HTML_RENDERING_DYNAMIC_IMAGE_SOURCES_AND_XSS_SINK_REVIEW_2026-12-08.md`
+
 ## 4. تسلسل الإصلاح المقترح
 
 ### المرحلة 0 — بوابة السلامة
