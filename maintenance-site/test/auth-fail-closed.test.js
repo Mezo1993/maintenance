@@ -17,5 +17,5 @@ test("user-load success path uses only records returned by storage", () => {
 });
 
 test("user-load exception path leaves the user list empty", () => {
-  assert.match(app, /catch\(s\)=>?\{[^}]*l\(\[\]\)/);
+  assert.match(app, /catch\(s\)\{[^}]*l\(\[\]\)/);
 });
