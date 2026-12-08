@@ -208,3 +208,46 @@ The following live operational collections remain populated in `app_storage`:
 All listed legacy values are arrays. The current `accessories` and `readings` keys were not returned by this query and must not be assumed to exist in production merely because the browser requests them.
 
 **Interpretation:** the normalized schema is not the source of truth for the populated equipment and maintenance workload today. A migration that starts from normalized tables alone would omit the populated legacy collections. Do not dual-write, migrate, or enable new authorization policies based on normalized table names without first designing a lossless mapping from every legacy collection and verifying referential integrity. Collection `updated_at` timestamps are metadata, not proof that no later browser activity occurred; confirm live request/write telemetry before cutover.
+
+
+## 1.3 إعادة فحص المصادقة في التطبيق وقاعدة الإنتاج – 2026-12-08
+
+**ملف الواجهة المفحوص:** `maintenance-site/app.js` على `main`  
+**SHA:** `092bdff3bd9cd229a1dbe3769eb4d5a783455cc0`
+
+### حقائق مؤكدة من كود الواجهة
+1. مكوّن تسجيل الدخول `Yh` ينفذ `users.find(user => user.username === enteredUsername && user.password === enteredPassword)` داخل المتصفح، ثم يمرر سجل المستخدم إلى حالة التطبيق. لا يوجد طلب إلى Supabase Auth عند تسجيل الدخول.
+2. التطبيق يحمل `users` مع 11 مجموعة بيانات أخرى عند بدء التشغيل وقبل تسجيل الدخول، عبر `Promise.all`.
+3. إذا كانت قائمة المستخدمين فارغة، يضع التطبيق حسابًا إداريًا ثابتًا احتياطيًا في حالة الواجهة.
+4. في مسار catch لفشل التحميل، يضع التطبيق الحساب الاحتياطي نفسه في حالة الواجهة أيضًا.
+5. زر الخروج يستدعي `E(null)` فقط؛ لا يوجد signOut أو إبطال جلسة خادمية في هذا المسار.
+6. لا يظهر في الملف المفحوص استدعاء Supabase Auth SDK أو تخزين/إرسال bearer access token.
+
+### إعادة تحقق من أعداد المستخدمين (استعلام قراءة فقط)
+- `auth.users`: 0
+- `public.users` (الجدول المنظم): 1
+- مصفوفة `app_storage.users`: 9
+
+لم تتم قراءة أو إظهار أسماء المستخدمين أو قيم كلمات المرور في هذا الاستعلام. لا يمكن استنتاج صيغة تخزين كلمات المرور أو كونها نصًا صريحًا من هذا العدّ وحده.
+
+### تصنيف المخاطر
+- **خلل مؤكد حرج:** بيانات الاعتماد تُقارن في المتصفح، ما يجعلها غير محمية بمصادقة خادمية.
+- **خلل مؤكد حرج:** تنزيل مجموعة المستخدمين قبل تسجيل الدخول يعرض بيانات الحسابات للعميل غير المصادق.
+- **خلل مؤكد حرج:** الحساب الاحتياطي الثابت يتيح مسار دخول بديلًا عند فراغ/تعذر تحميل مجموعة المستخدمين، ويجب ألا يبقى في النسخة المعتمدة.
+- **خلل مؤكد:** الخروج لا يبطل جلسة خادمية؛ لأنه لا توجد جلسة Auth في هذا المسار.
+- **حقيقة تشغيلية:** لا توجد حسابات في `auth.users` وقت إعادة الفحص؛ لا توجد مطابقة جاهزة بين حسابات التطبيق القديمة وهويات Auth.
+
+هذه نتائج عن الكود الحالي، ولا تثبت أن حسابًا احتياطيًا استُخدم أو أن دخولًا غير مصرح به وقع.
+
+### متطلبات الانتقال الآمن المحدثة
+1. لا تنشئ حسابات Auth التسعة تلقائيًا اعتمادًا على username أو الاسم الظاهر، ولا تنقل قيم password القديمة إلى Auth.
+2. أنشئ جدول ربط هوية معتمدًا بعد مراجعة كل مستخدم على حدة، يربط UUID الخاص بـ Auth بسجل المستخدم القديم، مع الحفاظ على معرفات المستخدمين والأدوار والمواقع.
+3. استخدم دعوات/إعادة تعيين كلمة مرور أو enrollment مضبوطًا لكل مستخدم، دون كشف كلمات المرور الحالية أو إعادة استخدامها.
+4. شغّل مرحلة تجريبية بمستخدم اختباري منفصل، ثم مستخدم تجريبي معتمد، مع اختبار تسجيل الدخول والخروج وانتهاء الجلسة وتجديدها.
+5. بعد إثبات نجاح المصادقة الخادمية وتطبيق صلاحيات الدور والموقع على الخادم، انقل المستخدمين تدريجيًا؛ لا تُزل المسار القديم قبل إثبات جاهزية البديل وخطة التراجع.
+6. أزل الحساب الاحتياطي الثابت، واجعل فشل تحميل المستخدمين يؤدي إلى رفض الدخول برسالة واضحة، دون حساب افتراضي.
+7. امنع تحميل `users` أو أي بيانات تشغيلية قبل نجاح المصادقة والتحقق من نطاق الوصول.
+8. لا تنفذ أي خطوة من هذه الخطوات على الإنتاج في هذه المرحلة.
+
+### ما لم يتم
+لم ننشئ مستخدمي Auth، ولم نغيّر كلمات المرور أو سجلات المستخدمين أو أدوارهم أو مواقعهم، ولم نعدّل الواجهة أو RLS أو صلاحيات قاعدة البيانات، ولم ننشر أي إصدار.
