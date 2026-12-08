@@ -106,3 +106,42 @@ No production rollout until:
 
 - 2026-12-08: Source review of the current `main` bundle and both copies of the Netlify data handler.
 - No source code, production data, database schema, permissions, RLS policies, users, or deployments were changed.
+
+
+## 9. إعادة تدقيق معالج Netlify وقاعدة app_storage – 2026-12-08
+
+**نسختا المعالج المفحوصتان على main:**
+- `maintenance-site/netlify/functions/data.js`
+- `maintenance-site/data.js`
+- SHA للنسختين: `24b75e0fc5a4a455b907b8d4f3900f0a6a06a479`
+- الملفان متطابقان في هذه اللقطة.
+
+### نتائج مؤكدة من الكود
+- GET يقرأ الصف من `app_storage` حسب `key` يرسله العميل، ولا يطلب هوية أو bearer token.
+- POST يقبل `key` و`value` كمصفوفة، ويكتب المصفوفة كاملة باستخدام PostgREST upsert.
+- لا يوجد تحقق من هوية المستخدم أو الدور أو نطاق الموقع.
+- لا يوجد expected-version أو compare-and-swap ذري.
+- لا يوجد حد صريح لحجم body في المعالج.
+- CORS يسمح بـ `*`.
+- المعالج يثبت عنوان Supabase ومفتاح publishable في كود الخادم؛ المفتاح ليس service_role، لكن غياب المصادقة والتفويض يظل خللًا قائمًا.
+
+### نتائج مؤكدة من كتالوج قاعدة الإنتاج
+- `app_storage` لديه RLS معطل (`relrowsecurity=false`) وFORCE RLS معطل.
+- لا توجد سياسات RLS على `app_storage`.
+- `anon` و`authenticated` لديهما SELECT وINSERT وUPDATE وDELETE وTRUNCATE وغيرها من صلاحيات الجدول وفق `information_schema.role_table_grants`.
+- القيد الوحيد على `app_storage` هو المفتاح الأساسي `key`.
+- لا توجد user triggers على جداول public في الفحص.
+- يوجد event trigger باسم `ensure_rls` على `ddl_command_end`، وtags الخاصة به CREATE TABLE / CREATE TABLE AS / SELECT INTO. الدالة المرتبطة `public.rls_auto_enable()` هي SECURITY DEFINER وتضبط `search_path=pg_catalog`، وتُفعّل RLS على الجداول العامة الجديدة التي ينطبق عليها الحدث. هذا يفسر آلية تفعيل RLS تلقائيًا للجداول المنشأة مستقبلًا، لكنه لا يفعّل RLS بأثر رجعي على الجداول الحالية، ومنها `app_storage`.
+- صلاحية EXECUTE للدالة تظهر لـ PUBLIC وanon وauthenticated، لكن كونها event-trigger function لا يعني إمكانية استدعائها كدالة عادية؛ لا نعدّ ذلك وحده دليل استغلال أو مسار تجاوز.
+
+### تصنيف المخاطر
+1. **خلل مؤكد حرج:** `app_storage` مكشوف لصلاحيات anon/authenticated الواسعة مع RLS معطل.
+2. **خلل مؤكد حرج:** معالج Netlify لا يصادق المستخدم ولا يطبق الدور أو نطاق الموقع.
+3. **خلل مؤكد:** لا يوجد تحكم ذري في إصدار المجموعة عند الكتابة.
+4. **خلل مؤكد:** لا يوجد حد body واضح داخل المعالج.
+5. **تحسين/تدقيق إضافي:** مراجعة event trigger وامتيازاته ضمن خطة RLS شاملة، دون تعطيله أو تعديله الآن.
+
+هذه النتائج تثبت سطح تعرض وإعدادات غير آمنة، لكنها لا تثبت أن شخصًا غير مصرح له استغلها أو أن تعديلًا ضارًا وقع.
+
+### قرار السلامة
+لم أغيّر RLS أو GRANT أو الدالة أو event trigger أو معالج Netlify. لا يجوز تنفيذ REVOKE أو ENABLE RLS مباشرة على الإنتاج قبل تجهيز مسار مصادقة بديل واختبار شامل؛ التطبيق الحالي يعتمد على الوصول غير المصادق، وقد يؤدي قطع الصلاحيات فجأة إلى تعطيل جميع المستخدمين.
