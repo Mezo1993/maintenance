@@ -69,3 +69,16 @@ Any schema, RLS, API, authentication, retention, or production changes require e
 - Production aggregate query was read-only.
 - No source code modified.
 - No database writes, migrations, grants, RLS changes, deployments, merges, or PR creation.
+
+
+## Recheck correction — 2026-12-08
+A subsequent focused recheck of the minified bundle corrected the coverage statement in section 1 above. The generic collection editor `Bl` invokes its supplied `onLog` callback after successful add/edit saves; multiple operational sections pass the shared `sl` logger into this editor. Therefore, the earlier statement that the helper had only one invocation (invoice-add) was too narrow and is superseded.
+
+The confirmed implementation still does **not** establish comprehensive coverage:
+- The generic editor's visible add/edit path is logged after the primary collection save.
+- The logger itself is best-effort, silently catches failures, and writes the full capped array with concurrency preflight bypassed.
+- The event contains only a record identifier, not a before/after change set.
+- The stored production sample has no delete action, and there is no evidence here that delete, multi-step partial writes, image relocation, import sub-operations, authentication events, or permission transitions are comprehensively captured.
+- Historical entries for `workorders`, `pmplans`, `purchaserequests`, and other areas are not demonstrated by the current section distribution; absence from this snapshot is not proof that those areas have never been changed.
+
+The separate `docs/audit/ACTIVITY_LOG_RELIABILITY_AND_AUDIT_TRAIL_REVIEW_2026-12-08.md` records the focused recheck and current aggregate snapshot. No production or application changes were made.
