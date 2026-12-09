@@ -12,6 +12,7 @@ const APPROVED_ROLES = new Set([
   "مشرف الصيانة",
   "الفني",
   "مسؤول الصيانة",
+  "أمين المستودع",
 ]);
 
 function getAuthorizationHeader(headers) {

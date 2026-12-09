@@ -87,7 +87,7 @@ async function mergeWrite({ actor, collection, serverList, clientList, ctx }) {
   const server = Array.isArray(serverList) ? serverList : [];
 
   if (isImageKey(collection)) {
-    if (rank < 1) return fail(403, "forbidden");
+    if (rank < 1 || actor.role === "أمين المستودع") return fail(403, "forbidden");
     if (!Array.isArray(clientList) || clientList.length !== 1 || typeof clientList[0] !== "string" || !/^data:image\//.test(clientList[0])) {
       return fail(400, "invalid image payload");
     }
@@ -122,7 +122,7 @@ async function mergeWrite({ actor, collection, serverList, clientList, ctx }) {
   if (collection === "users") return mergeUsers({ actor, rank, server, clientList, clientById, idf });
 
   if (!SCOPED.has(collection)) return fail(400, "unsupported key");
-  if (rank < 1) return fail(403, "forbidden");
+  if (rank < 1 || actor.role === "أمين المستودع") return fail(403, "forbidden");
 
   const visible = server.filter((r) => inScope(actor, collection, r, ctx));
   const visibleIds = new Set(visible.map((r) => r[idf]));
