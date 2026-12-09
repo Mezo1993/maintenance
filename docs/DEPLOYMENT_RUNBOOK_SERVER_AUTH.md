@@ -25,3 +25,8 @@ Redeploy the previous Netlify deploy (instant rollback in Netlify UI). Data is u
 - Owner must pick the account to become مدير الصيانة (deletion is restricted to that role).
 - Storage layer untested against real PostgREST (no service key available to me).
 - Existing branch tests that assert the old `data.js` remain valid because that file is untouched.
+
+## Test site (created 2026-12-09)
+Netlify project `maintenance-test-auth-2026`, branch `maintenance/server-auth-candidate-2026-12-09`, root `netlify.toml`
+publishes `deploy-test/` (candidate bundle + index.html) with functions from `server-auth-candidate/netlify/functions`.
+`deploy-test/app.js` is the built candidate bundle (sha256 prefix 70ab37080f669d77). Owner sets env vars in the Netlify UI.

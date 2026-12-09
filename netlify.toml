@@ -1,0 +1,4 @@
+# TEST-SITE ONLY (maintenance-test-auth-2026). Do not point the production site at this file.
+[build]
+  publish = "deploy-test"
+  functions = "server-auth-candidate/netlify/functions"
