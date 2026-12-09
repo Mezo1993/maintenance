@@ -1,0 +1,228 @@
+{
+ "sys": {
+  "tabs": 14,
+  "workorders": {
+   "add": true,
+   "edit": 4,
+   "del": 0,
+   "rows": 4
+  },
+  "equipment": {
+   "add": true,
+   "edit": 4,
+   "del": 0,
+   "rows": 4
+  },
+  "pm": {
+   "add": true,
+   "edit": 1,
+   "del": 0,
+   "rows": 1
+  },
+  "spare": {
+   "add": true,
+   "edit": 1,
+   "del": 0,
+   "rows": 2
+  },
+  "transfers": {
+   "add": true,
+   "edit": 1,
+   "del": 0,
+   "rows": 1
+  },
+  "users": {
+   "add": true,
+   "edit": 6,
+   "del": 0,
+   "rows": 6
+  },
+  "exportBtns": 19,
+  "backupBtn": true
+ },
+ "mgr": {
+  "tabs": 14,
+  "workorders": {
+   "add": true,
+   "edit": 4,
+   "del": 4,
+   "rows": 4
+  },
+  "equipment": {
+   "add": true,
+   "edit": 4,
+   "del": 4,
+   "rows": 4
+  },
+  "pm": {
+   "add": true,
+   "edit": 1,
+   "del": 1,
+   "rows": 1
+  },
+  "spare": {
+   "add": true,
+   "edit": 1,
+   "del": 1,
+   "rows": 2
+  },
+  "transfers": {
+   "add": true,
+   "edit": 1,
+   "del": 1,
+   "rows": 1
+  },
+  "users": {
+   "add": true,
+   "edit": 5,
+   "del": 5,
+   "rows": 5
+  },
+  "exportBtns": 19,
+  "backupBtn": true
+ },
+ "eng": {
+  "tabs": 11,
+  "workorders": {
+   "add": true,
+   "edit": 3,
+   "del": 0,
+   "rows": 3
+  },
+  "equipment": {
+   "add": true,
+   "edit": 2,
+   "del": 0,
+   "rows": 2
+  },
+  "pm": {
+   "add": true,
+   "edit": 1,
+   "del": 0,
+   "rows": 1
+  },
+  "spare": {
+   "add": true,
+   "edit": 1,
+   "del": 0,
+   "rows": 2
+  },
+  "transfers": {
+   "add": true,
+   "edit": 1,
+   "del": 0,
+   "rows": 1
+  },
+  "users": "لا تبويب",
+  "exportBtns": 18,
+  "backupBtn": false
+ },
+ "off": {
+  "tabs": 11,
+  "workorders": {
+   "add": true,
+   "edit": 3,
+   "del": 0,
+   "rows": 3
+  },
+  "equipment": {
+   "add": true,
+   "edit": 2,
+   "del": 0,
+   "rows": 2
+  },
+  "pm": {
+   "add": true,
+   "edit": 1,
+   "del": 0,
+   "rows": 1
+  },
+  "spare": {
+   "add": true,
+   "edit": 1,
+   "del": 0,
+   "rows": 2
+  },
+  "transfers": {
+   "add": true,
+   "edit": 1,
+   "del": 0,
+   "rows": 1
+  },
+  "users": "لا تبويب",
+  "exportBtns": 0,
+  "backupBtn": false
+ },
+ "sup": {
+  "tabs": 11,
+  "workorders": {
+   "add": false,
+   "edit": 0,
+   "del": 0,
+   "rows": 3
+  },
+  "equipment": {
+   "add": false,
+   "edit": 0,
+   "del": 0,
+   "rows": 2
+  },
+  "pm": {
+   "add": false,
+   "edit": 0,
+   "del": 0,
+   "rows": 1
+  },
+  "spare": {
+   "add": false,
+   "edit": 0,
+   "del": 0,
+   "rows": 2
+  },
+  "transfers": {
+   "add": false,
+   "edit": 0,
+   "del": 0,
+   "rows": 1
+  },
+  "users": "لا تبويب",
+  "exportBtns": 0,
+  "backupBtn": false
+ },
+ "tec": {
+  "tabs": 11,
+  "workorders": {
+   "add": false,
+   "edit": 0,
+   "del": 0,
+   "rows": 3
+  },
+  "equipment": {
+   "add": false,
+   "edit": 0,
+   "del": 0,
+   "rows": 2
+  },
+  "pm": {
+   "add": false,
+   "edit": 0,
+   "del": 0,
+   "rows": 1
+  },
+  "spare": {
+   "add": false,
+   "edit": 0,
+   "del": 0,
+   "rows": 2
+  },
+  "transfers": {
+   "add": false,
+   "edit": 0,
+   "del": 0,
+   "rows": 1
+  },
+  "users": "لا تبويب",
+  "exportBtns": 0,
+  "backupBtn": false
+ }
+}

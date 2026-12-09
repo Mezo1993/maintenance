@@ -1,0 +1,8 @@
+{
+  "name": "maintenance-frontend-candidate",
+  "private": true,
+  "version": "0.0.0",
+  "scripts": { "build": "node build.cjs" },
+  "dependencies": { "react": "19.2.8", "react-dom": "19.2.8" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

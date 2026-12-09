@@ -1,0 +1,26 @@
+[
+ {
+  "id": "FX-BACKUP",
+  "name": "النسخة الكاملة (ملف): تشمل صور invimg وspimg والصور القديمة وسجل النشاط، بلا كلمات مرور",
+  "result": "PASS",
+  "evidence": "{\"file_bytes\":12105,\"meta\":{\"format\":\"maintenance-backup\",\"version\":2,\"at\":\"2026-12-05T10:00:00.000Z\",\"passwords\":\"excluded\",\"images\":2,\"missing_images\":0},\"image_keys\":[\"invimg-INV-X\",\"spimg-SP-X\"],\"activitylog\":1,\"users\":6,\"users_without_password_field\":true,\"checked_password_strings\":6,\"leaked_password_strings\":0}"
+ },
+ {
+  "id": "FX-CSV",
+  "name": "CSV: القيم التي تبدأ بـ = + @ تُسبق بفاصلة عليا، والنص العادي لا يتغير",
+  "result": "PASS",
+  "evidence": "{\"files\":1,\"unsafe_starts\":0,\"neutralized\":3,\"normal_text_intact\":true}"
+ },
+ {
+  "id": "FX-E6",
+  "name": "ملف غير صالح كصورة: رسالة للمستخدم، لا رفض غير معالج، ولا معاينة",
+  "result": "PASS",
+  "evidence": "{\"alerts\":[\"تعذر قراءة هذا الملف كصورة. اختر صورة صالحة (JPG أو PNG).\"],\"unhandled\":[],\"thumbs\":0}"
+ },
+ {
+  "id": "FX-E2-retry",
+  "name": "[خلل] فشل حفظ القطع ثم إعادة المحاولة: الفاتورة الأولى تُستبدل بأخرى بمعرّف جديد وتبقى صورتها يتيمة",
+  "result": "PASS",
+  "evidence": "{\"before\":[\"INV-T000001\"],\"afterFail\":[\"INV-T000001\"],\"afterRetry\":[\"INV-T000001\",\"INV-IVJLX8A\"],\"imgs_after_fail\":[\"invimg-INV-IVJLX8A\"],\"imgs_after_retry\":[\"invimg-INV-IVJLX8A\"],\"orphan_images\":[],\"parts\":2}"
+ }
+]
