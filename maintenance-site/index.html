@@ -4,6 +4,13 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>نظام صيانة الورشة المركزية</title>
+<link rel="manifest" href="/manifest.webmanifest" />
+<meta name="theme-color" content="#1B1E20" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="الصيانة" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <style>
   :root{
     --bg:#1B1E20; --surface:#24282B; --surface-2:#2E3336; --border:#3A4044;
@@ -59,6 +66,25 @@
   .info span{ display:block; color:var(--muted); font-size:11px; margin-bottom:2px; }
   @media (max-width:600px){ .grid2,.grid3{ grid-template-columns:1fr; } }
 </style>
+<script>
+(function(){
+  if("serviceWorker" in navigator){ window.addEventListener("load", function(){ navigator.serviceWorker.register("/sw.js").catch(function(){}); }); }
+  var standalone = window.matchMedia && matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+  var seen = false; try{ seen = localStorage.getItem("install-hint") === "1"; }catch(e){}
+  if(standalone || seen) return;
+  function bar(html, onClick){
+    var d = document.createElement("div");
+    d.style.cssText = "position:fixed;bottom:0;left:0;right:0;z-index:9999;background:#2E3336;color:#E7EAEC;padding:10px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:14px;border-top:1px solid #3A4044";
+    d.innerHTML = "<span>"+html+"</span><span><button id='ih-ok' style='background:#E9822D;border:0;border-radius:6px;padding:6px 12px;font-weight:700;display:"+(onClick?"inline-block":"none")+"'>تثبيت</button> <button id='ih-x' style='background:transparent;color:#9AA3A8;border:0;font-size:18px'>✕</button></span>";
+    document.body.appendChild(d);
+    d.querySelector("#ih-x").onclick = function(){ try{ localStorage.setItem("install-hint","1"); }catch(e){} d.remove(); };
+    if(onClick) d.querySelector("#ih-ok").onclick = function(){ onClick(); d.remove(); };
+  }
+  window.addEventListener("beforeinstallprompt", function(ev){ ev.preventDefault(); bar("ثبّت النظام على جوالك كتطبيق", function(){ ev.prompt(); }); });
+  var ua = navigator.userAgent || "";
+  if(/iphone|ipad|ipod/i.test(ua)) window.addEventListener("load", function(){ setTimeout(function(){ bar("لتثبيت التطبيق على الآيفون: اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية»", null); }, 2500); });
+})();
+</script>
 </head>
 <body>
 <div id="root"></div>

@@ -1,0 +1,142 @@
+[
+ {
+  "id": "I1",
+  "name": "الدخول عبر الخادم لكل الأدوار الستة: عدد التبويبات: 16 للمديرين، 13 للباقين (أُضيف تبويبا المستودع والمحركات)",
+  "result": "PASS",
+  "evidence": {
+   "sys": 16,
+   "mgr": 16,
+   "eng": 13,
+   "off": 13,
+   "sup": 13,
+   "tec": 13
+  }
+ },
+ {
+  "id": "I2",
+  "name": "كلمة مرور خاطئة: رسالة، بلا دخول، والطلبات المباشرة بلا رمز ترجع 401",
+  "result": "PASS",
+  "evidence": {
+   "msg": "خطأ: اسم المستخدم أو كلمة المرور غير صحيحة",
+   "users_no_token": 401,
+   "equipment_no_token": 401,
+   "tabs": 0
+  }
+ },
+ {
+  "id": "I2b",
+  "name": "الحساب الافتراضي القديم لا يدخل",
+  "result": "PASS",
+  "evidence": "tabs=0"
+ },
+ {
+  "id": "I3",
+  "name": "المهندس يستلم من الخادم معدات محطته فقط، ولا يطلب قائمة المستخدمين",
+  "result": "PASS",
+  "evidence": {
+   "server_total": 4,
+   "received": [
+    2
+   ],
+   "users_requests": 0
+  }
+ },
+ {
+  "id": "I4",
+  "name": "إنشاء أمر عمل كمهندس: يُحفظ على الخادم وبيانات المحطات الأخرى لم تُمسّ",
+  "result": "PASS",
+  "evidence": {
+   "before": 4,
+   "after": 5,
+   "other_sites_unchanged": true
+  }
+ },
+ {
+  "id": "I5",
+  "name": "سجل النشاط يُحدَّث على الخادم بحدث الإضافة (إضافة فقط)",
+  "result": "PASS",
+  "evidence": {
+   "log_entries": 2
+  }
+ },
+ {
+  "id": "I6",
+  "name": "المهندس لا يرى زر حذف",
+  "result": "PASS",
+  "evidence": {
+   "delete_buttons": 0
+  }
+ },
+ {
+  "id": "I7",
+  "name": "مدير الصيانة يرى كل المحطات ويحذف فعليًا (والخادم يقبل)",
+  "result": "PASS",
+  "evidence": {
+   "delete_buttons": 4,
+   "wo_before": 4,
+   "wo_after": 3
+  }
+ },
+ {
+  "id": "I8",
+  "name": "قائمة المستخدمين لمدير الصيانة بلا حساب الأدمن (الخادم يخفيه)",
+  "result": "PASS",
+  "evidence": {
+   "server_users": 6,
+   "received": [
+    5
+   ]
+  }
+ },
+ {
+  "id": "I9",
+  "name": "تعديل مستخدم من الواجهة: كلمات المرور المخزنة محفوظة والاسم تغيّر",
+  "result": "PASS",
+  "evidence": {
+   "credentials_unchanged": true
+  }
+ },
+ {
+  "id": "I10",
+  "name": "مستخدم جديد: كلمة مرور مشفّرة (scrypt) لا نصية، وحقل الإدخال من نوع password",
+  "result": "PASS",
+  "evidence": {
+   "created": true,
+   "hashed": true,
+   "plaintext_stored": false,
+   "password_input_type": true
+  }
+ },
+ {
+  "id": "I11",
+  "name": "المستخدم الجديد يدخل بكلمة مروره (تشفير)",
+  "result": "PASS",
+  "evidence": "tabs=13"
+ },
+ {
+  "id": "I12",
+  "name": "انتهاء الجلسة: العودة لشاشة الدخول برسالة، ولا حفظ",
+  "result": "PASS",
+  "evidence": {
+   "back_to_login": true,
+   "note": "خطأ: انتهت الجلسة. سجّل الدخول من جديد.",
+   "saved": false
+  }
+ },
+ {
+  "id": "I13",
+  "name": "فاتورة بلا صور: لا يوجد حقل رفع صورة، والفاتورة والقطع محفوظة، ولا صور مكتوبة على الخادم",
+  "result": "PASS",
+  "evidence": {
+   "invoice": true,
+   "file_inputs": 0,
+   "form_error": ""
+  }
+ },
+ {
+  "id": "I14",
+  "name": "تحديث الصفحة ينهي الجلسة",
+  "result": "PASS",
+  "evidence": "login screen shown"
+ }
+]

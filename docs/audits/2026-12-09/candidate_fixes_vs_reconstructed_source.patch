@@ -1,0 +1,373 @@
+--- a/app_body.final.jsx	2026-12-05 20:47:32.825481010 +0300
++++ b/app_body.final.jsx	2026-12-09 11:56:10.967263055 +0300
+@@ -26,6 +26,15 @@
+ const IconAcc = makeIcon("🎛️");
+ 
+ const FN = "/.netlify/functions/data";
++const AUTH_FN = "/.netlify/functions/auth";
++// رمز الجلسة في الذاكرة فقط (لا localStorage): يُفقد بتحديث الصفحة كما كان سلوك الدخول سابقًا
++let SESSION_TOKEN = "";
++function authHeaders(extra){ return SESSION_TOKEN ? { ...(extra || {}), Authorization: "Bearer " + SESSION_TOKEN } : (extra || {}); }
++function sessionExpired(){
++  SESSION_TOKEN = "";
++  try{ window.dispatchEvent(new Event("session-expired")); }catch{}
++  return new Error("انتهت الجلسة. سجّل الدخول من جديد.");
++}
+ 
+ // أقسام فشل تحميلها من الخادم: يُمنع الحفظ فيها حتى لا تُمسح البيانات الموجودة بقائمة فارغة
+ const FAILED_KEYS = new Set();
+@@ -48,7 +57,8 @@
+   return s.length + ":" + h;
+ }
+ async function fetchServerList(key){
+-  const r = await fetch(`${FN}?key=${encodeURIComponent(key)}&t=${Date.now()}`, { cache:"no-store" });
++  const r = await fetch(`${FN}?key=${encodeURIComponent(key)}&t=${Date.now()}`, { cache:"no-store", headers: authHeaders() });
++  if(r.status === 401) throw sessionExpired();
+   if(!r.ok) throw new Error("HTTP " + r.status);
+   const j = await r.json();
+   return Array.isArray(j.value) ? j.value : [];
+@@ -94,9 +104,12 @@
+   }
+   const r = await fetch(FN, {
+     method: "POST",
+-    headers: { "Content-Type": "application/json" },
++    headers: authHeaders({ "Content-Type": "application/json" }),
+     body: JSON.stringify({ key, value: list }),
+   });
++  if(r.status === 401) throw sessionExpired();
++  if(r.status === 403){ throw new Error("ليست لديك صلاحية لهذا الإجراء (رفض الخادم). لم يُحفظ شيء."); }
++  if(r.status === 409){ throw new Error("تعارض: عدّل مستخدم آخر هذه البيانات للتو. أعد تحميل الصفحة وكرّر العملية. لم يُحفظ شيء."); }
+   if(!r.ok){
+     const t = await r.text();
+     throw new Error(`فشل الحفظ (HTTP ${r.status}) ${t || ""}`);
+@@ -104,7 +117,7 @@
+   // تحقق فعلي: قراءة القسم من الخادم بعد الحفظ والتأكد من العدد
+   let got = null, srv = null;
+   try{
+-    const c = await fetch(`${FN}?key=${encodeURIComponent(key)}&t=${Date.now()}`, { cache:"no-store" });
++    const c = await fetch(`${FN}?key=${encodeURIComponent(key)}&t=${Date.now()}`, { cache:"no-store", headers: authHeaders() });
+     if(c.ok){ const j = await c.json(); got = Array.isArray(j.value) ? j.value.length : -1; if(Array.isArray(j.value)) srv = j.value; }
+   }catch{}
+   if(got !== null && got !== list.length){
+@@ -357,6 +370,9 @@
+   return { score, level, reasons, recs, worst };
+ }
+ 
++// قرار المالك 2026-12-09: الحذف لمدير الصيانة فقط (تطبيق في الواجهة؛ الخادم لا يفرضه بعد)
++const DELETE_ROLE = "مدير الصيانة";
++let PENDING_INV = null;
+ function uid(prefix){ return prefix + "-" + Math.random().toString(36).slice(2,9).toUpperCase(); }
+ 
+ function distinctValues(list, key){
+@@ -373,10 +389,14 @@
+   return v === undefined || v === null ? "" : v;
+ }
+ 
++function safeCsvCell(v){
++  const t = String(v === undefined || v === null ? "" : v);
++  return typeof v === "string" && /^[\s\u0000-\u001F\u007F-\u009F]*[=+\-@＝＋－＠]/.test(t) ? "'" + t : t;
++}
+ function toCSV(columns, rows){
+-  const header = columns.map(c => '"' + String(c.label).replace(/"/g,'""') + '"').join(",");
++  const header = columns.map(c => '"' + String(safeCsvCell(c.label)).replace(/"/g,'""') + '"').join(",");
+   const lines = rows.map(row =>
+-    columns.map(c => '"' + String(cellText(c,row)).replace(/"/g,'""') + '"').join(",")
++    columns.map(c => '"' + String(safeCsvCell(cellText(c,row))).replace(/"/g,'""') + '"').join(",")
+   );
+   return "﻿" + [header, ...lines].join("\r\n");
+ }
+@@ -566,16 +586,31 @@
+   );
+ }
+ 
+-function LoginScreen({ users, onLogin, loadErr }){
++function LoginScreen({ onLogin, loadErr, notice }){
+   const [username,setUsername] = useState("");
+   const [password,setPassword] = useState("");
+-  const [err,setErr] = useState("");
++  const [err,setErr] = useState(notice || "");
++  const [busy,setBusy] = useState(false);
+ 
+-  const submit = () => {
++  const submit = async () => {
++    if(busy) return;
+     setErr("");
+-    const u = users.find(x => x.username === username && x.password === password);
+-    if(!u){ setErr("اسم المستخدم أو كلمة المرور غير صحيحة"); return; }
+-    onLogin(u);
++    if(!username.trim() || !password){ setErr("أدخل اسم المستخدم وكلمة المرور"); return; }
++    setBusy(true);
++    try{
++      const r = await fetch(AUTH_FN, { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ username: username.trim(), password }) });
++      if(r.status === 401){ setErr("اسم المستخدم أو كلمة المرور غير صحيحة"); }
++      else if(r.status === 429){ setErr("محاولات كثيرة. انتظر عدة دقائق ثم أعد المحاولة."); }
++      else if(!r.ok){ setErr("تعذر تسجيل الدخول الآن (" + r.status + "). أعد المحاولة."); }
++      else{
++        const j = await r.json();
++        SESSION_TOKEN = j.token;
++        onLogin(j.user);
++      }
++    }catch{
++      setErr("تعذر الاتصال بالخادم. تحقق من الإنترنت وأعد المحاولة.");
++    }
++    setBusy(false);
+   };
+ 
+   return (
+@@ -594,7 +629,7 @@
+           <input type="password" value={password} onChange={e=>setPassword(e.target.value)} onKeyDown={e=>{ if(e.key==="Enter") submit(); }} />
+         </div>
+         {err && <p className="error">خطأ: {err}</p>}
+-        <button type="button" className="btn" onClick={submit}>دخول</button>
++        <button type="button" className="btn" onClick={submit} disabled={busy}>{busy ? "جارٍ الدخول…" : "دخول"}</button>
+       </div>
+     </div>
+   );
+@@ -700,7 +735,7 @@
+   );
+ }
+ 
+-function GenericTable({ title, items, columns, onAdd=()=>{}, onEdit=()=>{}, onDelete=()=>{}, canEdit, idField, canExport, dateField, resolveSite, sitePairs, addLabel, extraActions, exportColumns }){
++function GenericTable({ title, items, columns, onAdd=()=>{}, onEdit=()=>{}, onDelete=()=>{}, canEdit, canDelete=false, idField, canExport, dateField, resolveSite, sitePairs, addLabel, extraActions, exportColumns }){
+   const [confirmId,setConfirmId] = useState(null);
+   const [q,setQ] = useState("");
+   const [dateFrom,setDateFrom] = useState("");
+@@ -778,7 +813,7 @@
+                     <div className="row-actions">
+                       {extraActions && extraActions(item)}
+                       {canEdit && <button className="icon-btn" onClick={()=>onEdit(item)}>تعديل</button>}
+-                      {canEdit && <button className="btn-danger" onClick={()=>setConfirmId(item[idField])}>حذف</button>}
++                      {canEdit && canDelete && <button className="btn-danger" onClick={()=>setConfirmId(item[idField])}>حذف</button>}
+                     </div>
+                   </td>
+                 )}
+@@ -864,14 +899,19 @@
+                 <input type="file" accept="image/*" onChange={async e=>{
+                   const file = e.target.files[0];
+                   if(!file) return;
+-                  const dataUrl = await compressImage(file);
+-                  onChange(f.key, dataUrl);
++                  try{
++                    const dataUrl = await compressImage(file);
++                    onChange(f.key, dataUrl);
++                  }catch{
++                    e.target.value = "";
++                    alert("تعذر قراءة هذا الملف كصورة. اختر صورة صالحة (JPG أو PNG).");
++                  }
+                 }} />
+               </div>
+             )}
+ 
+-            {(!f.type || f.type === "text" || f.type === "number" || f.type === "date") && (
+-              <input type={f.type || "text"} value={values[f.key] || ""} onChange={e=>onChange(f.key, e.target.value)} />
++            {(!f.type || f.type === "text" || f.type === "number" || f.type === "date" || f.type === "password") && (
++              <input type={f.type || "text"} autoComplete={f.type === "password" ? "new-password" : undefined} placeholder={f.placeholder || ""} value={values[f.key] || ""} onChange={e=>onChange(f.key, e.target.value)} />
+             )}
+ 
+             {f.extra && f.extra(values)}
+@@ -895,6 +935,7 @@
+   // العرض يُفلتر حسب المحطة، أما الحفظ فيتم دائمًا على القائمة الكاملة
+   const items = viewFilter ? data.filter(viewFilter) : data;
+ 
++  const canDeleteRecords = !!currentUser && currentUser.role_name === DELETE_ROLE;
+   const getDefaults = () => typeof defaultsOnAdd === "function" ? defaultsOnAdd() : (defaultsOnAdd || {});
+ 
+   const save = async () => {
+@@ -919,6 +960,7 @@
+     }
+   };
+   const del = async (id) => {
++    if(!canDeleteRecords){ alert("الحذف متاح لمدير الصيانة فقط."); return; }
+     try{
+       const next = data.filter(d => d[idField] !== id);
+       await saveList(storageKey, next);
+@@ -931,7 +973,7 @@
+ 
+   return (
+     <div>
+-      <GenericTable title={title} items={items} columns={columns} canEdit={canEdit} idField={idField}
++      <GenericTable title={title} items={items} columns={columns} canEdit={canEdit} canDelete={canDeleteRecords} idField={idField}
+         canExport={canExport} dateField={dateField} resolveSite={resolveSite} sitePairs={sitePairs}
+         addLabel={addLabel} extraActions={extraActions} exportColumns={exportColumns}
+         onAdd={()=>{ setErr(""); setModal({ ...Object.fromEntries(fieldsDef.map(f=>[f.key,""])), ...getDefaults() }); }}
+@@ -1014,8 +1056,13 @@
+           {inv.image && <img src={inv.image} className="thumb" style={{ marginBottom:6, width:80, height:80 }} />}
+           <input type="file" accept="image/*" onChange={async e=>{
+             const file = e.target.files[0]; if(!file) return;
+-            const dataUrl = await compressImage(file, 900, 0.5);
+-            setInv({ ...inv, image:dataUrl });
++            try{
++              const dataUrl = await compressImage(file, 900, 0.5);
++              setInv({ ...inv, image:dataUrl });
++            }catch{
++              e.target.value = "";
++              alert("تعذر قراءة هذا الملف كصورة. اختر صورة صالحة (JPG أو PNG).");
++            }
+           }} />
+         </div>
+ 
+@@ -1325,12 +1372,27 @@
+   );
+ }
+ 
+-function Reports({ equipment, workorders, pmplans, purchaserequests, transfers, users, spareparts, accessories, readings, invoices, sites, canExportPrint, isManager, exportSets, invoiceRows }){
++function Reports({ equipment, workorders, pmplans, purchaserequests, transfers, users, spareparts, accessories, readings, invoices, sites, activitylog, canExportPrint, isManager, exportSets, invoiceRows }){
+   const [copied,setCopied] = useState("");
+-  const exportAll = () => {
+-    const payload = { equipment, workorders, pmplans, purchaserequests, transfers, users, spareparts, accessories, readings, invoices, sites };
+-    const json = JSON.stringify(payload);
+-    navigator.clipboard.writeText(json).then(()=> setCopied("تم نسخ نسخة كاملة من البيانات ✓")).catch(()=> setCopied("تعذر النسخ التلقائي"));
++  const exportAll = async () => {
++    setCopied("جارٍ تجهيز النسخة…");
++    try{
++      const safeUsers = (users || []).map(u => { const { password, password_hash, passwordHash, ...rest } = u || {}; return rest; });
++      const keys = Array.from(new Set([...(invoices || []), ...(spareparts || [])].map(r => r && r.image_key).filter(Boolean)));
++      const images = {}; const missing = [];
++      for(const k of keys){
++        try{ const img = await loadImage(k); if(img) images[k] = img; else missing.push(k); }catch{ missing.push(k); }
++      }
++      const payload = { _meta:{ format:"maintenance-backup", version:2, at:new Date().toISOString(), passwords:"excluded", images:Object.keys(images).length, missing_images:missing.length },
++        equipment, workorders, pmplans, purchaserequests, transfers, users:safeUsers, spareparts, accessories, readings, invoices, sites, activitylog:activitylog || [], images };
++      const blob = new Blob([JSON.stringify(payload)], { type:"application/json" });
++      const url = URL.createObjectURL(blob);
++      const a = document.createElement("a");
++      a.href = url; a.download = "maintenance-backup-" + new Date().toISOString().slice(0,10) + ".json";
++      document.body.appendChild(a); a.click(); document.body.removeChild(a);
++      setTimeout(() => URL.revokeObjectURL(url), 10000);
++      setCopied(`تم تنزيل النسخة ✓ (${Object.keys(images).length} صورة${missing.length ? "، تعذر جلب " + missing.length : ""}؛ بدون كلمات المرور)`);
++    }catch(e){ setCopied("تعذر تجهيز النسخة: " + (e && e.message ? e.message : e)); }
+   };
+ 
+   const SECTIONS = [
+@@ -1392,7 +1454,8 @@
+   const [readings,setReadings] = useState([]);
+   const [currentUser,setCurrentUser] = useState(null);
+   const [tab,setTab] = useState("dashboard");
+-  const [loading,setLoading] = useState(true);
++  const [loading,setLoading] = useState(false);
++  const [notice,setNotice] = useState("");
+   const [loadErr,setLoadErr] = useState("");
+   const [prPrefill,setPrPrefill] = useState(null);
+   const [catalogView,setCatalogView] = useState(null);
+@@ -1403,15 +1466,28 @@
+   const [migStatus,setMigStatus] = useState("");
+ 
+   useEffect(() => {
++    const onExpired = () => { setCurrentUser(null); setLoading(false); setNotice("انتهت الجلسة. سجّل الدخول من جديد."); };
++    window.addEventListener("session-expired", onExpired);
++    return () => window.removeEventListener("session-expired", onExpired);
++  }, []);
++
++  // البيانات تُحمَّل بعد الدخول فقط (الخادم يرفض أي طلب بلا جلسة، ويعيد لكل مستخدم ما يخص محطته)
++  useEffect(() => {
++    if(!currentUser) return;
++    let cancelled = false;
+     (async () => {
++      setLoadErr("");
++      FAILED_KEYS.clear(); Object.keys(LOAD_ERRORS).forEach(k => delete LOAD_ERRORS[k]); Object.keys(LOADED_SIG).forEach(k => delete LOADED_SIG[k]);
+       try{
++        const canUsers = rankOf(currentUser) >= 3;
+         const [u,e,w,p,pr,t,s,sp,log,inv,acc,rd] = await Promise.all([
+-          loadList("users"), loadList("equipment"), loadList("workorders"),
++          canUsers ? loadList("users") : Promise.resolve([]), loadList("equipment"), loadList("workorders"),
+           loadList("pmplans"), loadList("purchaserequests"), loadList("transfers"),
+           loadList("sites"), loadList("spareparts"), loadList("activitylog"),
+           loadList("invoices"), loadList("accessories"), loadList("readings"),
+         ]);
+-        setUsers(u.length ? u : [{ user_id:"admin", username:"admin", password:"admin123", full_name:"مدير النظام", role_name:"أدمن" }]);
++        if(cancelled) return;
++        setUsers(u);
+         setEquipment(e); setWorkorders(w); setPmplans(p); setPurchaserequests(pr);
+         setTransfers(t); setSites(s); setSpareparts(sp); setActivitylog(log);
+         setInvoices(inv); setAccessories(acc); setReadings(rd);
+@@ -1420,19 +1496,21 @@
+           setLoadErr(`تعذر تحميل بيانات من الخادم: ${failed.map(k => k + " (" + LOAD_ERRORS[k] + ")").join("، ")}. أُوقف الحفظ لهذه الأقسام حتى لا تُمسح بياناتك — بياناتك غالبًا ما زالت محفوظة على الخادم. أعد المحاولة، وإن تكرر الخطأ فالمشكلة في الخادم/قاعدة البيانات وليست في بياناتك.`);
+         }
+       }catch(err){
++        if(cancelled) return;
+         setLoadErr("تعذر تحميل البيانات: " + (err && err.message ? err.message : String(err)));
+-        setUsers([{ user_id:"admin", username:"admin", password:"admin123", full_name:"مدير النظام", role_name:"أدمن" }]);
++        setUsers([]);
+       }
+-      setLoading(false);
++      if(!cancelled) setLoading(false);
+     })();
+-  }, []);
++    return () => { cancelled = true; };
++  }, [currentUser]);
+ 
+   useEffect(() => {
+     setSizes({ inv: JSON.stringify(invoices).length, parts: JSON.stringify(spareparts).length });
+   }, [invoices, spareparts]);
+ 
++  if(!currentUser){ return <LoginScreen onLogin={(u) => { setNotice(""); setLoading(true); setCurrentUser(u); }} loadErr={loadErr} notice={notice} />; }
+   if(loading) return <div className="app" style={{ textAlign:"center", paddingTop:60 }}>جارٍ التحميل...</div>;
+-  if(!currentUser){ return <LoginScreen users={users || []} onLogin={setCurrentUser} loadErr={loadErr} />; }
+ 
+   const rank = rankOf(currentUser);
+   const canEdit = rank >= 1;
+@@ -1672,7 +1750,10 @@
+ 
+   const saveInvoice = async (inv, lines) => {
+     const stamp = { last_modified_by: currentUser.full_name, last_modified_at: new Date().toISOString() };
+-    const invId = uid("INV");
++    // معرّفات ثابتة عند إعادة محاولة نفس الفاتورة بعد فشل: لا فاتورة ثانية ولا صورة يتيمة جديدة
++    const sig = JSON.stringify([inv.invoice_no, inv.supplier, inv.date, inv.site_id || "", (inv.image || "").length, lines]);
++    if(!PENDING_INV || PENDING_INV.sig !== sig){ PENDING_INV = { sig, invId: uid("INV"), spIds: lines.map(() => uid("SP")) }; }
++    const invId = PENDING_INV.invId;
+     const siteId = isManager ? (inv.site_id || "") : currentUser.site_id;
+     let imageKey = "";
+     if(inv.image){
+@@ -1685,7 +1766,7 @@
+     const equipmentIds = Array.from(new Set(lines.map(l => l.equipment_id).filter(Boolean)));
+     const invRecord = { invoice_id:invId, invoice_no:inv.invoice_no.trim(), supplier:inv.supplier, date:inv.date, image:"", image_key:imageKey, site_id:siteId,
+       equipment_ids:equipmentIds, subtotal:sub, vat, total:round2(sub+vat), ...stamp };
+-    const partRecords = lines.map((l,i) => ({ ...l, part_name:l.part_name.trim(), part_id:uid("SP"), invoice_id:invId, received_date:inv.date, site_id:siteId, vat:amounts[i].vat, total:amounts[i].total, ...stamp }));
++    const partRecords = lines.map((l,i) => ({ ...l, part_name:l.part_name.trim(), part_id:PENDING_INV.spIds[i], invoice_id:invId, received_date:inv.date, site_id:siteId, vat:amounts[i].vat, total:amounts[i].total, ...stamp }));
+     const nextInv = [...invoices, invRecord];
+     const nextParts = [...spareparts, ...partRecords];
+     await assertFresh("invoices");
+@@ -1693,6 +1774,7 @@
+     await saveList("invoices", nextInv);
+     await saveList("spareparts", nextParts);
+     setInvoices(nextInv); setSpareparts(nextParts);
++    PENDING_INV = null;
+     onLog("إضافة", "invoices", invRecord.invoice_no || invId);
+   };
+ 
+@@ -1754,7 +1836,7 @@
+         <div><IconWrench size={20}/> نظام صيانة الورشة المركزية</div>
+         <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+           <span style={{ color:"var(--muted)", fontSize:13 }}>{currentUser.full_name} ({currentUser.role_name || "—"}{!isManager ? " — " + siteName(currentUser.site_id) : ""})</span>
+-          <button className="btn-secondary" onClick={()=>setCurrentUser(null)}><IconLogout size={13}/> خروج</button>
++          <button className="btn-secondary" onClick={()=>{ SESSION_TOKEN = ""; setNotice(""); setCurrentUser(null); }}><IconLogout size={13}/> خروج</button>
+         </div>
+       </div>
+       <LoadBanner text={loadErr} />
+@@ -2053,7 +2135,7 @@
+ 
+       {tab === "reports" && <Reports equipment={visibleEquipment} workorders={scopedWO} pmplans={scopedPM} purchaserequests={scopedPR}
+         transfers={scopedTransfers} users={users} spareparts={scopedParts} accessories={scopedAcc} readings={scopedReadings}
+-        invoices={invoices} sites={sites} canExportPrint={canExportPrint} isManager={isManager} exportSets={exportSets} invoiceRows={invoiceRows} />}
++        invoices={invoices} sites={sites} activitylog={activitylog} canExportPrint={canExportPrint} isManager={isManager} exportSets={exportSets} invoiceRows={invoiceRows} />}
+ 
+       {tab === "sites" && canSeeUsers && (
+         <SectionTable title="المحطات" storageKey="sites" idField="site_id" idPrefix="site"
+@@ -2071,7 +2153,7 @@
+ 
+       {tab === "users" && canSeeUsers && (
+         <SectionTable title="المستخدمون" storageKey="users" idField="user_id" idPrefix="user"
+-          data={users} setData={setUsers} viewFilter={(u)=> isAdmin || rankOf(u) < 4} canEdit={true} currentUser={currentUser} onLog={onLog}
++          data={users} setData={(l)=>setUsers(l.map(({ password, password_hash, ...r }) => r))} viewFilter={(u)=> isAdmin || rankOf(u) < 4} canEdit={true} currentUser={currentUser} onLog={onLog}
+           canExport={canExportPrint} resolveSite={it=>it.site_id} sitePairs={sitePairs}
+           columns={[
+             { key:"username", label:"اسم المستخدم" },
+@@ -2081,7 +2163,7 @@
+           ]}
+           fieldsDef={[
+             { key:"username", label:"اسم المستخدم" },
+-            { key:"password", label:"كلمة المرور" },
++            { key:"password", label:"كلمة المرور", type:"password", placeholder:"اتركها فارغة للإبقاء على الحالية (8 أحرف على الأقل عند التغيير)" },
+             { key:"full_name", label:"الاسم الكامل" },
+             { key:"role_name", label:"الصلاحية", type:"select", options:roleOptions },
+             { key:"site_id", label:"الموقع", type:"select", optionPairs:sitePairs },

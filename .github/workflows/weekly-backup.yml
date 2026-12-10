@@ -1,0 +1,33 @@
+name: Weekly backup
+# Encrypted full export of the database, kept as a private workflow artifact (90 days).
+# The repository is public: NEVER commit the export; only the encrypted file leaves the runner.
+on:
+  schedule:
+    - cron: "0 3 * * 5"   # every Friday 03:00 UTC
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Export and encrypt
+        env:
+          SUPABASE_URL: ${{ secrets.BACKUP_SUPABASE_URL }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.BACKUP_SUPABASE_SERVICE_KEY }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          test -n "$BACKUP_PASSPHRASE" || { echo "BACKUP_PASSPHRASE secret is missing"; exit 1; }
+          node scripts/backup-export.js "$RUNNER_TEMP/backup.json"
+          openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:BACKUP_PASSPHRASE -in "$RUNNER_TEMP/backup.json" -out "backup-$(date -u +%F).json.enc"
+          shred -u "$RUNNER_TEMP/backup.json" || rm -f "$RUNNER_TEMP/backup.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encrypted-backup
+          path: backup-*.json.enc
+          retention-days: 90
+          if-no-files-found: error
