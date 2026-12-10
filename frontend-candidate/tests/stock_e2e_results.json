@@ -1,0 +1,82 @@
+[
+  {
+    "test": "T1 technician sees the stock tab",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "T1b technician sees no edit actions on equipment",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "T1c request saved on server",
+    "pass": true,
+    "detail": "{\"issue_id\":\"ISS-IVJLX8A\",\"wo_id\":\"WO-T000001\",\"equipment_id\":\"eq-001\",\"site_id\":\"s1\",\"status\":\"requested\",\"lines\":[{\"item_id\":\"ITM-1\",\"qty\""
+  },
+  {
+    "test": "T1d engineer got a notification",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "T1e technician has no approve button",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "T2 bell shows 1 unread",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "T2b engineer sees approve button",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "T2c approved",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "T3 storekeeper has no work-order edit rights in UI",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "T3b storekeeper sees issue button",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "T3c issued 2, balance 3",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "T3d balance shows 3",
+    "pass": true,
+    "detail": "فلتر زيت (حبة) 3 2 تعديل"
+  },
+  {
+    "test": "T3e requester notified of issue",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "T4 requester sees issue notification",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "T4b marked read on server",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "T4c no page errors",
+    "pass": true,
+    "detail": ""
+  }
+]

@@ -42,14 +42,14 @@ async function appendNotifications(storage, fresh) {
 async function handleStockWrite({ headers, actor, key, value, storage, now }) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const cur = await storage.get(key);
-    const [items, ledger, workorders, equipment] = await Promise.all(["stockitems", "stockledger", "workorders", "equipment"].map(async (k) => (await storage.get(k)).list));
+    const [items, ledger, workorders, equipment, users0] = await Promise.all(["stockitems", "stockledger", "workorders", "equipment", "users"].map(async (k) => (await storage.get(k)).list));
     const equipmentSite = new Map(equipment.map((e) => [e.equipment_id, e.site_id]));
-    const result = stock.mergeWrite({ actor, key, serverList: cur.list, clientList: value, ctx: { items, ledger, workorders, equipmentSite }, now: now() });
+    const result = stock.mergeWrite({ actor, key, serverList: cur.list, clientList: value, ctx: { items, ledger, workorders, equipmentSite, users: users0 }, now: now() });
     if (!result.ok) return reply(headers, result.status, { error: result.error });
     if (!(await storage.put(key, result.merged, cur.updatedAt))) continue;
     if (key === "stockissues" || key === "stockledger") {
       try { // best effort: a notification failure must never fail or roll back the stock operation
-        const users = (await storage.get("users")).list;
+        const users = users0;
         const issues = key === "stockissues" ? result.merged : (await storage.get("stockissues")).list;
         const led = key === "stockledger" ? result.merged : ledger;
         const fresh = [...(key === "stockissues" ? stock.deriveNotifications(cur.list, result.merged, users, items, now()) : []), ...stock.lowStockNotifications(issues, led, items, users, now())];

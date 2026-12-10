@@ -18,7 +18,7 @@ const U = (id, role, site) => ({ user_id: id, username: id, full_name: id, role_
 const seed = () => ({
   users: [U("adm", "أدمن", "s1"), U("mgr", "مدير الصيانة", "s1"), U("eng", "مهندس صيانة", "s1"), U("eng2", "مهندس صيانة", "s2"), U("store", "أمين المستودع", "s1"), U("store2", "أمين المستودع", "s2"), U("tec", "فني", "s1"), U("off", "مسؤول صيانة", "s1"), U("sup", "مشرف الصيانة", "s1")],
   equipment: [{ equipment_id: "e1", site_id: "s1" }, { equipment_id: "e2", site_id: "s2" }],
-  workorders: [{ wo_id: "w1", equipment_id: "e1", status: "مفتوح" }, { wo_id: "w2", equipment_id: "e2", status: "مفتوح" }, { wo_id: "w3", equipment_id: "e1", status: "مغلق" }],
+  workorders: [{ wo_id: "w1", equipment_id: "e1", status: "مفتوح" }, { wo_id: "w2", equipment_id: "e2", status: "مفتوح" }, { wo_id: "w3", equipment_id: "e1", status: "مكتمل" }],
   stockitems: [{ item_id: "i1", site_id: "s1", name: "فلتر زيت", unit: "حبة", min_qty: 2, active: true }, { item_id: "i2", site_id: "s2", name: "سير", unit: "حبة", min_qty: 0, active: true }],
   stockledger: [{ move_id: "m1", item_id: "i1", site_id: "s1", type: "receipt", qty: 5, by: "store", at: "2026-12-01T00:00:00Z" }],
   stockissues: [], notifications: [], accessories: [], transfers: [], sites: [], activitylog: [], invoices: [], spareparts: [], pmplans: [], purchaserequests: [], readings: [],

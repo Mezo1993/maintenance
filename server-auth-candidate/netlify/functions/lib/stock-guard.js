@@ -100,6 +100,8 @@ function cleanLines(lines, itemsById, siteId) {
 }
 
 function mergeIssues({ actor, server, client, ctx, now }) {
+  const me = (ctx.users || []).find((u) => u && u.user_id === actor.userId);
+  const myName = me ? String(me.full_name || me.username || actor.userId).slice(0, 80) : actor.userId;
   const byId = new Map(server.map((r) => [r.issue_id, r]));
   const itemsById = new Map(ctx.items.map((i) => [i.item_id, i]));
   const wos = new Map(ctx.workorders.map((w) => [w.wo_id, w]));
@@ -117,14 +119,14 @@ function mergeIssues({ actor, server, client, ctx, now }) {
       if (r.status !== "requested") return fail(400, "new_request_must_be_requested");
       const wo = wos.get(r.wo_id);
       if (!wo) return fail(400, "work_order_not_found");
-      if (["مغلق", "ملغي"].includes(wo.status)) return fail(400, "work_order_closed");
+      if (wo.status === "مكتمل") return fail(400, "work_order_closed");
       const eqSite = ctx.equipmentSite.get(wo.equipment_id);
       const site = eqSite !== undefined && eqSite !== null && eqSite !== "" ? eqSite : wo.site_id;
       if (String(r.site_id) !== String(site) || !siteOk(actor, site)) return fail(403, "site_scope_denied");
       const lines = cleanLines(r.lines, itemsById, site);
       if (!lines) return fail(400, "invalid_lines");
       results.set(r.issue_id, { issue_id: r.issue_id, wo_id: wo.wo_id, equipment_id: wo.equipment_id || "", site_id: String(site), status: "requested", lines,
-        requested_by: actor.userId, requested_at: at, note: str(r.note, 300), updated_at: at });
+        requested_by: actor.userId, requested_by_name: myName, requested_at: at, note: str(r.note, 300), updated_at: at });
       continue;
     }
 
@@ -141,7 +143,7 @@ function mergeIssues({ actor, server, client, ctx, now }) {
     }
     if (from === "requested" && (to === "approved" || to === "rejected")) {
       if (!canApprove(actor)) return fail(403, "forbidden");
-      next.status = to; next.decided_by = actor.userId; next.decided_at = at;
+      next.status = to; next.decided_by = actor.userId; next.decided_by_name = myName; next.decided_at = at;
       if (to === "rejected") { next.reject_reason = str(r.reject_reason, 300); if (!next.reject_reason.trim()) return fail(400, "reject_reason_required"); }
     } else if ((from === "requested" || from === "approved") && to === "cancelled") {
       if (!(actor.userId === old.requested_by && from === "requested") && !canApprove(actor)) return fail(403, "forbidden");
@@ -158,7 +160,7 @@ function mergeIssues({ actor, server, client, ctx, now }) {
       });
       if (!(total > 0)) return fail(400, "invalid_issued_qty");
       for (const l of next.lines) if (l.issued_qty > (bal.get(l.item_id) || 0) + 1e-9) return fail(409, "insufficient_stock");
-      next.status = "issued"; next.issued_by = actor.userId; next.issued_at = at;
+      next.status = "issued"; next.issued_by = actor.userId; next.issued_by_name = myName; next.issued_at = at;
     } else if (from === "issued" && to === "closed") {
       if (!isStorekeeperOrAbove(actor)) return fail(403, "forbidden");
       next.lines = old.lines.map((l, i) => {
@@ -166,7 +168,7 @@ function mergeIssues({ actor, server, client, ctx, now }) {
         return { ...l, returned_qty: typeof rq === "number" && Number.isFinite(rq) && rq >= 0 && rq <= l.issued_qty && Math.round(rq * 1000) === rq * 1000 ? rq : NaN };
       });
       if (next.lines.some((l) => Number.isNaN(l.returned_qty))) return fail(400, "invalid_returned_qty");
-      next.status = "closed"; next.closed_by = actor.userId; next.closed_at = at;
+      next.status = "closed"; next.closed_by = actor.userId; next.closed_by_name = myName; next.closed_at = at;
     } else return fail(403, "forbidden_transition");
     results.set(r.issue_id, next);
   }

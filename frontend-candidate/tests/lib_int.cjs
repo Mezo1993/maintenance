@@ -20,11 +20,11 @@ async function session(browser, opts = {}) {
   const page = await ctx.newPage(); page.setDefaultTimeout(2000);
   await page.addInitScript(INIT);
   const S = { data, posts, gets, external, errors, faults: null, ctx, page };
-  const H = require("/home/claude/server_cand/netlify/functions/lib/handlers.js"), { createStorage } = {};
+  const H = require("/home/claude/maintenance/server-auth-candidate/netlify/functions/lib/handlers.js"), { createStorage } = {};
   const ver = {}; const store = { async get(k) { return { list: JSON.parse(JSON.stringify(data[k] || [])), updatedAt: data[k] === undefined ? null : "v" + (ver[k] || 0) }; },
     async put(k, l, prev) { if (prev && prev !== "v" + (ver[k] || 0)) return false; data[k] = JSON.parse(JSON.stringify(l)); ver[k] = (ver[k] || 0) + 1; return true; } };
   S.clock = { t: opts.now || Date.parse("2026-12-05T10:00:00Z") };
-  const ENV = { SUPABASE_HOST: "x", SUPABASE_SERVICE_KEY: "svc", SESSION_SECRET: "t".repeat(40), ALLOWED_ORIGIN: "http://127.0.0.1:8201" };
+  const ENV = { MAINTENANCE_ENV: "test", SUPABASE_URL: "https://fjmjvehivjcodevqhihe.supabase.co", SUPABASE_SERVICE_KEY: "k".repeat(30), SESSION_SECRET: "t".repeat(40), ALLOWED_ORIGIN: "http://127.0.0.1:8201" };
   S.dataH = H.createDataHandler({ env: ENV, storage: store, now: () => S.clock.t }); S.authH = H.createAuthHandler({ env: ENV, storage: store, now: () => S.clock.t });
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
