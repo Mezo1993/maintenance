@@ -105,3 +105,17 @@ test("overhaul-workshop staff see and handle components from every site; equipme
   assert.equal((await call(h, "GET", "tec", "equipmentindex")).statusCode, 403);
   assert.equal((await call(h, "POST", "ovh", "equipmentindex", { key: "equipmentindex", value: [] })).statusCode, 405);
 });
+
+test("owner statistics: system admin only, read-only, no credentials or record contents", async () => {
+  const sd = seed(); sd.activitylog = [{ id: "a", at: new Date().toISOString() }, { id: "b", at: "2020-01-01T00:00:00Z" }];
+  const s = fakeStorage(sd); s.listKeys = async () => [{ key: "users" }, { key: "invimg-INV-AAAAAAA" }, { key: "equipment" }];
+  const h = createDataHandler({ env: ENV, storage: s });
+  for (const who of ["mgr", "eng1", "off1", "tec", "sto"]) assert.equal((await call(h, "GET", who, "ownerstats")).statusCode, 403, who);
+  const r = await call(h, "GET", "adm", "ownerstats"); assert.equal(r.statusCode, 200);
+  const st = JSON.parse(r.body).value[0];
+  assert.equal(st.rows_total, 3); assert.equal(st.image_keys, 1); assert.equal(st.activity.last_24h, 1); assert.equal(st.activity.last_7d, 1);
+  assert.equal(st.roles["مدير الصيانة"].total, 1); assert.equal(st.accounts_with_legacy_password, 7);
+  assert.ok(st.collections.find((c) => c.key === "equipment").count === 3);
+  assert.ok(!/password|p(adm|mgr)/.test(r.body.replace(/accounts_with_legacy_password/g, "")), "no credentials in output");
+  assert.equal((await call(h, "POST", "adm", "ownerstats", { key: "ownerstats", value: [] })).statusCode, 405);
+});

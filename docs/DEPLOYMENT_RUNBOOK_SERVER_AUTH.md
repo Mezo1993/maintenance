@@ -51,3 +51,11 @@ publishes `deploy-test/` (candidate bundle + index.html) with functions from `se
   Part swaps between two components are recorded on both. Overhaul work orders are separate WOs (`type: عمرة`, `component_id`, `workshop`) per machine.
   Staff whose `workshop` is «العمرات» see/handle components from all sites; owning sites still see where their unit is. Read-only `equipmentindex` (id/name/type/site/status) for the picker.
 - Tests: server 238 total (components 5, workflow 7, push 4); UI e2e: stock 15, components 13, login/integration 15.
+
+## Owner dashboard and weekly backup
+
+- «لوحة المالك» tab (مدير النظام only) reads the virtual key `ownerstats` (read-only, never returns record contents or credentials).
+- Weekly backup: `.github/workflows/weekly-backup.yml` (Fridays 03:00 UTC, also manual "Run workflow").
+  Repository secrets the OWNER must create himself (never paste them in chat): `BACKUP_SUPABASE_URL`, `BACKUP_SUPABASE_SERVICE_KEY`, `BACKUP_PASSPHRASE` (long random; keep a copy outside GitHub — without it the backup cannot be opened).
+- The repository is public: the export is encrypted on the runner and only the `.enc` artifact (90 days) is kept. Never commit exports.
+- Restore: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in backup-DATE.json.enc -out backup.json` then re-insert rows into `app_storage` (planned with the owner; never overwrite production without approval).

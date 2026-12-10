@@ -11,7 +11,7 @@ const wait = (p, ms = 800) => p.waitForTimeout(ms);
     const S = await L.session(b); await L.login(S, who); await wait(S.page, 1200);
     tabs[who] = (await S.page.$$eval("button.tab", (x) => x.length)); await S.ctx.close();
   }
-  rec("I1", "الدخول عبر الخادم لكل الأدوار الستة: عدد التبويبات: 16 للمديرين، 13 للباقين (أُضيف تبويبا المستودع والمحركات)", JSON.stringify(tabs) === JSON.stringify({ sys: 16, mgr: 16, eng: 13, off: 13, sup: 13, tec: 13 }), tabs);
+  rec("I1", "الدخول عبر الخادم لكل الأدوار الستة: عدد التبويبات: 17 لمدير النظام (مع لوحة المالك)، 16 للمدير، 13 للباقين (أُضيف تبويبا المستودع والمحركات)", JSON.stringify(tabs) === JSON.stringify({ sys: 17, mgr: 16, eng: 13, off: 13, sup: 13, tec: 13 }), tabs);
 
   // I2: wrong password, no token => nothing served; fallback admin gone
   let S = await L.session(b); let p = S.page; await p.goto("http://127.0.0.1:8201/"); await p.waitForSelector("input[type=password]");

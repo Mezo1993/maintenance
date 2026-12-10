@@ -45,7 +45,13 @@ function createStorage({ host, serviceKey, request = defaultRequest }) {
     if (res.statusCode !== 201 && res.statusCode !== 200 && res.statusCode !== 204) throw new Error("storage_write_failed");
     return true;
   }
-  return { get, put };
+  // key names only (no values): used by the owner dashboard to count rows
+  async function listKeys() {
+    const res = await request(host, "/rest/v1/app_storage?select=key,updated_at&order=key.asc&limit=5000", "GET", base({}));
+    if (res.statusCode !== 200) throw new Error("storage_list_failed");
+    return JSON.parse(res.body || "[]");
+  }
+  return { get, put, listKeys };
 }
 
 module.exports = { createStorage };

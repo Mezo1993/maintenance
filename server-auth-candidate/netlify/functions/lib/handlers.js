@@ -7,9 +7,10 @@ const guard = require("./legacy-guard");
 const stock = require("./stock-guard");
 const webpush = require("./webpush");
 const comp = require("./comp-guard");
+const { ownerStats } = require("./owner-stats");
 const { resolveConfig } = require("./config");
 
-const CORE_KEYS = new Set(["users", "equipment", "workorders", "pmplans", "purchaserequests", "transfers", "sites", "spareparts", "activitylog", "invoices", "accessories", "readings", "stockitems", "stockledger", "stockissues", "notifications", "components", "equipmentindex"]);
+const CORE_KEYS = new Set(["users", "equipment", "workorders", "pmplans", "purchaserequests", "transfers", "sites", "spareparts", "activitylog", "invoices", "accessories", "readings", "stockitems", "stockledger", "stockissues", "notifications", "components", "equipmentindex", "ownerstats"]);
 const isAllowedKey = (k) => typeof k === "string" && (CORE_KEYS.has(k) || guard.isImageKey(k));
 const MAX_BYTES = 5400000;
 
@@ -113,6 +114,10 @@ function createDataHandler({ env, storage, now = () => Date.now(), pushRequest }
         const { list } = await storage.get(key);
         if (stock.isStockKey(key)) return reply(headers, 200, { key, value: stock.filterRead(actor, key, list) });
         if (key === comp.COMP_KEY) return reply(headers, 200, { key, value: comp.filterRead(actor, list, { users: (await storage.get("users")).list }) });
+        if (key === "ownerstats") {
+          if (actor.role !== "مدير النظام") return reply(headers, 403, { error: "forbidden" });
+          return reply(headers, 200, { key, value: [await ownerStats(storage, now())] });
+        }
         if (key === "equipmentindex") { // minimal, non-sensitive list so the workshop can pick any machine when installing/receiving
           if (!comp.ROLES_WRITE.includes(actor.role)) return reply(headers, 403, { error: "forbidden" });
           const eq = (await storage.get("equipment")).list;
@@ -129,7 +134,7 @@ function createDataHandler({ env, storage, now = () => Date.now(), pushRequest }
         const { key, value } = parsed || {};
         if (!isAllowedKey(key)) return reply(headers, 400, { error: "unsupported key" });
         if (JSON.stringify(value === undefined ? null : value).length > MAX_BYTES) return reply(headers, 413, { error: "payload too large" });
-        if (key === "equipmentindex") return reply(headers, 405, { error: "read_only" });
+        if (key === "equipmentindex" || key === "ownerstats") return reply(headers, 405, { error: "read_only" });
         if (key === comp.COMP_KEY) {
           for (let attempt = 0; attempt < 3; attempt++) {
             const cur = await storage.get(key);

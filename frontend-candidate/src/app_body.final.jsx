@@ -1739,6 +1739,48 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
   );
 }
 
+// ===================== لوحة المالك (مدير النظام فقط) =====================
+function OwnerPage(){
+  const [st, setSt] = useState(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = async () => {
+    setBusy(true); setErr("");
+    try { const r = await loadList("ownerstats"); setSt(r && r[0] ? r[0] : null); if(!r || !r[0]) setErr("لا توجد بيانات"); }
+    catch(e){ setErr("تعذّر تحميل الإحصائيات"); }
+    setBusy(false);
+  };
+  useEffect(()=>{ load(); }, []);
+  const fmtKB = (b) => b >= 1048576 ? (b/1048576).toFixed(2)+" MB" : Math.round(b/1024)+" KB";
+  const lvl = { high:"#b3261e", medium:"#a15c00" };
+  return (
+    <div className="card" data-testid="owner-page">
+      <div className="topbar"><h3>لوحة المالك</h3>
+        <button className="btn" onClick={load} disabled={busy}>{busy ? "جارٍ التحديث..." : "تحديث"}</button></div>
+      {err && <div className="muted">{err}</div>}
+      {st && <>
+        <div className="muted">آخر تحديث: {new Date(st.generated_at).toLocaleString("ar")}</div>
+        <h4>تنبيهات</h4>
+        {st.warnings.length === 0 ? <div>✅ لا توجد تنبيهات حالياً</div> :
+          <ul>{st.warnings.map((w,i)=><li key={i} style={{color:lvl[w.level]}}>{w.text}</li>)}</ul>}
+        <h4>النشاط</h4>
+        <div>آخر 24 ساعة: <b>{st.activity.last_24h}</b> عملية — آخر 7 أيام: <b>{st.activity.last_7d}</b> عملية</div>
+        <h4>المستخدمون حسب الدور</h4>
+        <ul>{Object.keys(st.roles).map(r=><li key={r}>{r}: {st.roles[r].total}{st.roles[r].disabled ? " (معطّل: "+st.roles[r].disabled+")" : ""}</li>)}</ul>
+        <h4>حجم البيانات (الحد الأقصى لكل قسم 5.4 مليون حرف)</h4>
+        <div className="table-wrap"><table><thead><tr><th>القسم</th><th>السجلات</th><th>الحجم</th><th>النسبة من الحد</th><th>آخر تعديل</th></tr></thead>
+          <tbody>{st.collections.map(c=><tr key={c.key}><td>{c.key}</td><td>{c.count}</td><td>{fmtKB(c.bytes)}</td>
+            <td>{c.percent}%</td><td>{c.updated_at ? new Date(c.updated_at).toLocaleString("ar") : "—"}</td></tr>)}</tbody></table></div>
+        <h4>النسخ الاحتياطي واستهلاك الخدمات</h4>
+        <ul>
+          <li>النسخة الاحتياطية الأسبوعية التلقائية: تُحفظ مشفّرة في GitHub (Actions → Weekly backup).</li>
+          <li><a href="https://app.netlify.com/" target="_blank" rel="noreferrer">استهلاك Netlify</a> — <a href="https://supabase.com/dashboard" target="_blank" rel="noreferrer">استهلاك Supabase</a></li>
+        </ul>
+      </>}
+    </div>
+  );
+}
+
 // ===================== المحركات والجيربوكسات (ورشة العمرات) =====================
 const WORKSHOPS = ["الميكانيكا", "العمرات", "التبريد"];
 const COMP_KINDS = ["محرك", "جيربوكس"];
@@ -2288,6 +2330,7 @@ function App(){
     TABS.push({ key:"users", label:"المستخدمون", icon:IconUsers });
     TABS.push({ key:"log", label:"سجل النشاط", icon:IconLog });
   }
+  if(isAdmin) TABS.push({ key:"owner", label:"لوحة المالك", icon:IconDash });
 
   const equipmentFieldsDef = [
     { key:"name", label:"الرمز" },
@@ -2554,6 +2597,8 @@ function App(){
           workorders={scopedWO.map(w => ({ ...w, _site: siteOfItem(w) }))} eqText={eqText} siteName={siteName} isManager={isManager} mySite={mySite}
           onChange={refreshStock} prefillWo={stockPrefill} onPrefillUsed={() => setStockPrefill(null)} focusIssue={focusIssue} />
       )}
+
+      {tab === "owner" && isAdmin && <OwnerPage />}
 
       {tab === "components" && (
         <ComponentsPage currentUser={currentUser} comps={comps} equipIndex={equipIndex.length ? equipIndex : equipment.map(e => ({ equipment_id:e.equipment_id, name:e.name, site_id:e.site_id }))}
