@@ -12,6 +12,12 @@ const STORE_ROLE = "أمين المستودع";
 const ADMIN_ROLE = "مدير النظام";
 const MANAGER_ROLE = "مدير الصيانة";
 const ENGINEER_ROLE = "مهندس الصيانة";
+const WORKSHOPS = ["الميكانيكا", "العمرات", "التبريد"];
+const DEFAULT_WORKSHOP = "الميكانيكا";
+const whOf = (rec) => (rec && WORKSHOPS.includes(rec.warehouse) ? rec.warehouse : DEFAULT_WORKSHOP);
+const userWorkshop = (ctx, actor) => { const u = ((ctx && ctx.users) || []).find((x) => x && x.user_id === actor.userId); return u && WORKSHOPS.includes(u.workshop) ? u.workshop : ""; };
+// a storekeeper bound to a workshop may only touch that workshop's warehouse; unbound storekeepers, managers and admins may touch all
+const whOk = (actor, ctx, warehouse) => allSites(actor) || userWorkshop(ctx, actor) === "" || userWorkshop(ctx, actor) === warehouse;
 const STOCK_KEYS = new Set(["stockitems", "stockledger", "stockissues", "notifications"]);
 const ID = { stockitems: "item_id", stockledger: "move_id", stockissues: "issue_id", notifications: "note_id" };
 const isStockKey = (k) => STOCK_KEYS.has(k);
@@ -52,7 +58,8 @@ function filterRead(actor, key, list) {
 }
 
 // ---------- WRITE ----------
-function mergeSimple(actor, key, server, client) {
+function mergeSimple(actor, key, server, client, ctx) {
+  const itemsById = new Map(((ctx && ctx.items) || []).map((i) => [i.item_id, i]));
   // stockitems: storekeeper+ may add/edit (not delete); stockledger: append-only
   if (!isStorekeeperOrAbove(actor)) return fail(403, "forbidden");
   const idf = ID[key];
@@ -68,15 +75,21 @@ function mergeSimple(actor, key, server, client) {
     if (!siteOk(actor, r.site_id)) return fail(403, "site_scope_denied");
     if (key === "stockledger") {
       if (old) return fail(403, "ledger_is_append_only");
+      const it = itemsById.get(r.item_id);
+      if (!it || String(it.site_id) !== String(r.site_id)) return fail(400, "unknown_item");
+      if (!whOk(actor, ctx, whOf(it))) return fail(403, "warehouse_scope_denied");
       if (!["receipt", "adjust"].includes(r.type) || typeof r.qty !== "number" || !Number.isFinite(r.qty) || r.qty === 0 || Math.abs(r.qty) > 100000) return fail(400, "invalid ledger entry");
       if (r.type === "receipt" && r.qty < 0) return fail(400, "invalid ledger entry");
       if (r.type === "adjust" && !str(r.note, 300).trim()) return fail(400, "adjust_requires_note");
       out.push({ move_id: r.move_id, item_id: str(r.item_id, 60), site_id: String(r.site_id), type: r.type, qty: r.qty, note: str(r.note, 300), ref: str(r.ref, 80), by: actor.userId, at: str(r.at, 40) });
     } else {
       if (!str(r.name, 120).trim()) return fail(400, "item_name_required");
+      if (!WORKSHOPS.includes(r.warehouse)) return fail(400, "warehouse_required");
+      if (old && whOf(old) !== r.warehouse) return fail(400, "warehouse_immutable");
+      if (!whOk(actor, ctx, r.warehouse) || (old && !whOk(actor, ctx, whOf(old)))) return fail(403, "warehouse_scope_denied");
       const min = r.min_qty === undefined || r.min_qty === null || r.min_qty === "" ? 0 : Number(r.min_qty);
       if (!Number.isFinite(min) || min < 0 || min > 100000) return fail(400, "invalid min_qty");
-      out.push({ item_id: r.item_id, site_id: String(r.site_id), name: str(r.name, 120).trim(), unit: str(r.unit, 20), part_no: str(r.part_no, 60), location: str(r.location, 60), min_qty: min, active: r.active !== false });
+      out.push({ item_id: r.item_id, site_id: String(r.site_id), warehouse: r.warehouse, name: str(r.name, 120).trim(), unit: str(r.unit, 20), part_no: str(r.part_no, 60), location: str(r.location, 60), min_qty: min, active: r.active !== false });
     }
   }
   if (server.some((r) => !seen.has(r[idf]) && siteOk(actor, r.site_id))) return fail(403, "delete_not_allowed");
@@ -125,7 +138,9 @@ function mergeIssues({ actor, server, client, ctx, now }) {
       if (String(r.site_id) !== String(site) || !siteOk(actor, site)) return fail(403, "site_scope_denied");
       const lines = cleanLines(r.lines, itemsById, site);
       if (!lines) return fail(400, "invalid_lines");
-      results.set(r.issue_id, { issue_id: r.issue_id, wo_id: wo.wo_id, equipment_id: wo.equipment_id || "", site_id: String(site), status: "requested", lines,
+      const whs = new Set(lines.map((l) => whOf(itemsById.get(l.item_id))));
+      if (whs.size !== 1) return fail(400, "lines_must_share_one_warehouse");
+      results.set(r.issue_id, { issue_id: r.issue_id, wo_id: wo.wo_id, equipment_id: wo.equipment_id || "", site_id: String(site), status: "requested", warehouse: [...whs][0], lines,
         requested_by: actor.userId, requested_by_name: myName, requested_at: at, note: str(r.note, 300), updated_at: at });
       continue;
     }
@@ -150,6 +165,7 @@ function mergeIssues({ actor, server, client, ctx, now }) {
       next.status = "cancelled"; next.cancelled_by = actor.userId; next.cancelled_at = at;
     } else if (from === "approved" && to === "issued") {
       if (!isStorekeeperOrAbove(actor)) return fail(403, "forbidden");
+      if (!whOk(actor, ctx, whOf(old))) return fail(403, "warehouse_scope_denied");
       const bal = balances(ctx.ledger, server, old.issue_id);
       let total = 0;
       next.lines = old.lines.map((l, i) => {
@@ -163,6 +179,7 @@ function mergeIssues({ actor, server, client, ctx, now }) {
       next.status = "issued"; next.issued_by = actor.userId; next.issued_by_name = myName; next.issued_at = at;
     } else if (from === "issued" && to === "closed") {
       if (!isStorekeeperOrAbove(actor)) return fail(403, "forbidden");
+      if (!whOk(actor, ctx, whOf(old))) return fail(403, "warehouse_scope_denied");
       next.lines = old.lines.map((l, i) => {
         const rq = r.lines[i].returned_qty;
         return { ...l, returned_qty: typeof rq === "number" && Number.isFinite(rq) && rq >= 0 && rq <= l.issued_qty && Math.round(rq * 1000) === rq * 1000 ? rq : NaN };
@@ -191,7 +208,7 @@ function mergeWrite({ actor, key, serverList, clientList, ctx, now = Date.now() 
   if (!Array.isArray(clientList)) return fail(400, "value must be an array");
   if (key === "notifications") return mergeNotifications(actor, server, clientList);
   if (key === "stockissues") return mergeIssues({ actor, server, client: clientList, ctx, now });
-  return mergeSimple(actor, key, server, clientList);
+  return mergeSimple(actor, key, server, clientList, ctx);
 }
 
 // ---------- notifications generated by the server ----------
@@ -211,7 +228,7 @@ function deriveNotifications(oldList, newList, users, items, now = Date.now()) {
     if (o && o.status === r.status) continue;
     const what = r.lines.map((l) => (itemName.get(l.item_id) || l.item_id) + " ×" + l.qty).join("، ").slice(0, 160);
     if (!o) push(to((u) => roleName(u) === ENGINEER_ROLE && inSite(u, r.site_id) || roleName(u) === MANAGER_ROLE), r, "طلب صرف قطع بانتظار الاعتماد", `أمر العمل ${r.wo_id}: ${what}`);
-    else if (r.status === "approved") push([...to((u) => roleName(u) === STORE_ROLE && inSite(u, r.site_id)), r.requested_by], r, "طلب صرف معتمد", `أمر العمل ${r.wo_id}: ${what}`);
+    else if (r.status === "approved") push([...to((u) => roleName(u) === STORE_ROLE && inSite(u, r.site_id) && (!u.workshop || u.workshop === (r.warehouse || "الميكانيكا"))), r.requested_by], r, "طلب صرف معتمد", `أمر العمل ${r.wo_id}: ${what}`);
     else if (r.status === "rejected") push([r.requested_by], r, "تم رفض طلب صرف القطع", `أمر العمل ${r.wo_id}: ${r.reject_reason || ""}`);
     else if (r.status === "issued") push([r.requested_by, r.decided_by].filter(Boolean), r, "تم صرف القطع من المستودع", `أمر العمل ${r.wo_id}: ${what}`);
   }
@@ -224,7 +241,7 @@ function lowStockNotifications(issues, ledger, items, users, now = Date.now()) {
   for (const it of items) {
     if (!it.min_qty || it.active === false) continue;
     if ((bal.get(it.item_id) || 0) <= it.min_qty) {
-      users.filter((u) => u && u.user_id && u.role_name === STORE_ROLE && String(u.site_id) === String(it.site_id)).forEach((u) => out.push({
+      users.filter((u) => u && u.user_id && u.role_name === STORE_ROLE && String(u.site_id) === String(it.site_id) && (!u.workshop || u.workshop === whOf(it))).forEach((u) => out.push({
         note_id: "N-" + crypto.randomBytes(6).toString("hex").toUpperCase(), to_user_id: u.user_id, title: "مخزون منخفض",
         body: `${it.name}: الرصيد ${bal.get(it.item_id) || 0} (الحد ${it.min_qty})`, link: { section: "stock", item_id: it.item_id },
         created_at: new Date(now).toISOString(), read_by: [], dedupe: "low-" + it.item_id }));
@@ -233,4 +250,4 @@ function lowStockNotifications(issues, ledger, items, users, now = Date.now()) {
   return out;
 }
 
-module.exports = { STORE_ROLE, STOCK_KEYS, isStockKey, ID, filterRead, mergeWrite, deriveNotifications, lowStockNotifications, balances };
+module.exports = { WORKSHOPS, STORE_ROLE, STOCK_KEYS, isStockKey, ID, filterRead, mergeWrite, deriveNotifications, lowStockNotifications, balances };

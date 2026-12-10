@@ -42,3 +42,12 @@ publishes `deploy-test/` (candidate bundle + index.html) with functions from `se
   iPhone requires the app to be installed to the Home Screen first (iOS 16.4+).
 - WhatsApp: deferred (needs an official provider account).
 - No existing data is modified: new keys only; `app_storage` rows for existing collections are untouched.
+
+## Workshops (2026-12-10, candidate, test site only)
+- Warehouse per workshop (الميكانيكا / العمرات / التبريد): `stockitems.warehouse` (immutable once set), requests carry one warehouse, a storekeeper whose user record has
+  `workshop` set can only touch that warehouse (unset = all). Users get an optional `workshop` field (also used for «العمرات» staff).
+- Engines / gearboxes: collection `components` (identity = kind + serial, unique across ALL sites, normalised). Append-only history built by the server (actor/time never
+  taken from the client). States: في الورشة -> جاهز -> مركّب -> (received back) ...; مستبعد is final and needs a reason. One engine and one gearbox per machine.
+  Part swaps between two components are recorded on both. Overhaul work orders are separate WOs (`type: عمرة`, `component_id`, `workshop`) per machine.
+  Staff whose `workshop` is «العمرات» see/handle components from all sites; owning sites still see where their unit is. Read-only `equipmentindex` (id/name/type/site/status) for the picker.
+- Tests: server 238 total (components 5, workflow 7, push 4); UI e2e: stock 15, components 13, login/integration 15.

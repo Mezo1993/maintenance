@@ -35,7 +35,7 @@ function fakeStorage(seed) {
 }
 const U = (id, role, site) => ({ user_id: id, username: id, full_name: id, role_name: role, site_id: site, password: "x" + id });
 const seed = () => ({ users: [U("eng", "مهندس صيانة", "s1"), U("tec", "فني", "s1")], equipment: [{ equipment_id: "e1", site_id: "s1" }], workorders: [{ wo_id: "w1", equipment_id: "e1", status: "مفتوح" }],
-  stockitems: [{ item_id: "i1", site_id: "s1", name: "فلتر", min_qty: 0, active: true }], stockledger: [], stockissues: [], notifications: [] });
+  stockitems: [{ item_id: "i1", site_id: "s1", warehouse: "الميكانيكا", name: "فلتر", min_qty: 0, active: true }], stockledger: [], stockissues: [], notifications: [] });
 const tok = (id) => signToken({ sub: id, now: Date.now() }, SECRET);
 const ev = (m, who, body, key) => ({ httpMethod: m, headers: { authorization: "Bearer " + tok(who) }, queryStringParameters: key ? { key } : {}, body: body === undefined ? undefined : JSON.stringify(body) });
 

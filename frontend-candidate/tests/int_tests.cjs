@@ -11,7 +11,7 @@ const wait = (p, ms = 800) => p.waitForTimeout(ms);
     const S = await L.session(b); await L.login(S, who); await wait(S.page, 1200);
     tabs[who] = (await S.page.$$eval("button.tab", (x) => x.length)); await S.ctx.close();
   }
-  rec("I1", "الدخول عبر الخادم لكل الأدوار الستة: عدد التبويبات: 15 للمديرين، 12 للباقين (أُضيف تبويب المستودع)", JSON.stringify(tabs) === JSON.stringify({ sys: 15, mgr: 15, eng: 12, off: 12, sup: 12, tec: 12 }), tabs);
+  rec("I1", "الدخول عبر الخادم لكل الأدوار الستة: عدد التبويبات: 16 للمديرين، 13 للباقين (أُضيف تبويبا المستودع والمحركات)", JSON.stringify(tabs) === JSON.stringify({ sys: 16, mgr: 16, eng: 13, off: 13, sup: 13, tec: 13 }), tabs);
 
   // I2: wrong password, no token => nothing served; fallback admin gone
   let S = await L.session(b); let p = S.page; await p.goto("http://127.0.0.1:8201/"); await p.waitForSelector("input[type=password]");
@@ -73,7 +73,7 @@ const wait = (p, ms = 800) => p.waitForTimeout(ms);
   const nu = S.data.users.find((u) => u.username === "t_new");
   rec("I10", "مستخدم جديد: كلمة مرور مشفّرة (scrypt) لا نصية، وحقل الإدخال من نوع password", !!nu && /^scrypt\$/.test(nu.password_hash || "") && !("password" in nu) && pwType, { created: !!nu, hashed: !!(nu && nu.password_hash), plaintext_stored: !!(nu && nu.password), password_input_type: pwType });
   const S2 = await L.session(b, { data: S.data }); await L.login(S2, null, "t_new", "Strong-pass-9"); await wait(S2.page, 1000);
-  rec("I11", "المستخدم الجديد يدخل بكلمة مروره (تشفير)", (await S2.page.$$eval("button.tab", (x) => x.length)) === 12, "tabs=12"); await S2.ctx.close();
+  rec("I11", "المستخدم الجديد يدخل بكلمة مروره (تشفير)", (await S2.page.$$eval("button.tab", (x) => x.length)) === 13, "tabs=13"); await S2.ctx.close();
 
   // I12: expired session returns to login with a notice, no crash
   S.clock.t += 9 * 3600e3; await L.tab(p, "أوامر العمل"); await L.click(p, "button", "إضافة"); await wait(p, 300);

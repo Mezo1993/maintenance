@@ -7,7 +7,7 @@
   {
     "test": "T1c request saved on server",
     "pass": true,
-    "detail": "{\"issue_id\":\"ISS-IVJLX8A\",\"wo_id\":\"WO-T000001\",\"equipment_id\":\"eq-001\",\"site_id\":\"s1\",\"status\":\"requested\",\"lines\":[{\"item_id\":\"ITM-1\",\"qty\""
+    "detail": "{\"issue_id\":\"ISS-IVJLX8A\",\"wo_id\":\"WO-T000001\",\"equipment_id\":\"eq-001\",\"site_id\":\"s1\",\"status\":\"requested\",\"warehouse\":\"الميكانيكا\",\"lines\":"
   },
   {
     "test": "T1d engineer got a notification",
@@ -52,7 +52,7 @@
   {
     "test": "T3d balance shows 3",
     "pass": true,
-    "detail": "فلتر زيت (حبة) 3 2 تعديل"
+    "detail": "فلتر زيت (حبة) الميكانيكا 3 2 تعديل"
   },
   {
     "test": "T3e requester notified of issue",

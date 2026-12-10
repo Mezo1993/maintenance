@@ -1,0 +1,67 @@
+[
+  {
+    "test": "C1 overhaul engineer sees the tab",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C2 two engines registered",
+    "pass": true,
+    "detail": "ENG-5001,ENG-5002"
+  },
+  {
+    "test": "C3 duplicate serial refused by the server (409), nothing added",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C4 separate overhaul work order created and linked",
+    "pass": true,
+    "detail": "عمرة محرك ENG-5001"
+  },
+  {
+    "test": "C4b history notes the work order",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C5 engine marked ready",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C6 installed on a machine",
+    "pass": true,
+    "detail": "eq-001"
+  },
+  {
+    "test": "C7 received back; last equipment remembered",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C8 part swap recorded on both engines",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C9 history is visible in the UI",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C10 no unexpected page errors (the one 409 is the refused duplicate)",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C11 storekeeper's warehouse preselected to his workshop",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C12 item saved in the overhaul warehouse",
+    "pass": true,
+    "detail": ""
+  }
+]

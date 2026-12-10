@@ -1543,6 +1543,8 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
   const rank = rankOf(currentUser);
   const canApprove = role === "مهندس صيانة" || role === "مدير الصيانة" || role === "أدمن";
   const canStock = isStore || role === "مدير الصيانة" || role === "أدمن";
+  const myWh = currentUser.workshop || "";
+  const [whFilter,setWhFilter] = useState(myWh);
   const [sub,setSub] = useState("requests");
   const [msg,setMsg] = useState("");
   const [busy,setBusy] = useState(false);
@@ -1553,11 +1555,12 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
   const [filter,setFilter] = useState("active");
   const bal = stockBalances(ledger, issues);
   const itemName = Object.fromEntries(items.map(i => [i.item_id, i.name + (i.unit ? " (" + i.unit + ")" : "")]));
+  const whOf = (x) => WORKSHOPS.includes(x && x.warehouse) ? x.warehouse : "الميكانيكا";
   const myItems = items.filter(i => i.active !== false && (isManager || String(i.site_id) === mySite));
   const openWOs = workorders.filter(w => w.status !== "مكتمل");
 
   useEffect(() => {
-    if(prefillWo){ const w = workorders.find(x => x.wo_id === prefillWo); setForm({ wo_id:prefillWo, site_id: w ? (w._site ?? mySite) : mySite, lines:[{ item_id:"", qty:"" }], note:"" }); setSub("requests"); onPrefillUsed(); }
+    if(prefillWo){ const w = workorders.find(x => x.wo_id === prefillWo); setForm({ wo_id:prefillWo, warehouse: myWh || "الميكانيكا", site_id: w ? (w._site ?? mySite) : mySite, lines:[{ item_id:"", qty:"" }], note:"" }); setSub("requests"); onPrefillUsed(); }
   }, [prefillWo]);
 
   const run = async (fn) => {
@@ -1586,7 +1589,7 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
   const saveItem = () => run(async () => {
     const f = itemForm; if(!String(f.name || "").trim()) throw new Error("اسم الصنف مطلوب.");
     const site = isManager ? f.site_id : mySite; if(!site) throw new Error("اختر الموقع.");
-    const rec = { item_id: f.item_id || uid("ITM"), site_id:String(site), name:f.name.trim(), unit:f.unit || "", part_no:f.part_no || "", location:f.location || "", min_qty:Number(f.min_qty) || 0, active:true };
+    const rec = { item_id: f.item_id || uid("ITM"), site_id:String(site), warehouse:f.warehouse || "الميكانيكا", name:f.name.trim(), unit:f.unit || "", part_no:f.part_no || "", location:f.location || "", min_qty:Number(f.min_qty) || 0, active:true };
     const next = f.item_id ? items.map(i => i.item_id === f.item_id ? rec : i) : [...items, rec];
     await saveList("stockitems", next); setItemForm(null);
   });
@@ -1599,7 +1602,7 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
     await saveList("stockledger", [...ledger, rec]); setMoveForm(null);
   });
 
-  const shown = issues.filter(i => filter === "all" ? true : filter === "mine" ? i.requested_by === currentUser.user_id : !["closed","rejected","cancelled"].includes(i.status))
+  const shown = issues.filter(i => !whFilter || whOf(i) === whFilter).filter(i => filter === "all" ? true : filter === "mine" ? i.requested_by === currentUser.user_id : !["closed","rejected","cancelled"].includes(i.status))
     .sort((a,b) => String(b.updated_at || b.requested_at).localeCompare(String(a.updated_at || a.requested_at)));
   const linesText = (i) => i.lines.map(l => `${itemName[l.item_id] || l.item_id} ×${l.qty}${l.issued_qty ? ` (صُرف ${l.issued_qty}${l.returned_qty ? `، مُرجع ${l.returned_qty}` : ""})` : ""}`).join("، ");
 
@@ -1615,8 +1618,9 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
       {sub === "requests" && (
         <div className="card">
           <div className="topbar"><h3>طلبات صرف القطع ({shown.length})</h3>
-            <button type="button" className="btn-secondary" onClick={()=>setForm({ wo_id:"", site_id:mySite, lines:[{ item_id:"", qty:"" }], note:"" })}>＋ طلب صرف جديد</button></div>
-          <div style={{ display:"flex", gap:8, marginBottom:8 }}>
+            <button type="button" className="btn-secondary" onClick={()=>setForm({ wo_id:"", warehouse: myWh || "الميكانيكا", site_id:mySite, lines:[{ item_id:"", qty:"" }], note:"" })}>＋ طلب صرف جديد</button></div>
+          <div style={{ display:"flex", gap:8, marginBottom:8, flexWrap:"wrap" }}>
+            <select value={whFilter} onChange={e=>setWhFilter(e.target.value)}><option value="">كل المستودعات</option>{WORKSHOPS.map(w => <option key={w}>{w}</option>)}</select>
             {[["active","الجارية"],["mine","طلباتي"],["all","الكل"]].map(([k,l]) => <button key={k} type="button" className={filter===k ? "btn" : "btn-secondary"} style={{ width:"auto", padding:"4px 12px" }} onClick={()=>setFilter(k)}>{l}</button>)}
           </div>
           {form && (
@@ -1627,11 +1631,12 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
                   <option value="">— اختر —</option>
                   {openWOs.map(w => <option key={w.wo_id} value={w.wo_id}>{w.wo_id} — {eqText(w.equipment_id)}</option>)}
                 </select></label>
+              <label>المستودع (الورشة)<select value={form.warehouse} onChange={e=>setForm({ ...form, warehouse:e.target.value, lines:[{ item_id:"", qty:"" }] })}>{WORKSHOPS.map(w => <option key={w}>{w}</option>)}</select></label>
               {form.lines.map((l,idx) => (
                 <div key={idx} style={{ display:"flex", gap:6, marginTop:6 }}>
                   <select style={{ flex:3 }} value={l.item_id} onChange={e=>{ const lines=[...form.lines]; lines[idx]={ ...l, item_id:e.target.value }; setForm({ ...form, lines }); }}>
                     <option value="">— الصنف —</option>
-                    {myItems.filter(i => !form.wo_id || !workorders.find(w => w.wo_id === form.wo_id) || String(i.site_id) === String(workorders.find(w => w.wo_id === form.wo_id)._site)).map(i => <option key={i.item_id} value={i.item_id}>{i.name} — المتاح {bal[i.item_id] || 0}</option>)}
+                    {myItems.filter(i => whOf(i) === form.warehouse).filter(i => !form.wo_id || !workorders.find(w => w.wo_id === form.wo_id) || String(i.site_id) === String(workorders.find(w => w.wo_id === form.wo_id)._site)).map(i => <option key={i.item_id} value={i.item_id}>{i.name} — المتاح {bal[i.item_id] || 0}</option>)}
                   </select>
                   <input style={{ flex:1 }} type="number" min="0" step="any" placeholder="الكمية" value={l.qty} onChange={e=>{ const lines=[...form.lines]; lines[idx]={ ...l, qty:e.target.value }; setForm({ ...form, lines }); }} />
                   {form.lines.length > 1 && <button type="button" className="icon-btn" onClick={()=>setForm({ ...form, lines:form.lines.filter((_,j)=>j!==idx) })}>✕</button>}
@@ -1648,7 +1653,7 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
           )}
           <div style={{ overflowX:"auto" }}>
             <table>
-              <thead><tr><th>الطلب</th><th>أمر العمل / المعدة</th><th>القطع</th><th>الحالة</th><th>الطالب</th><th>إجراءات</th></tr></thead>
+              <thead><tr><th>الطلب</th><th>المستودع</th><th>أمر العمل / المعدة</th><th>القطع</th><th>الحالة</th><th>الطالب</th><th>إجراءات</th></tr></thead>
               <tbody>
                 {shown.map(i => {
                   const wo = workorders.find(w => w.wo_id === i.wo_id);
@@ -1656,6 +1661,7 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
                   return (
                     <tr key={i.issue_id} style={focusIssue === i.issue_id ? { outline:"2px solid var(--accent)" } : undefined}>
                       <td>{i.issue_id}<div style={{ fontSize:11, color:"var(--muted)" }}>{fmtDT(i.requested_at)}</div></td>
+                      <td>{whOf(i)}</td>
                       <td>{i.wo_id}<div style={{ fontSize:12, color:"var(--muted)" }}>{wo ? eqText(wo.equipment_id) : ""}{isManager ? " — " + siteName(i.site_id) : ""}</div></td>
                       <td>{linesText(i)}{i.note ? <div style={{ fontSize:12, color:"var(--muted)" }}>{i.note}</div> : null}{i.reject_reason ? <div style={{ fontSize:12, color:"var(--err)" }}>سبب الرفض: {i.reject_reason}</div> : null}</td>
                       <td><span style={{ color:ISSUE_COLORS[i.status] }}>{ISSUE_LABELS[i.status] || i.status}</span>
@@ -1689,7 +1695,7 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
                     </tr>
                   );
                 })}
-                {shown.length === 0 && <tr><td colSpan={6} style={{ textAlign:"center", color:"var(--muted)" }}>لا توجد طلبات</td></tr>}
+                {shown.length === 0 && <tr><td colSpan={7} style={{ textAlign:"center", color:"var(--muted)" }}>لا توجد طلبات</td></tr>}
               </tbody>
             </table>
           </div>
@@ -1699,14 +1705,16 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
       {sub === "items" && (
         <div className="card">
           <div className="topbar"><h3>المخزون والأرصدة ({items.length})</h3>
+            <select value={whFilter} onChange={e=>setWhFilter(e.target.value)}><option value="">كل المستودعات</option>{WORKSHOPS.map(w => <option key={w}>{w}</option>)}</select>
             {canStock && <div style={{ display:"flex", gap:6 }}>
-              <button type="button" className="btn-secondary" onClick={()=>setItemForm({ name:"", unit:"", part_no:"", location:"", min_qty:"", site_id:mySite })}>＋ صنف جديد</button>
+              <button type="button" className="btn-secondary" onClick={()=>setItemForm({ name:"", unit:"", part_no:"", location:"", min_qty:"", site_id:mySite, warehouse: myWh || "الميكانيكا" })}>＋ صنف جديد</button>
               <button type="button" className="btn-secondary" onClick={()=>setMoveForm({ type:"receipt", item_id:"", qty:"", note:"", ref:"" })}>＋ استلام / تسوية رصيد</button></div>}
           </div>
           {itemForm && (
             <div className="card" style={{ background:"var(--surface-2)" }}>
               <b>{itemForm.item_id ? "تعديل صنف" : "صنف جديد"}</b>
               {[["name","اسم الصنف"],["part_no","رقم القطعة"],["unit","الوحدة"],["location","موقع التخزين (رف/خزانة)"],["min_qty","حد إعادة الطلب"]].map(([k,l]) => <label key={k}>{l}<input type={k==="min_qty"?"number":"text"} value={itemForm[k] ?? ""} onChange={e=>setItemForm({ ...itemForm, [k]:e.target.value })} /></label>)}
+              <label>المستودع (الورشة)<select value={itemForm.warehouse || "الميكانيكا"} disabled={!!itemForm.item_id} onChange={e=>setItemForm({ ...itemForm, warehouse:e.target.value })}>{WORKSHOPS.map(w => <option key={w}>{w}</option>)}</select></label>
               {isManager && !itemForm.item_id && <label>الموقع<select value={itemForm.site_id || ""} onChange={e=>setItemForm({ ...itemForm, site_id:e.target.value })}><option value="">— اختر —</option>{Array.from(new Set(items.map(i=>i.site_id).concat([mySite]))).filter(Boolean).map(s => <option key={s} value={s}>{siteName(s)}</option>)}</select></label>}
               <div style={{ display:"flex", gap:8, marginTop:8 }}><button type="button" className="btn" style={{ width:"auto" }} disabled={busy} onClick={saveItem}>حفظ</button><button type="button" className="btn-secondary" onClick={()=>setItemForm(null)}>إلغاء</button></div>
             </div>
@@ -1724,13 +1732,13 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
           )}
           <div style={{ overflowX:"auto" }}>
             <table>
-              <thead><tr><th>الصنف</th><th>رقم القطعة</th><th>الموقع</th><th>الرصيد</th><th>الحد الأدنى</th>{canStock && <th>إجراءات</th>}</tr></thead>
+              <thead><tr><th>الصنف</th><th>المستودع</th><th>رقم القطعة</th><th>الموقع</th><th>الرصيد</th><th>الحد الأدنى</th>{canStock && <th>إجراءات</th>}</tr></thead>
               <tbody>
-                {items.map(i => { const b = bal[i.item_id] || 0; const low = i.min_qty > 0 && b <= i.min_qty;
-                  return (<tr key={i.item_id}><td>{i.name}{i.unit ? " (" + i.unit + ")" : ""}</td><td>{i.part_no}</td><td>{i.location}{isManager ? " — " + siteName(i.site_id) : ""}</td>
+                {items.filter(i => !whFilter || whOf(i) === whFilter).map(i => { const b = bal[i.item_id] || 0; const low = i.min_qty > 0 && b <= i.min_qty;
+                  return (<tr key={i.item_id}><td>{i.name}{i.unit ? " (" + i.unit + ")" : ""}</td><td>{whOf(i)}</td><td>{i.part_no}</td><td>{i.location}{isManager ? " — " + siteName(i.site_id) : ""}</td>
                     <td style={{ color: low ? "var(--err)" : undefined, fontWeight:700 }}>{b}{low ? " ⚠" : ""}</td><td>{i.min_qty || "—"}</td>
                     {canStock && <td><button type="button" className="icon-btn" onClick={()=>setItemForm({ ...i })}>تعديل</button></td>}</tr>); })}
-                {items.length === 0 && <tr><td colSpan={6} style={{ textAlign:"center", color:"var(--muted)" }}>لا توجد أصناف. {canStock ? "ابدأ بإضافة الأصناف ثم سجّل الرصيد الافتتاحي كاستلام." : ""}</td></tr>}
+                {items.length === 0 && <tr><td colSpan={7} style={{ textAlign:"center", color:"var(--muted)" }}>لا توجد أصناف. {canStock ? "ابدأ بإضافة الأصناف ثم سجّل الرصيد الافتتاحي كاستلام." : ""}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -1762,6 +1770,158 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
   );
 }
 
+// ===================== المحركات والجيربوكسات (ورشة العمرات) =====================
+const WORKSHOPS = ["الميكانيكا", "العمرات", "التبريد"];
+const COMP_KINDS = ["محرك", "جيربوكس"];
+const COMP_WRITERS = ["مسؤول صيانة", "مهندس صيانة", "مدير الصيانة", "أدمن"];
+const COMP_COLORS = { "في الورشة":"#d9a400", "جاهز":"#3a8fd9", "مركّب":"#2f9e5b", "مستبعد":"var(--muted)" };
+const HIST_LABELS = { created:"تسجيل", received:"استلام في الورشة", ready:"جاهز للتركيب", reopened:"أُعيد للورشة", installed:"تركيب", scrapped:"استبعاد", part_swap:"تبديل قطعة", note:"ملاحظة" };
+
+function ComponentsPage({ currentUser, comps, equipIndex, siteName, workorders, onCreateWO, onChange }){
+  const canWrite = COMP_WRITERS.includes(currentUser.role_name);
+  const [kind,setKind] = useState("");
+  const [status,setStatus] = useState("");
+  const [q,setQ] = useState("");
+  const [msg,setMsg] = useState("");
+  const [busy,setBusy] = useState(false);
+  const [form,setForm] = useState(null);
+  const [act,setAct] = useState(null);      // { id, kind:"install"|"receive"|"scrap"|"swap", ... }
+  const [openHist,setOpenHist] = useState({});
+  const eqById = Object.fromEntries((equipIndex || []).map(e => [e.equipment_id, e]));
+  const eqLabel = (id) => { if(!id) return "—"; const e = eqById[id]; return e ? stripEq(e.name || id) + (e.site_id ? " — " + siteName(e.site_id) : "") : id; };
+  const busyEq = (k) => new Set(comps.filter(c => c.status === "مركّب" && c.kind === k).map(c => c.equipment_id));
+  const shown = comps.filter(c => (!kind || c.kind === kind) && (!status || c.status === status) &&
+    (!q.trim() || [c.serial, c.model, eqLabel(c.equipment_id), eqLabel(c.last_equipment_id)].join(" ").toLowerCase().includes(q.toLowerCase())))
+    .sort((a,b) => String(b.history[b.history.length-1].at).localeCompare(String(a.history[a.history.length-1].at)));
+
+  const run = async (fn) => { setBusy(true); setMsg(""); try{ await fn(); await onChange(); setAct(null); }catch(e){ setMsg(e && e.message ? e.message : String(e)); await onChange().catch(()=>{}); } setBusy(false); };
+  const withEntry = (c, patch, entry) => ({ ...c, ...patch, history:[...c.history, { ...entry }] });
+  const apply = (c, patch, entry) => run(async () => { await saveList("components", comps.map(x => x.comp_id === c.comp_id ? withEntry(c, patch, entry) : x)); });
+
+  const create = () => run(async () => {
+    const f = form;
+    if(!COMP_KINDS.includes(f.kind)) throw new Error("اختر النوع.");
+    if(String(f.serial || "").trim().length < 2) throw new Error("أدخل الرقم التسلسلي.");
+    if(f.status === "مركّب" && !f.equipment_id) throw new Error("اختر المعدة المركّب عليها.");
+    const rec = { comp_id: uid("CMP"), kind:f.kind, serial:f.serial.trim(), model:f.model || "", status:f.status, site_id:String(currentUser.site_id || ""),
+      equipment_id: f.status === "مركّب" ? f.equipment_id : "", notes:f.notes || "", history:[{ type:"created", note:f.notes || "" }] };
+    await saveList("components", [...comps, rec]); setForm(null);
+  });
+  const openOverhaul = (c) => run(async () => {
+    const srcEq = c.last_equipment_id || c.equipment_id;
+    const wo = { wo_id: uid("WO"), equipment_id:"", component_id:c.comp_id, type:"عمرة", workshop:"العمرات", status:"مفتوح", priority:"عادي",
+      description:`عمرة ${c.kind} ${c.serial}${srcEq ? " (من المعدة " + eqLabel(srcEq) + ")" : ""}`, site_id:String(currentUser.site_id || ""), opened_at:new Date().toISOString() };
+    await onCreateWO(wo);
+    await saveList("components", comps.map(x => x.comp_id === c.comp_id ? withEntry(c, {}, { type:"note", note:"فُتح أمر عمرة " + wo.wo_id, wo_id:wo.wo_id }) : x));
+  });
+  const doSwap = (c) => run(async () => {
+    const a = act; const other = comps.find(x => x.comp_id === a.to);
+    if(!other) throw new Error("اختر المكوّن الآخر."); if(!String(a.part || "").trim()) throw new Error("اكتب اسم القطعة.");
+    const detail = { part:a.part.trim(), part_serial:a.part_serial || "", qty:Number(a.qty) > 0 ? Number(a.qty) : 1, from_comp:c.comp_id, to_comp:other.comp_id };
+    const entry = { type:"part_swap", note:a.note || "", detail };
+    await saveList("components", comps.map(x => x.comp_id === c.comp_id || x.comp_id === other.comp_id ? withEntry(x, {}, entry) : x));
+  });
+  const woOf = (c) => workorders.filter(w => w.component_id === c.comp_id);
+
+  return (
+    <div>
+      <div className="card">
+        <div className="topbar"><h3>المحركات والجيربوكسات ({comps.length})</h3>
+          {canWrite && <button type="button" className="btn-secondary" onClick={()=>setForm({ kind:"محرك", serial:"", model:"", status:"في الورشة", equipment_id:"", notes:"" })}>＋ تسجيل محرك / جيربوكس</button>}</div>
+        <div style={{ color:"var(--muted)", fontSize:13, marginBottom:8 }}>كل محرك أو جيربوكس يُتتبَّع برقمه التسلسلي مهما انتقل بين المعدات، وسجله لا يُحذف ولا يُعدَّل.</div>
+        <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+          <select value={kind} onChange={e=>setKind(e.target.value)}><option value="">كل الأنواع</option>{COMP_KINDS.map(k => <option key={k}>{k}</option>)}</select>
+          <select value={status} onChange={e=>setStatus(e.target.value)}><option value="">كل الحالات</option>{["في الورشة","جاهز","مركّب","مستبعد"].map(k => <option key={k}>{k}</option>)}</select>
+          <input placeholder="بحث بالرقم التسلسلي / المعدة" value={q} onChange={e=>setQ(e.target.value)} style={{ flex:1, minWidth:180 }} />
+        </div>
+        {msg && <div style={{ color:"var(--err)", marginTop:8 }}>{msg}</div>}
+        {form && (
+          <div className="card" style={{ background:"var(--surface-2)", marginTop:8 }}>
+            <b>تسجيل مكوّن جديد</b>
+            <label>النوع<select value={form.kind} onChange={e=>setForm({ ...form, kind:e.target.value })}>{COMP_KINDS.map(k => <option key={k}>{k}</option>)}</select></label>
+            <label>الرقم التسلسلي<input value={form.serial} onChange={e=>setForm({ ...form, serial:e.target.value })} /></label>
+            <label>الموديل<input value={form.model} onChange={e=>setForm({ ...form, model:e.target.value })} /></label>
+            <label>الحالة الحالية<select value={form.status} onChange={e=>setForm({ ...form, status:e.target.value })}>{["في الورشة","جاهز","مركّب"].map(k => <option key={k}>{k}</option>)}</select></label>
+            {form.status === "مركّب" && <label>المعدة المركّب عليها<select value={form.equipment_id} onChange={e=>setForm({ ...form, equipment_id:e.target.value })}><option value="">— اختر —</option>
+              {equipIndex.filter(e => !busyEq(form.kind).has(e.equipment_id)).map(e => <option key={e.equipment_id} value={e.equipment_id}>{eqLabel(e.equipment_id)}</option>)}</select></label>}
+            <label>ملاحظات<input value={form.notes} onChange={e=>setForm({ ...form, notes:e.target.value })} /></label>
+            <div style={{ display:"flex", gap:8, marginTop:8 }}><button type="button" className="btn" style={{ width:"auto" }} disabled={busy} onClick={create}>حفظ</button><button type="button" className="btn-secondary" onClick={()=>setForm(null)}>إلغاء</button></div>
+          </div>
+        )}
+      </div>
+      <div className="card">
+        <div style={{ overflowX:"auto" }}>
+          <table>
+            <thead><tr><th>النوع</th><th>الرقم التسلسلي</th><th>الحالة</th><th>المعدة الحالية</th><th>آخر معدة سابقة</th><th>أوامر العمل</th><th>إجراءات</th></tr></thead>
+            <tbody>
+              {shown.map(c => {
+                const a = act && act.id === c.comp_id ? act : null;
+                return (
+                  <React.Fragment key={c.comp_id}>
+                    <tr>
+                      <td>{c.kind}{c.model ? <div style={{ fontSize:12, color:"var(--muted)" }}>{c.model}</div> : null}</td>
+                      <td style={{ fontWeight:700 }}>{c.serial}</td>
+                      <td><span style={{ color:COMP_COLORS[c.status] }}>{c.status}</span><div style={{ fontSize:11, color:"var(--muted)" }}>{siteName(c.site_id)}</div></td>
+                      <td>{eqLabel(c.equipment_id)}</td><td>{eqLabel(c.last_equipment_id)}</td>
+                      <td>{woOf(c).map(w => <div key={w.wo_id} style={{ fontSize:12 }}>{w.wo_id} ({w.status})</div>)}</td>
+                      <td>
+                        <div className="row-actions" style={{ flexDirection:"column", alignItems:"stretch" }}>
+                          <button type="button" className="icon-btn" onClick={()=>setOpenHist({ ...openHist, [c.comp_id]: !openHist[c.comp_id] })}>{openHist[c.comp_id] ? "إخفاء السجل" : "السجل (" + c.history.length + ")"}</button>
+                          {canWrite && !a && c.status === "مركّب" && <button type="button" className="btn-secondary" onClick={()=>setAct({ id:c.comp_id, kind:"receive", note:"" })}>استلام في الورشة (فك)</button>}
+                          {canWrite && !a && c.status === "في الورشة" && <>
+                            <button type="button" className="btn" style={{ width:"auto" }} disabled={busy} onClick={()=>openOverhaul(c)}>فتح أمر عمرة</button>
+                            <button type="button" className="btn-secondary" onClick={()=>setAct({ id:c.comp_id, kind:"swap", to:"", part:"", part_serial:"", qty:1, note:"" })}>تبديل قطعة مع مكوّن آخر</button>
+                            <button type="button" className="btn-secondary" disabled={busy} onClick={()=>apply(c, { status:"جاهز" }, { type:"ready" })}>جاهز للتركيب</button></>}
+                          {canWrite && !a && c.status === "جاهز" && <>
+                            <button type="button" className="btn" style={{ width:"auto" }} onClick={()=>setAct({ id:c.comp_id, kind:"install", equipment_id:"", note:"" })}>تركيب على معدة</button>
+                            <button type="button" className="btn-secondary" disabled={busy} onClick={()=>apply(c, { status:"في الورشة" }, { type:"reopened" })}>إعادة للورشة</button></>}
+                          {canWrite && !a && c.status !== "مستبعد" && <button type="button" className="btn-danger" onClick={()=>setAct({ id:c.comp_id, kind:"scrap", note:"" })}>استبعاد</button>}
+                          {a && a.kind === "receive" && <>
+                            <input placeholder="سبب الفك / العطل" value={a.note} onChange={e=>setAct({ ...a, note:e.target.value })} />
+                            <button type="button" className="btn" style={{ width:"auto" }} disabled={busy} onClick={()=>apply(c, { status:"في الورشة", site_id:String(currentUser.site_id || "") }, { type:"received", note:a.note })}>تأكيد الاستلام</button></>}
+                          {a && a.kind === "install" && <>
+                            <select value={a.equipment_id} onChange={e=>setAct({ ...a, equipment_id:e.target.value })}><option value="">— المعدة —</option>
+                              {equipIndex.map(e => <option key={e.equipment_id} value={e.equipment_id} disabled={busyEq(c.kind).has(e.equipment_id)}>{eqLabel(e.equipment_id)}{busyEq(c.kind).has(e.equipment_id) ? " (مشغولة)" : ""}</option>)}</select>
+                            <input placeholder="ملاحظة (اختياري)" value={a.note} onChange={e=>setAct({ ...a, note:e.target.value })} />
+                            <button type="button" className="btn" style={{ width:"auto" }} disabled={busy || !a.equipment_id} onClick={()=>apply(c, { status:"مركّب", equipment_id:a.equipment_id }, { type:"installed", note:a.note })}>تأكيد التركيب</button></>}
+                          {a && a.kind === "scrap" && <>
+                            <input placeholder="سبب الاستبعاد (مطلوب)" value={a.note} onChange={e=>setAct({ ...a, note:e.target.value })} />
+                            <button type="button" className="btn-danger" disabled={busy || !a.note.trim()} onClick={()=>apply(c, { status:"مستبعد" }, { type:"scrapped", note:a.note })}>تأكيد الاستبعاد</button></>}
+                          {a && a.kind === "swap" && <>
+                            <select value={a.to} onChange={e=>setAct({ ...a, to:e.target.value })}><option value="">— إلى المكوّن —</option>{comps.filter(x => x.comp_id !== c.comp_id && x.status !== "مستبعد").map(x => <option key={x.comp_id} value={x.comp_id}>{x.kind} {x.serial}</option>)}</select>
+                            <input placeholder="اسم القطعة" value={a.part} onChange={e=>setAct({ ...a, part:e.target.value })} />
+                            <input placeholder="رقم القطعة (اختياري)" value={a.part_serial} onChange={e=>setAct({ ...a, part_serial:e.target.value })} />
+                            <input type="number" min="1" value={a.qty} onChange={e=>setAct({ ...a, qty:e.target.value })} />
+                            <input placeholder="ملاحظة" value={a.note} onChange={e=>setAct({ ...a, note:e.target.value })} />
+                            <button type="button" className="btn" style={{ width:"auto" }} disabled={busy} onClick={()=>doSwap(c)}>تسجيل التبديل (ينتقل من هذا إلى الآخر)</button></>}
+                          {a && <button type="button" className="icon-btn" onClick={()=>setAct(null)}>تراجع</button>}
+                        </div>
+                      </td>
+                    </tr>
+                    {openHist[c.comp_id] && (
+                      <tr><td colSpan={7} style={{ background:"var(--surface-2)" }}>
+                        {c.history.slice().reverse().map((h, i) => (
+                          <div key={i} style={{ fontSize:13, padding:"3px 0" }}>
+                            <b>{HIST_LABELS[h.type] || h.type}</b> — {fmtDT(h.at)} — {h.by_name || h.by}
+                            {h.equipment_id ? " — على " + eqLabel(h.equipment_id) : ""}{h.from_equipment_id ? " — من " + eqLabel(h.from_equipment_id) : ""}
+                            {h.detail ? ` — ${h.detail.part}${h.detail.part_serial ? " (" + h.detail.part_serial + ")" : ""} ×${h.detail.qty}: ${(comps.find(x => x.comp_id === h.detail.from_comp) || {}).serial || "؟"} ← ${(comps.find(x => x.comp_id === h.detail.to_comp) || {}).serial || "؟"}` : ""}
+                            {h.wo_id ? " — " + h.wo_id : ""}{h.note ? " — " + h.note : ""}
+                          </div>
+                        ))}
+                      </td></tr>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+              {shown.length === 0 && <tr><td colSpan={7} style={{ textAlign:"center", color:"var(--muted)" }}>لا توجد مكوّنات</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function App(){
   const [users,setUsers] = useState(null);
   const [equipment,setEquipment] = useState([]);
@@ -1779,6 +1939,8 @@ function App(){
   const [stockledger,setStockledger] = useState([]);
   const [stockissues,setStockissues] = useState([]);
   const [notifications,setNotifications] = useState([]);
+  const [comps,setComps] = useState([]);
+  const [equipIndex,setEquipIndex] = useState([]);
   const [stockPrefill,setStockPrefill] = useState(null);
   const [focusIssue,setFocusIssue] = useState(null);
   const [currentUser,setCurrentUser] = useState(null);
@@ -1809,19 +1971,20 @@ function App(){
       FAILED_KEYS.clear(); Object.keys(LOAD_ERRORS).forEach(k => delete LOAD_ERRORS[k]); Object.keys(LOADED_SIG).forEach(k => delete LOADED_SIG[k]);
       try{
         const canUsers = rankOf(currentUser) >= 3;
-        const [u,e,w,p,pr,t,s,sp,log,inv,acc,rd,sti,stl,sts,nts] = await Promise.all([
+        const [u,e,w,p,pr,t,s,sp,log,inv,acc,rd,sti,stl,sts,nts,cps,eqi] = await Promise.all([
           canUsers ? loadList("users") : Promise.resolve([]), loadList("equipment"), loadList("workorders"),
           loadList("pmplans"), loadList("purchaserequests"), loadList("transfers"),
           loadList("sites"), loadList("spareparts"), loadList("activitylog"),
           loadList("invoices"), loadList("accessories"), loadList("readings"),
-          loadList("stockitems"), loadList("stockledger"), loadList("stockissues"), loadList("notifications"),
+          loadList("stockitems"), loadList("stockledger"), loadList("stockissues"), loadList("notifications"), loadList("components"),
+          COMP_WRITERS.includes(currentUser.role_name) ? loadList("equipmentindex") : Promise.resolve([]),
         ]);
         if(cancelled) return;
         setUsers(u);
         setEquipment(e); setWorkorders(w); setPmplans(p); setPurchaserequests(pr);
         setTransfers(t); setSites(s); setSpareparts(sp); setActivitylog(log);
         setInvoices(inv); setAccessories(acc); setReadings(rd);
-        setStockitems(sti); setStockledger(stl); setStockissues(sts); setNotifications(nts);
+        setStockitems(sti); setStockledger(stl); setStockissues(sts); setNotifications(nts); setComps(cps); setEquipIndex(eqi);
         const failed = Object.keys(LOAD_ERRORS).filter(k => FAILED_KEYS.has(k));
         if(failed.length){
           setLoadErr(`تعذر تحميل بيانات من الخادم: ${failed.map(k => k + " (" + LOAD_ERRORS[k] + ")").join("، ")}. أُوقف الحفظ لهذه الأقسام حتى لا تُمسح بياناتك — بياناتك غالبًا ما زالت محفوظة على الخادم. أعد المحاولة، وإن تكرر الخطأ فالمشكلة في الخادم/قاعدة البيانات وليست في بياناتك.`);
@@ -2145,6 +2308,7 @@ function App(){
     { key:"pr", label:"طلبات الشراء", icon:IconSearch },
     { key:"parts", label:"قطع الغيار", icon:IconParts },
     { key:"stock", label:"المستودع وصرف القطع", icon:IconBox },
+    { key:"components", label:"المحركات والجيربوكسات", icon:IconWrench },
     { key:"catalog", label:"كتالوج القطع", icon:IconCatalog },
     { key:"accessories", label:"الملحقات", icon:IconAcc },
     { key:"transfers", label:"النقل", icon:IconSwap },
@@ -2178,6 +2342,8 @@ function App(){
     const [a,b,c,d] = await Promise.all([loadList("stockitems"), loadList("stockledger"), loadList("stockissues"), loadList("notifications")]);
     setStockitems(a); setStockledger(b); setStockissues(c); setNotifications(d);
   };
+  const refreshComps = async () => { setComps(await loadList("components")); };
+  const createWO = async (rec) => { const next = [...workorders, rec]; await saveList("workorders", next); setWorkorders(next); };
   const markRead = async (ids) => {
     const me = currentUser.user_id;
     const next = notifications.map(n => ids.includes(n.note_id) && !(n.read_by || []).includes(me) ? { ...n, read_by:[...(n.read_by || []), me] } : n);
@@ -2264,6 +2430,7 @@ function App(){
             { key:"description", label:"الوصف" },
             { key:"status", label:"الحالة", type:"select", options:["مفتوح","قيد التنفيذ","مكتمل","معلق"] },
             { key:"priority", label:"الأولوية", type:"select", options:PRIORITIES },
+            { key:"workshop", label:"الورشة المنفذة", type:"select", optionPairs:[{ value:"", label:"— غير محددة —" }, ...WORKSHOPS.map(w => ({ value:w, label:w }))] },
           ]}
         />
       )}
@@ -2419,6 +2586,11 @@ function App(){
           onChange={refreshStock} prefillWo={stockPrefill} onPrefillUsed={() => setStockPrefill(null)} focusIssue={focusIssue} />
       )}
 
+      {tab === "components" && (
+        <ComponentsPage currentUser={currentUser} comps={comps} equipIndex={equipIndex.length ? equipIndex : equipment.map(e => ({ equipment_id:e.equipment_id, name:e.name, site_id:e.site_id }))}
+          siteName={siteName} workorders={workorders} onCreateWO={createWO} onChange={refreshComps} />
+      )}
+
       {tab === "catalog" && (
         <GenericTable title="كتالوج القطع" items={catalog} idField="key" canEdit={false}
           canExport={canExportPrint}
@@ -2526,6 +2698,7 @@ function App(){
             { key:"full_name", label:"الاسم الكامل" },
             { key:"role_name", label:"الصلاحية" },
             siteCol("site_id","الموقع"),
+            { key:"workshop", label:"الورشة" },
           ]}
           fieldsDef={[
             { key:"username", label:"اسم المستخدم" },
@@ -2533,6 +2706,7 @@ function App(){
             { key:"full_name", label:"الاسم الكامل" },
             { key:"role_name", label:"الصلاحية", type:"select", options:roleOptions },
             { key:"site_id", label:"الموقع", type:"select", optionPairs:sitePairs },
+            { key:"workshop", label:"الورشة (لأمين المستودع وموظفي العمرات)", type:"select", optionPairs:[{ value:"", label:"— غير محدد —" }, ...WORKSHOPS.map(w => ({ value:w, label:w }))] },
           ]}
         />
       )}

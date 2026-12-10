@@ -19,7 +19,7 @@ const seed = () => ({
   users: [U("adm", "أدمن", "s1"), U("mgr", "مدير الصيانة", "s1"), U("eng", "مهندس صيانة", "s1"), U("eng2", "مهندس صيانة", "s2"), U("store", "أمين المستودع", "s1"), U("store2", "أمين المستودع", "s2"), U("tec", "فني", "s1"), U("off", "مسؤول صيانة", "s1"), U("sup", "مشرف الصيانة", "s1")],
   equipment: [{ equipment_id: "e1", site_id: "s1" }, { equipment_id: "e2", site_id: "s2" }],
   workorders: [{ wo_id: "w1", equipment_id: "e1", status: "مفتوح" }, { wo_id: "w2", equipment_id: "e2", status: "مفتوح" }, { wo_id: "w3", equipment_id: "e1", status: "مكتمل" }],
-  stockitems: [{ item_id: "i1", site_id: "s1", name: "فلتر زيت", unit: "حبة", min_qty: 2, active: true }, { item_id: "i2", site_id: "s2", name: "سير", unit: "حبة", min_qty: 0, active: true }],
+  stockitems: [{ item_id: "i1", site_id: "s1", warehouse: "الميكانيكا", name: "فلتر زيت", unit: "حبة", min_qty: 2, active: true }, { item_id: "i2", site_id: "s2", name: "سير", unit: "حبة", min_qty: 0, active: true }],
   stockledger: [{ move_id: "m1", item_id: "i1", site_id: "s1", type: "receipt", qty: 5, by: "store", at: "2026-12-01T00:00:00Z" }],
   stockissues: [], notifications: [], accessories: [], transfers: [], sites: [], activitylog: [], invoices: [], spareparts: [], pmplans: [], purchaserequests: [], readings: [],
 });
@@ -93,7 +93,7 @@ test("ledger is append-only; catalogue and ledger only by storekeeper/managers; 
   assert.equal((await put(h, "store", "stockledger", [])).statusCode, 403, "delete");
   assert.equal((await put(h, "store", "stockledger", [...led, { move_id: "m9", item_id: "i1", site_id: "s2", type: "receipt", qty: 3 }])).statusCode, 403, "foreign site");
   assert.equal((await put(h, "store", "stockledger", [...led, { move_id: "m8", item_id: "i1", site_id: "s1", type: "adjust", qty: -1 }])).statusCode, 400, "adjust needs reason");
-  assert.equal((await put(h, "store", "stockitems", [...(await get(h, "store", "stockitems")), { item_id: "i3", site_id: "s1", name: "حزام" }])).statusCode, 200);
+  assert.equal((await put(h, "store", "stockitems", [...(await get(h, "store", "stockitems")), { item_id: "i3", site_id: "s1", warehouse: "الميكانيكا", name: "حزام" }])).statusCode, 200);
   assert.deepEqual((await get(h, "eng2", "stockitems")).map((i) => i.item_id), ["i2"], "site isolation on read");
 });
 
@@ -123,4 +123,30 @@ test("low stock notifies the storekeeper once", async () => {
   assert.equal(low().length, 1);
   await step(h, "store", { note: "ملاحظة" });
   assert.equal(low().length, 1, "no duplicate while unread");
+});
+
+test("per-workshop warehouses: a workshop storekeeper only touches their own warehouse", async () => {
+  const sd = seed();
+  sd.users.push({ ...U("storeO", "أمين المستودع", "s1"), workshop: "العمرات" }, { ...U("storeM", "أمين المستودع", "s1"), workshop: "الميكانيكا" });
+  sd.stockitems.push({ item_id: "o1", site_id: "s1", warehouse: "العمرات", name: "جوان رأس", unit: "حبة", min_qty: 0, active: true });
+  const s = fakeStorage(sd); const h = createDataHandler({ env: ENV, storage: s });
+  const items = await get(h, "store", "stockitems");
+  assert.equal((await put(h, "store", "stockitems", [...items, { item_id: "x", site_id: "s1", name: "بلا ورشة" }])).statusCode, 400, "warehouse required");
+  assert.equal((await put(h, "storeM", "stockitems", [...items, { item_id: "o2", site_id: "s1", warehouse: "العمرات", name: "x" }])).statusCode, 403, "other workshop denied");
+  assert.equal((await put(h, "storeO", "stockitems", [...items, { item_id: "o2", site_id: "s1", warehouse: "العمرات", name: "x" }])).statusCode, 200);
+  assert.equal((await put(h, "storeM", "stockledger", [...(await get(h, "adm", "stockledger")), { move_id: "m5", item_id: "o1", site_id: "s1", type: "receipt", qty: 4, at: "x" }])).statusCode, 403, "ledger of another workshop's item");
+  assert.equal((await put(h, "storeO", "stockledger", [...(await get(h, "adm", "stockledger")), { move_id: "m5", item_id: "o1", site_id: "s1", type: "receipt", qty: 4, at: "x" }])).statusCode, 200);
+  assert.equal((await put(h, "storeO", "stockledger", [...(await get(h, "adm", "stockledger")), { move_id: "m6", item_id: "nope", site_id: "s1", type: "receipt", qty: 1 }])).statusCode, 400, "unknown item");
+  // a request mixing two warehouses is refused; a request for العمرات can be issued only by that warehouse's keeper
+  assert.equal((await put(h, "tec", "stockissues", [req({ lines: [{ item_id: "i1", qty: 1 }, { item_id: "o1", qty: 1 }] })])).statusCode, 400);
+  assert.equal((await put(h, "tec", "stockissues", [req({ lines: [{ item_id: "o1", qty: 2 }] })])).statusCode, 200);
+  assert.equal((await get(h, "adm", "stockissues"))[0].warehouse, "العمرات");
+  await step(h, "eng", { status: "approved" });
+  const cur = (await get(h, "adm", "stockissues"))[0];
+  const doIssue = (who) => put(h, who, "stockissues", [{ ...cur, status: "issued", lines: [{ ...cur.lines[0], issued_qty: 2 }] }]);
+  assert.equal((await doIssue("storeM")).statusCode, 403, "mechanical keeper cannot issue from the overhaul warehouse");
+  assert.equal((await doIssue("storeO")).statusCode, 200);
+  const notes = s.db.get("notifications").list;
+  assert.ok(!notes.some((n) => n.to_user_id === "storeM" && n.title === "طلب صرف معتمد"), "other workshop's keeper not notified");
+  assert.ok(notes.some((n) => n.to_user_id === "storeO" && n.title === "طلب صرف معتمد"));
 });

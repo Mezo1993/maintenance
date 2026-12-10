@@ -21,7 +21,7 @@ const bodyText = (page) => page.evaluate(() => document.body.innerText.replace(/
     await L.click(S.page, "button", "طلب صرف جديد");
     await S.page.selectOption("select >> nth=0", "WO-T000001").catch(() => {});
     const woSel = await S.page.$$("select");
-    await woSel[0].selectOption({ index: 1 }); await woSel[1].selectOption("ITM-1");
+    await woSel[1].selectOption({ index: 1 }); await woSel[3].selectOption("ITM-1");
     await S.page.fill("input[type=number]", "2");
     await L.click(S.page, "button", "إرسال الطلب"); await S.page.waitForTimeout(800);
     ok("T1c request saved on server", data.stockissues.length === 1 && data.stockissues[0].status === "requested" && data.stockissues[0].requested_by === "u-tec", JSON.stringify(data.stockissues[0] || {}).slice(0, 140));
