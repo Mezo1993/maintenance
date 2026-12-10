@@ -5,6 +5,7 @@ const { verifyPassword, verifyLegacyPlain, hashPassword } = require("./password"
 const { principalFromUser, findUserById, isDisabled, LEGACY_TO_APPROVED } = require("./legacy-principal");
 const guard = require("./legacy-guard");
 const stock = require("./stock-guard");
+const webpush = require("./webpush");
 const { resolveConfig } = require("./config");
 
 const CORE_KEYS = new Set(["users", "equipment", "workorders", "pmplans", "purchaserequests", "transfers", "sites", "spareparts", "activitylog", "invoices", "accessories", "readings", "stockitems", "stockledger", "stockissues", "notifications"]);
@@ -39,7 +40,30 @@ async function appendNotifications(storage, fresh) {
   }
 }
 
-async function handleStockWrite({ headers, actor, key, value, storage, now }) {
+// best effort, bounded: delivers fresh notifications to each recipient's subscribed devices (phone/PC)
+async function pushNotifications({ env, storage, notes, pushRequest }) {
+  const vapid = webpush.vapidFromEnv(env);
+  if (!vapid || !notes.length) return;
+  const cur = await storage.get("pushsubs");
+  if (!cur.list.length) return;
+  const gone = new Set();
+  const jobs = [];
+  for (const n of notes) {
+    for (const sub of cur.list.filter((s) => s && s.user_id === n.to_user_id)) {
+      jobs.push(webpush.sendPush(sub, { title: n.title, body: n.body, tag: n.note_id, url: "/" }, vapid, pushRequest)
+        .then((r) => { if (r.gone) gone.add(sub.endpoint); }).catch(() => {}));
+    }
+  }
+  await Promise.race([Promise.allSettled(jobs), new Promise((res) => setTimeout(res, 4000))]);
+  if (gone.size) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const c = await storage.get("pushsubs");
+      if (await storage.put("pushsubs", c.list.filter((s) => !gone.has(s.endpoint)), c.updatedAt)) break;
+    }
+  }
+}
+
+async function handleStockWrite({ headers, actor, key, value, storage, now, env, pushRequest }) {
   for (let attempt = 0; attempt < 3; attempt++) {
     const cur = await storage.get(key);
     const [items, ledger, workorders, equipment, users0] = await Promise.all(["stockitems", "stockledger", "workorders", "equipment", "users"].map(async (k) => (await storage.get(k)).list));
@@ -54,6 +78,7 @@ async function handleStockWrite({ headers, actor, key, value, storage, now }) {
         const led = key === "stockledger" ? result.merged : ledger;
         const fresh = [...(key === "stockissues" ? stock.deriveNotifications(cur.list, result.merged, users, items, now()) : []), ...stock.lowStockNotifications(issues, led, items, users, now())];
         await appendNotifications(storage, fresh);
+        await pushNotifications({ env, storage, notes: fresh, pushRequest });
       } catch (_) { /* ignore */ }
     }
     return reply(headers, 200, { ok: true });
@@ -61,7 +86,7 @@ async function handleStockWrite({ headers, actor, key, value, storage, now }) {
   return reply(headers, 409, { error: "concurrent_change" });
 }
 
-function createDataHandler({ env, storage, now = () => Date.now() }) {
+function createDataHandler({ env, storage, now = () => Date.now(), pushRequest }) {
   return async function handler(event) {
     const cfg = config(env);
     const headers = baseHeaders(cfg && cfg.origin);
@@ -97,7 +122,7 @@ function createDataHandler({ env, storage, now = () => Date.now() }) {
         const { key, value } = parsed || {};
         if (!isAllowedKey(key)) return reply(headers, 400, { error: "unsupported key" });
         if (JSON.stringify(value === undefined ? null : value).length > MAX_BYTES) return reply(headers, 413, { error: "payload too large" });
-        if (stock.isStockKey(key)) return handleStockWrite({ headers, actor, key, value, storage, now });
+        if (stock.isStockKey(key)) return handleStockWrite({ headers, actor, key, value, storage, now, env, pushRequest });
         for (let attempt = 0; attempt < 3; attempt++) {
           const cur = await storage.get(key);
           const result = await guard.mergeWrite({ actor, collection: key, serverList: cur.list, clientList: value, ctx: guard.SCOPED.has(key) ? await ctxFor() : null });
@@ -161,4 +186,48 @@ function createAuthHandler({ env, storage, now = () => Date.now(), limiter = new
   };
 }
 
-module.exports = { createDataHandler, createAuthHandler, isAllowedKey };
+// Device subscriptions for phone/PC notifications. Stored server-side only (not reachable through the data API).
+function createPushHandler({ env, storage, now = () => Date.now() }) {
+  return async function handler(event) {
+    const cfg = config(env);
+    const headers = baseHeaders(cfg && cfg.origin);
+    if (!cfg) return reply(headers, 500, { error: "server_not_configured" });
+    if (event.httpMethod === "OPTIONS") return { statusCode: 200, headers, body: "" };
+    try {
+      const auth = await authenticateRequest(event, {
+        verifyAccessToken: async (t) => verifyToken(t, cfg.secret, now()),
+        resolvePrincipal: async (id) => principalFromUser(findUserById((await storage.get("users")).list, id)),
+      });
+      if (!auth.ok) return reply(headers, auth.statusCode, { error: auth.error });
+      const me = auth.actor.userId;
+      const vapid = webpush.vapidFromEnv(env);
+      if (event.httpMethod === "GET") {
+        const subs = (await storage.get("pushsubs")).list.filter((s) => s && s.user_id === me);
+        return reply(headers, 200, { enabled: !!vapid, publicKey: vapid ? vapid.publicKey : null, subscribed: subs.length });
+      }
+      if (event.httpMethod !== "POST") return reply(headers, 405, { error: "method not allowed" });
+      let body; try { body = JSON.parse(event.body || "{}"); } catch (_) { return reply(headers, 400, { error: "invalid JSON body" }); }
+      if (!vapid) return reply(headers, 503, { error: "push_not_configured" });
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const cur = await storage.get("pushsubs");
+        let list = cur.list;
+        if (body.unsubscribe) {
+          list = list.filter((s) => !(s.user_id === me && s.endpoint === body.unsubscribe));
+        } else {
+          if (!webpush.validSubscription(body.subscription)) return reply(headers, 400, { error: "invalid_subscription" });
+          const s = body.subscription;
+          list = list.filter((x) => x.endpoint !== s.endpoint); // an endpoint belongs to exactly one user (the latest login)
+          const mine = list.filter((x) => x.user_id === me);
+          if (mine.length >= 5) { const drop = new Set(mine.slice(0, mine.length - 4).map((x) => x.endpoint)); list = list.filter((x) => !drop.has(x.endpoint)); }
+          list.push({ sub_id: "PS-" + require("crypto").randomBytes(6).toString("hex"), user_id: me, endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth }, created_at: new Date(now()).toISOString() });
+        }
+        if (await storage.put("pushsubs", list, cur.updatedAt)) return reply(headers, 200, { ok: true });
+      }
+      return reply(headers, 409, { error: "concurrent_change" });
+    } catch (_) {
+      return reply(headers, 500, { error: "internal server error" });
+    }
+  };
+}
+
+module.exports = { createDataHandler, createAuthHandler, createPushHandler, isAllowedKey };

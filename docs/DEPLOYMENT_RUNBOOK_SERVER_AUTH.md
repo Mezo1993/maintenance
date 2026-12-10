@@ -30,3 +30,15 @@ Redeploy the previous Netlify deploy (instant rollback in Netlify UI). Data is u
 Netlify project `maintenance-test-auth-2026`, branch `maintenance/server-auth-candidate-2026-12-09`, root `netlify.toml`
 publishes `deploy-test/` (candidate bundle + index.html) with functions from `server-auth-candidate/netlify/functions`.
 `deploy-test/app.js` is the built candidate bundle (sha256 prefix 70ab37080f669d77). Owner sets env vars in the Netlify UI.
+
+
+## Features added 2026-12-10 (candidate, test site only)
+- Role «أمين المستودع» (rank-1 in legacy parity; cannot write work orders/equipment). Parts-issue workflow: request -> engineer approval ->
+  storekeeper issue (stock decremented only by the issue record itself) -> return/close. Collections: `stockitems`, `stockledger` (append-only),
+  `stockissues`, `notifications` (server-generated), `pushsubs` (server-only). Nothing is ever deleted; no negative stock.
+- In-app notification bell (60 s polling) and installable PWA (`manifest.webmanifest`, `sw.js`; data requests are never cached).
+- Phone/PC push via Web Push, no dependencies (verified against the RFC 8291 test vector). Optional env: `VAPID_PUBLIC_KEY`,
+  `VAPID_PRIVATE_KEY` (Secret), `VAPID_SUBJECT`. Generate with `node server-auth-candidate/scripts/generate-vapid.js` on your own machine; use a different pair per site.
+  iPhone requires the app to be installed to the Home Screen first (iOS 16.4+).
+- WhatsApp: deferred (needs an official provider account).
+- No existing data is modified: new keys only; `app_storage` rows for existing collections are untouched.

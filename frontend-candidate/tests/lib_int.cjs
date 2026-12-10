@@ -1,7 +1,7 @@
 // أدوات اختبار: جلسة بحقن أعطال، كل شيء محلي وببيانات اصطناعية. لا تلمس ملفات المشروع.
 const http = require("http"), fs = require("fs"), path = require("path");
 const { chromium } = require("/opt/npm-tools/node_modules/playwright");
-const { makeData } = require("/home/claude/candidate/harness/mock.cjs");
+const { makeData } = require("./mock.cjs");
 const SITE = "/home/claude/cand_fix/site";
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8" };
 function serve(port = 8201) {
@@ -25,15 +25,15 @@ async function session(browser, opts = {}) {
     async put(k, l, prev) { if (prev && prev !== "v" + (ver[k] || 0)) return false; data[k] = JSON.parse(JSON.stringify(l)); ver[k] = (ver[k] || 0) + 1; return true; } };
   S.clock = { t: opts.now || Date.parse("2026-12-05T10:00:00Z") };
   const ENV = { MAINTENANCE_ENV: "test", SUPABASE_URL: "https://fjmjvehivjcodevqhihe.supabase.co", SUPABASE_SERVICE_KEY: "k".repeat(30), SESSION_SECRET: "t".repeat(40), ALLOWED_ORIGIN: "http://127.0.0.1:8201" };
-  S.dataH = H.createDataHandler({ env: ENV, storage: store, now: () => S.clock.t }); S.authH = H.createAuthHandler({ env: ENV, storage: store, now: () => S.clock.t });
+  S.dataH = H.createDataHandler({ env: ENV, storage: store, now: () => S.clock.t }); S.authH = H.createAuthHandler({ env: ENV, storage: store, now: () => S.clock.t }); S.pushH = H.createPushHandler({ env: ENV, storage: store, now: () => S.clock.t });
   await page.route("**/*", async (route) => {
     const u = new URL(route.request().url());
     if (u.hostname !== "127.0.0.1") { external.push(u.href); return route.abort(); }
-    if (u.pathname === "/.netlify/functions/data" || u.pathname === "/.netlify/functions/auth") {
+    if (u.pathname === "/.netlify/functions/data" || u.pathname === "/.netlify/functions/auth" || u.pathname === "/.netlify/functions/push") {
       const req = route.request(), m = req.method(), isAuth = u.pathname.endsWith("/auth");
       const body = req.postData() || undefined;
       const event = { httpMethod: m, headers: req.headers(), queryStringParameters: Object.fromEntries(u.searchParams), body };
-      const r = await (isAuth ? S.authH : S.dataH)(event);
+      const r = await (isAuth ? S.authH : u.pathname.endsWith("/push") ? S.pushH : S.dataH)(event);
       const key = m === "GET" ? u.searchParams.get("key") : (body ? (JSON.parse(body).key || "") : "");
       (S.log || (S.log = [])).push({ path: isAuth ? "auth" : "data", m, key, status: r.statusCode, n: (() => { try { const j = JSON.parse(r.body); return Array.isArray(j.value) ? j.value.length : undefined; } catch { return undefined; } })(), hasAuth: !!event.headers.authorization });
       return route.fulfill({ status: r.statusCode, headers: { "content-type": "application/json" }, body: r.body });

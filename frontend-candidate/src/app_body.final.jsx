@@ -1452,6 +1452,59 @@ function stockBalances(ledger, issues){
 }
 function fmtDT(s){ try{ return new Date(s).toLocaleString("ar-SA-u-nu-latn", { dateStyle:"short", timeStyle:"short" }); }catch{ return String(s || ""); } }
 
+const PUSH_FN = "/.netlify/functions/push";
+function b64uToBytes(b){ const pad = "=".repeat((4 - b.length % 4) % 4); const raw = atob((b + pad).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(raw, c => c.charCodeAt(0)); }
+function PushToggle(){
+  const [st,setSt] = useState("loading");
+  const [err,setErr] = useState("");
+  const supported = typeof navigator !== "undefined" && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent || "");
+  const standalone = (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone;
+  const refresh = async () => {
+    if(!supported){ setSt(isIOS && !standalone ? "needs-install" : "unsupported"); return; }
+    try{
+      const r = await fetch(PUSH_FN, { cache:"no-store", headers: authHeaders() });
+      const j = r.ok ? await r.json() : null;
+      if(!j || !j.enabled){ setSt("disabled"); return; }
+      if(Notification.permission === "denied"){ setSt("denied"); return; }
+      const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+      setSt(sub && j.subscribed ? "on" : "off");
+    }catch{ setSt("unsupported"); }
+  };
+  useEffect(() => { refresh(); }, []);
+  const enable = async () => {
+    setErr("");
+    try{
+      const perm = await Notification.requestPermission();
+      if(perm !== "granted"){ setSt(perm === "denied" ? "denied" : "off"); return; }
+      const j = await (await fetch(PUSH_FN, { cache:"no-store", headers: authHeaders() })).json();
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if(!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey: b64uToBytes(j.publicKey) });
+      const r = await fetch(PUSH_FN, { method:"POST", headers: authHeaders({ "Content-Type":"application/json" }), body: JSON.stringify({ subscription: sub.toJSON() }) });
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      setSt("on");
+    }catch(e){ setErr(e && e.message ? e.message : String(e)); }
+  };
+  const disable = async () => {
+    try{
+      const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+      if(sub){ await fetch(PUSH_FN, { method:"POST", headers: authHeaders({ "Content-Type":"application/json" }), body: JSON.stringify({ unsubscribe: sub.endpoint }) }); await sub.unsubscribe(); }
+      setSt("off");
+    }catch(e){ setErr(e && e.message ? e.message : String(e)); }
+  };
+  const label = { loading:"…", disabled:"إشعارات الجوال غير مفعّلة على الخادم بعد", unsupported:"هذا المتصفح لا يدعم إشعارات الجوال",
+    "needs-install":"في الآيفون: ثبّت النظام أولًا (مشاركة ← إضافة إلى الشاشة الرئيسية) ثم افتحه من الأيقونة لتفعيل الإشعارات", denied:"الإشعارات محجوبة من إعدادات المتصفح لهذا الموقع", on:"إشعارات الجوال مفعّلة على هذا الجهاز", off:"إشعارات الجوال متوقفة على هذا الجهاز" }[st];
+  return (
+    <div style={{ fontSize:12, padding:"4px 0 8px", color:"var(--muted)" }}>
+      <div>{label}</div>
+      {st === "off" && <button type="button" className="btn-secondary" style={{ marginTop:4 }} onClick={enable}>تفعيل الإشعارات على هذا الجهاز</button>}
+      {st === "on" && <button type="button" className="icon-btn" style={{ marginTop:4 }} onClick={disable}>إيقاف على هذا الجهاز</button>}
+      {err && <div style={{ color:"var(--err)" }}>{err}</div>}
+    </div>
+  );
+}
+
 function NotificationBell({ notes, onOpen, onReadAll, me }){
   const [open,setOpen] = useState(false);
   const unread = notes.filter(n => !(n.read_by || []).includes(me));
@@ -1466,6 +1519,7 @@ function NotificationBell({ notes, onOpen, onReadAll, me }){
             <b>التنبيهات</b>
             {unread.length > 0 && <button type="button" className="icon-btn" onClick={onReadAll}>تعليم الكل كمقروء</button>}
           </div>
+          <PushToggle />
           {notes.length === 0 && <div style={{ color:"var(--muted)" }}>لا توجد تنبيهات</div>}
           {notes.slice(0, 30).map(n => {
             const isNew = !(n.read_by || []).includes(me);

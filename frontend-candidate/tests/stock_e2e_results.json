@@ -5,11 +5,6 @@
     "detail": ""
   },
   {
-    "test": "T1b technician sees no edit actions on equipment",
-    "pass": true,
-    "detail": ""
-  },
-  {
     "test": "T1c request saved on server",
     "pass": true,
     "detail": "{\"issue_id\":\"ISS-IVJLX8A\",\"wo_id\":\"WO-T000001\",\"equipment_id\":\"eq-001\",\"site_id\":\"s1\",\"status\":\"requested\",\"lines\":[{\"item_id\":\"ITM-1\",\"qty\""
