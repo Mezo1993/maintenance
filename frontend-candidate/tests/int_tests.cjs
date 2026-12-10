@@ -100,11 +100,11 @@ const fillAfter = (page, startLabel, over = {}) => page.evaluate(([start, over])
   // I13: invoice with image through the real server (image key rules)
   S = await L.session(b); await L.login(S, "mgr"); await wait(S.page, 1500); p = S.page; await L.tab(p, "قطع الغيار"); await L.click(p, "button", "إضافة"); await wait(p, 400);
   await fillAfter(p, "رقم الفاتورة", { "رقم الفاتورة": "INV-INT-1", "المورّد": "مورد اختباري", "اسم القطعة": "قطعة اختبارية", "المعدة (إجباري": "eq-001" });
-  await (await p.$$("input[type=file]"))[0].setInputFiles(PNG); await wait(p, 600);
+  const fileInputs = (await p.$$("input[type=file]")).length; await wait(p, 300);
   await L.click(p, "button", "حفظ"); await wait(p, 1800);
   const inv = S.data.invoices.find((i) => i.invoice_no === "INV-INT-1");
   const formErr = await p.$$eval(".error", (x) => x.map((e) => e.innerText).join("|"));
-  rec("I13", "فاتورة بصورة عبر الخادم الحقيقي: الفاتورة والصورة والقطع محفوظة", !!inv && !!inv.image_key && Array.isArray(S.data[inv.image_key]) && S.data.spareparts.some((x) => x.invoice_id === inv.invoice_id), { invoice: !!inv, image_key_ok: !!(inv && S.data[inv.image_key]), parts: S.data.spareparts.filter((x) => inv && x.invoice_id === inv.invoice_id).length, form_error: formErr, last_requests: S.log.slice(-5).map((x) => x.m + " " + x.key + " " + x.status) });
+  rec("I13", "فاتورة بلا صور: لا يوجد حقل رفع صورة، والفاتورة والقطع محفوظة، ولا صور مكتوبة على الخادم", !!inv && fileInputs === 0 && !inv.image_key && S.data.spareparts.some((x) => x.invoice_id === inv.invoice_id) && !Object.keys(S.data).some((k) => k.startsWith("invimg-")), { invoice: !!inv, file_inputs: fileInputs, form_error: formErr });
   await S.ctx.close();
 
   // I14: reload ends the session (unchanged behaviour); data not exposed afterwards

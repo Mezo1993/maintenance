@@ -156,15 +156,15 @@ test("equipment may leave a site only through a recorded transfer", async () => 
   assert.equal(s.db.get("equipment").list.find((e) => e.equipment_id === "e1").site_id, "s2");
 });
 
-test("image keys: strict key pattern and payload", async () => {
-  const { s, h } = mk();
-  const good = { key: "invimg-INV-ABC1234", value: ["data:image/jpeg;base64,AAAA"] };
-  assert.equal((await call(h, "POST", "u_eng", { body: good })).statusCode, 200);
-  assert.equal((await call(h, "POST", "u_tec", { body: good })).statusCode, 403);
-  assert.equal((await call(h, "POST", "u_eng", { body: { key: "invimg-../x", value: good.value } })).statusCode, 400);
-  assert.equal((await call(h, "POST", "u_eng", { body: { key: good.key, value: ["javascript:alert(1)"] } })).statusCode, 400);
-  assert.deepEqual(j(await call(h, "GET", "u_eng", { key: good.key })).value, good.value);
-  assert.ok(s.db.has(good.key));
+test("images: existing ones stay readable, new uploads are disabled for everyone", async () => {
+  const s = fakeStorage({ ...seed(), "invimg-INV-ABC1234": ["data:image/jpeg;base64,AAAA"] });
+  const h = createDataHandler({ env: ENV, storage: s });
+  const good = { key: "invimg-INV-ABC1234", value: ["data:image/jpeg;base64,BBBB"] };
+  for (const who of ["u_admin", "u_mgr", "u_eng", "u_off", "u_tec"]) assert.equal((await call(h, "POST", who, { body: good })).statusCode, 403, who);
+  assert.equal((await call(h, "POST", "u_mgr", { body: { key: "invimg-INV-ZZZ9999", value: good.value } })).statusCode, 403);
+  assert.equal((await call(h, "POST", "u_mgr", { body: { key: "invimg-../x", value: good.value } })).statusCode, 400, "bad key still rejected");
+  assert.deepEqual(j(await call(h, "GET", "u_eng", { key: good.key })).value, ["data:image/jpeg;base64,AAAA"], "old image still readable and unchanged");
+  assert.ok(!s.db.has("invimg-INV-ZZZ9999"));
 });
 
 test("concurrent change: retried against fresh data, then 409 if it persists", async () => {

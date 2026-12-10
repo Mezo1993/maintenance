@@ -893,23 +893,6 @@ function EditModal({ title, fields, values, onChange, onSave, onClose, error }){
               </div>
             )}
 
-            {f.type === "file" && (
-              <div>
-                {values[f.key] && <img src={values[f.key]} className="thumb" style={{ marginBottom:6, width:80, height:80 }} />}
-                <input type="file" accept="image/*" onChange={async e=>{
-                  const file = e.target.files[0];
-                  if(!file) return;
-                  try{
-                    const dataUrl = await compressImage(file);
-                    onChange(f.key, dataUrl);
-                  }catch{
-                    e.target.value = "";
-                    alert("تعذر قراءة هذا الملف كصورة. اختر صورة صالحة (JPG أو PNG).");
-                  }
-                }} />
-              </div>
-            )}
-
             {(!f.type || f.type === "text" || f.type === "number" || f.type === "date" || f.type === "password") && (
               <input type={f.type || "text"} autoComplete={f.type === "password" ? "new-password" : undefined} placeholder={f.placeholder || ""} value={values[f.key] || ""} onChange={e=>onChange(f.key, e.target.value)} />
             )}
@@ -1052,20 +1035,6 @@ function InvoiceModal({ onClose, onSave, equipmentOptionPairs, eqText, partNames
         </div>
         <div className="field"><label>معدة افتراضية للفاتورة (اختياري — تُطبَّق على كل القطع ويمكن تغييرها لكل قطعة)</label>
           <SearchSelect value={inv.equipment_id} options={equipmentOptionPairs} fallbackLabel={eqText} onChange={setDefaultEq} /></div>
-        <div className="field"><label>صورة الفاتورة (مرة واحدة للفاتورة كلها)</label>
-          {inv.image && <img src={inv.image} className="thumb" style={{ marginBottom:6, width:80, height:80 }} />}
-          <input type="file" accept="image/*" onChange={async e=>{
-            const file = e.target.files[0]; if(!file) return;
-            try{
-              const dataUrl = await compressImage(file, 900, 0.5);
-              setInv({ ...inv, image:dataUrl });
-            }catch{
-              e.target.value = "";
-              alert("تعذر قراءة هذا الملف كصورة. اختر صورة صالحة (JPG أو PNG).");
-            }
-          }} />
-        </div>
-
         <datalist id="inv-parts">{partNames.map(n => <option key={n} value={n} />)}</datalist>
         <datalist id="inv-brands">{brands.map(n => <option key={n} value={n} />)}</datalist>
         <datalist id="inv-countries">{countries.map(n => <option key={n} value={n} />)}</datalist>
@@ -2244,7 +2213,7 @@ function App(){
     }
   };
 
-  const migrationCard = (isManager && (hasLegacyImages || migStatus)) ? (
+  const migrationCard = false ? (
     <div className="card" style={{ borderColor: sizes.inv > 4500000 ? "var(--err)" : "var(--accent)" }}>
       <h3 style={{ marginTop:0 }}>🗂️ نقل صور الفواتير (مهم)</h3>
       <p style={{ fontSize:13, margin:"4px 0 8px" }}>

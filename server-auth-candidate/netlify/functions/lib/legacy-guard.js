@@ -86,13 +86,9 @@ async function mergeWrite({ actor, collection, serverList, clientList, ctx }) {
   const rank = rankOf(actor);
   const server = Array.isArray(serverList) ? serverList : [];
 
-  if (isImageKey(collection)) {
-    if (rank < 1 || actor.role === "أمين المستودع") return fail(403, "forbidden");
-    if (!Array.isArray(clientList) || clientList.length !== 1 || typeof clientList[0] !== "string" || !/^data:image\//.test(clientList[0])) {
-      return fail(400, "invalid image payload");
-    }
-    return { ok: true, merged: clientList };
-  }
+  // Owner decision 2026-12-10: no new images in the system (invoice number and details are the record; paper copies are kept by the storekeeper).
+  // Existing images stay readable and are included in backups; nothing can be uploaded or overwritten any more.
+  if (isImageKey(collection)) return fail(403, "images_disabled");
 
   if (collection === "activitylog") {
     if (!Array.isArray(clientList)) return fail(400, "value must be an array");

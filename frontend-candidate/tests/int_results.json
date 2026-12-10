@@ -125,20 +125,12 @@
  },
  {
   "id": "I13",
-  "name": "فاتورة بصورة عبر الخادم الحقيقي: الفاتورة والصورة والقطع محفوظة",
+  "name": "فاتورة بلا صور: لا يوجد حقل رفع صورة، والفاتورة والقطع محفوظة، ولا صور مكتوبة على الخادم",
   "result": "PASS",
   "evidence": {
    "invoice": true,
-   "image_key_ok": true,
-   "parts": 1,
-   "form_error": "",
-   "last_requests": [
-    "GET spareparts 200",
-    "POST spareparts 200",
-    "GET spareparts 200",
-    "POST activitylog 200",
-    "GET activitylog 200"
-   ]
+   "file_inputs": 0,
+   "form_error": ""
   }
  },
  {
