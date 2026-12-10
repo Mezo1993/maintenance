@@ -36,7 +36,7 @@ publishes `deploy-test/` (candidate bundle + index.html) with functions from `se
 - Role «أمين المستودع» (rank-1 in legacy parity; cannot write work orders/equipment). Parts-issue workflow: request -> engineer approval ->
   storekeeper issue (stock decremented only by the issue record itself) -> return/close. Collections: `stockitems`, `stockledger` (append-only),
   `stockissues`, `notifications` (server-generated), `pushsubs` (server-only). Nothing is ever deleted; no negative stock.
-- In-app notification bell (60 s polling) and installable PWA (`manifest.webmanifest`, `sw.js`; data requests are never cached).
+- In-app notification bell (120 s polling, only while the page is visible) and installable PWA (`manifest.webmanifest`, `sw.js`; data requests are never cached).
 - Phone/PC push via Web Push, no dependencies (verified against the RFC 8291 test vector). Optional env: `VAPID_PUBLIC_KEY`,
   `VAPID_PRIVATE_KEY` (Secret), `VAPID_SUBJECT`. Generate with `node server-auth-candidate/scripts/generate-vapid.js` on your own machine; use a different pair per site.
   iPhone requires the app to be installed to the Home Screen first (iOS 16.4+).

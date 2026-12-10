@@ -1838,8 +1838,8 @@ function App(){
 
   useEffect(() => {
     if(!currentUser) return;
-    const tick = async () => { try{ const n = await fetchServerList("notifications"); setNotifications(n); }catch{} };
-    const id = setInterval(tick, 60000);
+    const tick = async () => { if(document.visibilityState !== "visible") return; try{ const n = await fetchServerList("notifications"); setNotifications(n); }catch{} };
+    const id = setInterval(tick, 120000);
     const vis = () => { if(document.visibilityState === "visible") tick(); };
     document.addEventListener("visibilitychange", vis);
     return () => { clearInterval(id); document.removeEventListener("visibilitychange", vis); };
