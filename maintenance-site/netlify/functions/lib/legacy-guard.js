@@ -5,6 +5,7 @@
 // Clients send the list THEY can see; the server merges it into the full list and never trusts scope claims.
 const { RANK } = require("./legacy-principal");
 const { hashPassword } = require("./password");
+const fin = require("./financial-policy");
 
 const ID_FIELD = {
   users: "user_id", equipment: "equipment_id", workorders: "wo_id", pmplans: "pm_id",
@@ -53,7 +54,7 @@ function sanitizeUser(u) { const { password, password_hash, passwordHash, ...res
 // ---------- READ ----------
 function filterRead(actor, collection, list, ctx) {
   const rank = rankOf(actor);
-  if (isImageKey(collection)) return { ok: true, list };
+  if (isImageKey(collection)) return fin.canReadImageKey(actor, collection) ? { ok: true, list } : { ok: false, status: 403, error: "forbidden" };
   if (collection === "users") {
     if (rank < 3) return { ok: false, status: 403, error: "forbidden" };
     const visible = actor.role === ADMIN_ROLE ? list : list.filter((u) => !isAdminUser(u));
@@ -61,7 +62,7 @@ function filterRead(actor, collection, list, ctx) {
   }
   if (collection === "sites") return { ok: true, list };
   if (collection === "activitylog") return { ok: true, list: rank >= 3 ? list : [] };
-  if (SCOPED.has(collection)) return { ok: true, list: rank >= 3 ? list : list.filter((r) => inScope(actor, collection, r, ctx)) };
+  if (SCOPED.has(collection)) return { ok: true, list: fin.redactList(actor, collection, rank >= 3 ? list : list.filter((r) => inScope(actor, collection, r, ctx))) };
   return { ok: false, status: 400, error: "unsupported key" };
 }
 
@@ -82,7 +83,27 @@ function validateShape(collection, clientList) {
   return "";
 }
 
-async function mergeWrite({ actor, collection, serverList, clientList, ctx }) {
+// Closing identity is written by the SERVER only. Whatever the client sends in these fields is ignored.
+const CLOSE_FIELDS = ["closed_at", "closed_by", "closed_by_name", "close_note", "closed_with_open_issues"];
+const WO_CLOSED = "مكتمل";
+
+// Applies server-owned closing fields to a work order that came from the client.
+// - transition to closed (or created as closed): stamp closed_at / closed_by / closed_by_name with server values
+// - already closed on the server: keep the server's closing fields untouched (client cannot forge or erase them)
+// - not closed: closing fields are removed (reopen)
+function stampWorkOrder(rec, old, { actor, actorName, now }) {
+  const out = { ...rec };
+  for (const f of CLOSE_FIELDS) delete out[f];
+  const wasClosed = !!old && old.status === WO_CLOSED;
+  if (rec.status !== WO_CLOSED) return { rec: out, event: wasClosed ? "إعادة فتح أمر عمل" : "" };
+  if (wasClosed) { for (const f of CLOSE_FIELDS) if (old[f] !== undefined) out[f] = old[f]; return { rec: out, event: "" }; }
+  out.closed_at = new Date(now).toISOString();
+  out.closed_by = actor.userId;
+  out.closed_by_name = String(actorName || actor.userId).slice(0, 80);
+  return { rec: out, event: "إغلاق أمر عمل" };
+}
+
+async function mergeWrite({ actor, collection, serverList, clientList, ctx, now = Date.now(), actorName = "" }) {
   const rank = rankOf(actor);
   const server = Array.isArray(serverList) ? serverList : [];
 
@@ -106,6 +127,9 @@ async function mergeWrite({ actor, collection, serverList, clientList, ctx }) {
   const shape = validateShape(collection, clientList);
   if (shape) return fail(400, shape);
   const idf = ID_FIELD[collection];
+  // a redacted actor never overwrites hidden financial fields: stored values are re-attached, client values ignored
+  const srvById0 = new Map(server.map((r) => [r[idf], r]));
+  clientList = clientList.map((r) => fin.protectWrite(actor, collection, srvById0.get(r[idf]), r));
   const clientById = new Map(clientList.map((r) => [r[idf], r]));
 
   if (collection === "sites") {
@@ -144,7 +168,17 @@ async function mergeWrite({ actor, collection, serverList, clientList, ctx }) {
     else if (clientById.has(r[idf])) merged.push(clientById.get(r[idf]));
   }
   for (const r of clientList) if (!serverById.has(r[idf])) merged.push(r);
-  return { ok: true, merged };
+  if (collection !== "workorders") return { ok: true, merged };
+
+  // work orders: the server owns the closing fields and reports close / reopen events for the activity log
+  const events = [];
+  const stamped = merged.map((r) => {
+    if (clientById.get(r[idf]) !== r) return r; // records the client could not see or did not send stay exactly as stored
+    const { rec, event } = stampWorkOrder(r, serverById.get(r[idf]), { actor, actorName, now });
+    if (event) events.push({ action: event, record: r[idf] });
+    return rec;
+  });
+  return { ok: true, merged: stamped, events };
 }
 
 async function mergeUsers({ actor, rank, server, clientList, clientById, idf }) {

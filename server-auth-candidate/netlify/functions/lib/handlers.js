@@ -9,8 +9,11 @@ const webpush = require("./webpush");
 const comp = require("./comp-guard");
 const { ownerStats } = require("./owner-stats");
 const { resolveConfig } = require("./config");
+const policy = require("./role-policy");
+const fin = require("./financial-policy");
+const crypto = require("crypto");
 
-const CORE_KEYS = new Set(["users", "equipment", "workorders", "pmplans", "purchaserequests", "transfers", "sites", "spareparts", "activitylog", "invoices", "accessories", "readings", "stockitems", "stockledger", "stockissues", "notifications", "components", "equipmentindex", "ownerstats"]);
+const CORE_KEYS = new Set(["users", "equipment", "workorders", "pmplans", "purchaserequests", "transfers", "sites", "spareparts", "activitylog", "invoices", "accessories", "readings", "stockitems", "stockledger", "stockissues", "stockmeta", "notifications", "components", "equipmentindex", "ownerstats"]);
 const isAllowedKey = (k) => typeof k === "string" && (CORE_KEYS.has(k) || guard.isImageKey(k));
 const MAX_BYTES = 5400000;
 
@@ -65,25 +68,124 @@ async function pushNotifications({ env, storage, notes, pushRequest }) {
   }
 }
 
-async function handleStockWrite({ headers, actor, key, value, storage, now, env, pushRequest }) {
+// the acting user's display data, read from the users record (the token only carries the id)
+async function actorInfo(storage, actor) {
+  const me = ((await storage.get("users")).list || []).find((u) => u && u.user_id === actor.userId) || {};
+  return { username: String(me.username || actor.userId).slice(0, 100), name: String(me.full_name || me.username || actor.userId).slice(0, 80) };
+}
+
+// server-authored activity log entries (best effort: the record itself already carries who/when)
+async function appendActivity(storage, info, now, items) {
+  if (!items.length) return;
+  const at = new Date(now).toISOString();
+  const fresh = items.map((e) => ({ id: "log-" + crypto.randomBytes(6).toString("hex"), at, by: info.username, by_name: info.name, section: e.section || "workorders", action: String(e.action).slice(0, 200), record: String(e.record).slice(0, 200) }));
   for (let attempt = 0; attempt < 3; attempt++) {
-    const cur = await storage.get(key);
-    const [items, ledger, workorders, equipment, users0] = await Promise.all(["stockitems", "stockledger", "workorders", "equipment", "users"].map(async (k) => (await storage.get(k)).list));
+    const cur = await storage.get("activitylog");
+    if (await storage.put("activitylog", [...fresh, ...cur.list].slice(0, 500), cur.updatedAt)) return;
+  }
+}
+
+// Dedicated close action. Only the closing fields change; the work order is never rewritten from client data.
+async function handleCloseWorkOrder({ headers, actor, parsed, storage, now, ctxFor }) {
+  if (!policy.can(actor.role, "workorder.close")) return reply(headers, 403, { error: "forbidden" });
+  const woId = typeof parsed.wo_id === "string" ? parsed.wo_id : "";
+  if (!woId || woId.length > 80) return reply(headers, 400, { error: "wo_id_required" });
+  const note = typeof parsed.note === "string" ? parsed.note.slice(0, 300) : "";
+  const info = await actorInfo(storage, actor);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const cur = await storage.get("workorders");
+    const wo = cur.list.find((w) => w && w.wo_id === woId);
+    // a missing order and an order outside the actor's scope look the same (no existence leak)
+    if (!wo || !guard.inScope(actor, "workorders", wo, await ctxFor())) return reply(headers, 404, { error: "work_order_not_found" });
+    if (wo.status === "مكتمل") return reply(headers, 409, { error: "already_closed" });
+    const open = ((await storage.get("stockissues")).list || []).filter((i) => i && i.wo_id === woId && (i.status === "requested" || i.status === "approved"));
+    if (open.length && parsed.acknowledge_open_issues !== true) {
+      return reply(headers, 409, { error: "open_issue_requests", open_issues: open.map((i) => ({ issue_id: i.issue_id, status: i.status })) });
+    }
+    const closedAt = new Date(now()).toISOString();
+    const next = { ...wo, status: "مكتمل", closed_at: closedAt, closed_by: actor.userId, closed_by_name: info.name };
+    if (note) next.close_note = note; else delete next.close_note;
+    if (open.length) next.closed_with_open_issues = open.map((i) => i.issue_id); else delete next.closed_with_open_issues;
+    if (await storage.put("workorders", cur.list.map((w) => (w === wo ? next : w)), cur.updatedAt)) {
+      try { await appendActivity(storage, info, now(), [{ action: open.length ? "إغلاق أمر عمل (مع طلب صرف غير منفذ)" : "إغلاق أمر عمل", record: woId }]); } catch (_) { /* ignore */ }
+      return reply(headers, 200, { ok: true, closed_at: closedAt, closed_by: actor.userId, closed_by_name: info.name });
+    }
+  }
+  return reply(headers, 409, { error: "concurrent_change" });
+}
+
+// Durable "this item operation was applied" markers. Kept in stockmeta (a key the OLD server never rewrites) so a lost-reply resend is still
+// recognised after the old server rebuilt the item record without its `ops`. Best effort: the primary record of the operation is the item itself.
+async function writeItemOpMarkers(storage, marks) {
+  if (!marks.length) return;
+  try {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const cur = await storage.get("stockmeta");
+      const list = cur.list.map((m) => ({ ...m })); let changed = false;
+      for (const mk of marks) {
+        let m = list.find((x) => x.item_id === mk.item_id);
+        if (!m) { m = { item_id: mk.item_id, site_id: mk.site_id, rev: 0, archived: false, deleted: false, brand: "", origin_country: "", description: "", alt_part_nos: [], edits: [] }; list.push(m); }
+        const ops = Array.isArray(m.item_ops) ? m.item_ops : [];
+        if (!ops.includes(mk.op)) { m.item_ops = [...ops, mk.op].slice(-30); changed = true; }
+      }
+      if (!changed || (await storage.put("stockmeta", list, cur.updatedAt))) return;
+    }
+  } catch (_) { /* best effort */ }
+}
+
+async function handleStockWrite({ headers, actor, key, value, partial, storage, now, env, pushRequest }) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const cur = await storage.get(key); // the written key is pinned by compare-and-set; the others are read AFTER it
+    const [items, ledger, workorders, equipment, users0, issues0, meta] = await Promise.all(["stockitems", "stockledger", "workorders", "equipment", "users", "stockissues", "stockmeta"].map(async (k) => (await storage.get(k)).list));
     const equipmentSite = new Map(equipment.map((e) => [e.equipment_id, e.site_id]));
-    const result = stock.mergeWrite({ actor, key, serverList: cur.list, clientList: value, ctx: { items, ledger, workorders, equipmentSite, users: users0 }, now: now() });
+    const result = stock.mergeWrite({ actor, key, serverList: cur.list, clientList: value, ctx: { items, ledger, workorders, equipmentSite, users: users0, issues: issues0, meta }, now: now(), partial });
     if (!result.ok) return reply(headers, result.status, { error: result.error });
+    const extra = {};
+    if (result.converted && result.converted.length) extra.converted_to_archive = result.converted;
+    if (result.dups) extra.duplicate = true;
+    // nothing new to write (every operation was already applied): a retry after a lost reply ends here with no second effect
+    // canonical comparison: JSONB does not keep key order, so a plain JSON.stringify of equal data can differ
+    if (stock.stable(result.merged) === stock.stable(cur.list)) {
+      // a resend of an item edit that is already stored: make sure its durable marker exists too (heals a marker write that failed the first time)
+      if (key === "stockitems" && result.dups && Array.isArray(value)) {
+        const byId = new Map(cur.list.map((r) => [r && r.item_id, r]));
+        await writeItemOpMarkers(storage, value.filter((r) => r && typeof r.op_id === "string" && byId.has(r.item_id) && (byId.get(r.item_id).ops || []).includes(r.op_id)).map((r) => ({ item_id: r.item_id, site_id: String(byId.get(r.item_id).site_id), op: r.op_id })));
+      }
+      return reply(headers, 200, { ok: true, ...extra });
+    }
     if (!(await storage.put(key, result.merged, cur.updatedAt))) continue;
+    if (key === "stockitems") await writeItemOpMarkers(storage, stock.itemOpMarkers(cur.list, result.merged));
+    // an item archived between validation and commit must not keep a brand-new request (the two keys cannot be changed in one step)
+    let toNotify = result.merged;
+    if (key === "stockissues") {
+      const oldIds = new Set(cur.list.map((r) => r && r.issue_id));
+      const fresh0 = result.merged.filter((r) => r && !oldIds.has(r.issue_id) && r.status === "requested" && r.kind !== "writeoff" && r.kind !== "reversal");
+      if (fresh0.length) {
+        const meta1 = (await storage.get("stockmeta")).list, byItem = new Map(items.map((i) => [i.item_id, i]));
+        const bad = fresh0.filter((r) => r.lines.some((l) => !stock.isActiveItem(byItem.get(l.item_id), meta1)));
+        if (bad.length) {
+          const badIds = new Set(bad.map((r) => r.issue_id));
+          toNotify = result.merged.filter((r) => !badIds.has(r.issue_id));
+          for (let a2 = 0; a2 < 3; a2++) {
+            const c2 = await storage.get("stockissues"); const iso = new Date(now()).toISOString();
+            const next = c2.list.map((r) => (r && badIds.has(r.issue_id) && r.status === "requested" ? { ...r, status: "cancelled", cancelled_by: "system", cancelled_at: iso, cancel_reason: "item_archived", updated_at: iso } : r));
+            if (JSON.stringify(next) === JSON.stringify(c2.list) || (await storage.put("stockissues", next, c2.updatedAt))) break;
+          }
+          return reply(headers, 409, { error: "item_archived", cancelled: true, issue_ids: [...badIds] });
+        }
+      }
+    }
     if (key === "stockissues" || key === "stockledger") {
       try { // best effort: a notification failure must never fail or roll back the stock operation
         const users = users0;
-        const issues = key === "stockissues" ? result.merged : (await storage.get("stockissues")).list;
+        const issues = key === "stockissues" ? result.merged : issues0;
         const led = key === "stockledger" ? result.merged : ledger;
-        const fresh = [...(key === "stockissues" ? stock.deriveNotifications(cur.list, result.merged, users, items, now()) : []), ...stock.lowStockNotifications(issues, led, items, users, now())];
+        const fresh = [...(key === "stockissues" ? stock.deriveNotifications(cur.list, toNotify, users, items, now()) : []), ...stock.lowStockNotifications(issues, led, items, users, now())];
         await appendNotifications(storage, fresh);
         await pushNotifications({ env, storage, notes: fresh, pushRequest });
       } catch (_) { /* ignore */ }
     }
-    return reply(headers, 200, { ok: true });
+    return reply(headers, 200, { ok: true, ...extra });
   }
   return reply(headers, 409, { error: "concurrent_change" });
 }
@@ -112,8 +214,8 @@ function createDataHandler({ env, storage, now = () => Date.now(), pushRequest }
         const key = event.queryStringParameters && event.queryStringParameters.key;
         if (!isAllowedKey(key)) return reply(headers, 400, { error: "unsupported key" });
         const { list } = await storage.get(key);
-        if (stock.isStockKey(key)) return reply(headers, 200, { key, value: stock.filterRead(actor, key, list) });
-        if (key === comp.COMP_KEY) return reply(headers, 200, { key, value: comp.filterRead(actor, list, { users: (await storage.get("users")).list }) });
+        if (stock.isStockKey(key)) return reply(headers, 200, { key, value: fin.redactList(actor, key, stock.filterRead(actor, key, list)) });
+        if (key === comp.COMP_KEY) return reply(headers, 200, { key, value: fin.redactList(actor, key, comp.filterRead(actor, list, { users: (await storage.get("users")).list })) });
         if (key === "ownerstats") {
           if (actor.role !== "مدير النظام") return reply(headers, 403, { error: "forbidden" });
           return reply(headers, 200, { key, value: [await ownerStats(storage, now())] });
@@ -131,7 +233,9 @@ function createDataHandler({ env, storage, now = () => Date.now(), pushRequest }
       if (event.httpMethod === "POST") {
         let parsed;
         try { parsed = JSON.parse(event.body || "{}"); } catch (_) { return reply(headers, 400, { error: "invalid JSON body" }); }
+        if (parsed && parsed.op === "close_workorder") return handleCloseWorkOrder({ headers, actor, parsed, storage, now, ctxFor });
         const { key, value } = parsed || {};
+        const partial = !!(parsed && parsed.partial === true && stock.isStockKey(key));
         if (!isAllowedKey(key)) return reply(headers, 400, { error: "unsupported key" });
         if (JSON.stringify(value === undefined ? null : value).length > MAX_BYTES) return reply(headers, 413, { error: "payload too large" });
         if (key === "equipmentindex" || key === "ownerstats") return reply(headers, 405, { error: "read_only" });
@@ -145,12 +249,16 @@ function createDataHandler({ env, storage, now = () => Date.now(), pushRequest }
           }
           return reply(headers, 409, { error: "concurrent_change" });
         }
-        if (stock.isStockKey(key)) return handleStockWrite({ headers, actor, key, value, storage, now, env, pushRequest });
+        if (stock.isStockKey(key)) return handleStockWrite({ headers, actor, key, value, partial, storage, now, env, pushRequest });
+        const info = key === "workorders" ? await actorInfo(storage, actor) : null;
         for (let attempt = 0; attempt < 3; attempt++) {
           const cur = await storage.get(key);
-          const result = await guard.mergeWrite({ actor, collection: key, serverList: cur.list, clientList: value, ctx: guard.SCOPED.has(key) ? await ctxFor() : null });
+          const result = await guard.mergeWrite({ actor, collection: key, serverList: cur.list, clientList: value, ctx: guard.SCOPED.has(key) ? await ctxFor() : null, now: now(), actorName: info ? info.name : "" });
           if (!result.ok) return reply(headers, result.status, { error: result.error });
-          if (await storage.put(key, result.merged, cur.updatedAt)) return reply(headers, 200, { ok: true });
+          if (await storage.put(key, result.merged, cur.updatedAt)) {
+            if (info && result.events && result.events.length) { try { await appendActivity(storage, info, now(), result.events.map((e) => ({ ...e, section: "workorders" }))); } catch (_) { /* ignore */ } }
+            return reply(headers, 200, { ok: true });
+          }
         }
         return reply(headers, 409, { error: "concurrent_change" });
       }
@@ -201,7 +309,7 @@ function createAuthHandler({ env, storage, now = () => Date.now(), limiter = new
       return reply(headers, 200, {
         token,
         expires_in: 8 * 3600,
-        user: { user_id: u.user_id, username: u.username, full_name: u.full_name, role_name: u.role_name, site_id: u.site_id, workshop: u.workshop || "" },
+        user: { user_id: u.user_id, username: u.username, full_name: u.full_name, role_name: u.role_name, site_id: u.site_id, workshop: u.workshop || "", caps: policy.capsFor(LEGACY_TO_APPROVED[u.role_name]) },
       });
     } catch (_) {
       return reply(headers, 500, { error: "internal server error" });

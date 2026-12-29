@@ -1,0 +1,67 @@
+[
+  {
+    "test": "F1 tec: no money value in any tab, catalog page or full export",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F1b tec: non-financial data still shown",
+    "pass": true,
+    "detail": "📊 لوحة التحكم|📦 المعدات|📋 أوامر العمل|🗓️ الصيانة الوقائية|📡 الصيانة التنبؤية|🔍 طلبات الشراء|🔩 قطع الغيار|📦 المستودع وصرف القطع|🔧 المحركات والجيربوكسات|📚 كتالوج القطع|🎛️ الملحقات|🔁 النقل|📈 التقارير"
+  },
+  {
+    "test": "F1c tec: no price/vat/total column labels or purchase value label",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F1d tec: no page errors",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F1 sup: no money value in any tab, catalog page or full export",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F1b sup: non-financial data still shown",
+    "pass": true,
+    "detail": "📊 لوحة التحكم|📦 المعدات|📋 أوامر العمل|🗓️ الصيانة الوقائية|📡 الصيانة التنبؤية|🔍 طلبات الشراء|🔩 قطع الغيار|📦 المستودع وصرف القطع|🔧 المحركات والجيربوكسات|📚 كتالوج القطع|🎛️ الملحقات|🔁 النقل|📈 التقارير"
+  },
+  {
+    "test": "F1c sup: no price/vat/total column labels or purchase value label",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F1d sup: no page errors",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F2 storekeeper sees receipt price / invoice totals when the tab is available",
+    "pass": true,
+    "detail": "📊 لوحة التحكم|📦 المعدات|📋 أوامر العمل|🗓️ الصيانة الوقائية|📡 الصيانة التنبؤية|🔍 طلبات الشراء|🔩 قطع الغيار|📦 المستودع وصرف القطع|🔧 المحركات والجيربوكسات|📚 كتالوج القطع|🎛️ الملحقات|🔁 النقل|📈 التقارير"
+  },
+  {
+    "test": "F2b storekeeper never sees work-order cost",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "F3 off: sees purchase value, receipt price and invoice totals as before",
+    "pass": true,
+    "detail": "purchaseValue=true price=true invoiceTotal=true"
+  },
+  {
+    "test": "F3 eng: sees purchase value, receipt price and invoice totals as before",
+    "pass": true,
+    "detail": "purchaseValue=true price=true invoiceTotal=true"
+  },
+  {
+    "test": "F3 mgr: sees purchase value, receipt price and invoice totals as before",
+    "pass": true,
+    "detail": "purchaseValue=true price=true invoiceTotal=true"
+  }
+]

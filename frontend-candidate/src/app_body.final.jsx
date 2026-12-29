@@ -1,4 +1,4 @@
-const { useState, useEffect } = React;
+const { useState, useEffect, useRef } = React;
 
 function makeIcon(emoji){
   return function IconComp({ size = 16, style, ...rest }) {
@@ -128,7 +128,29 @@ async function saveList(key, list, force){
   return list;
 }
 
-const ROLE_RANK = { "فني":0, "مسؤول صيانة":1, "مهندس صيانة":2, "مدير الصيانة":3, "أدمن":4, "أمين المستودع":1 };
+// Stock writes send ONLY the records being created/changed (`partial`), each with its op_id. The server validates every record against the
+// current data (balances, revisions, state machine), so there is no "my page is out of date" guard to trip over, and a retry after a lost
+// reply is recognised by op_id. Nothing here can delete or overwrite a record the user did not touch.
+const STOCK_ERRORS = {
+  insufficient_stock:"الرصيد لا يكفي لهذه الكمية. أعد تحميل الأرصدة وحاول مجددًا.", stale_item_revision:"عدّل مستخدم آخر هذا الصنف للتو. أعد التحميل ثم كرّر التعديل.",
+  negative_ledger_not_allowed:"النقص يُسجَّل كحركة نقص/إتلاف وليس كحركة سالبة.", reason_required:"السبب مطلوب.", already_reversed:"هذه الحركة سبق عكسها.",
+  forbidden_transition:"تغيّرت حالة هذا الطلب (ربما نفّذه مستخدم آخر). أعد التحميل.", concurrent_change:"ازدحام على البيانات الآن. أعد المحاولة بعد لحظات (لم يتكرر أي تنفيذ).",
+  invalid_lines:"الأصناف غير صالحة (قد يكون الصنف مؤرشفًا أو غير موجود).",
+};
+async function savePartial(key, records){
+  const r = await fetch(FN, { method:"POST", headers: authHeaders({ "Content-Type":"application/json" }), body: JSON.stringify({ key, value: records, partial: true }) });
+  if(r.status === 401) throw sessionExpired();
+  if(!r.ok){
+    let code = ""; try{ code = (await r.json()).error || ""; }catch{}
+    if(code === "item_archived") throw new Error("أُرشف هذا الصنف أثناء إرسال الطلب، فأُلغي الطلب تلقائيًا. لم تُخصم أي كمية.");
+    if(STOCK_ERRORS[code]) throw new Error(STOCK_ERRORS[code] + " لم يُحفظ شيء.");
+    if(r.status === 403) throw new Error("ليست لديك صلاحية لهذا الإجراء (رفض الخادم). لم يُحفظ شيء.");
+    throw new Error(`فشل الحفظ (HTTP ${r.status}${code ? " — " + code : ""}). إن انقطع الاتصال فأعد المحاولة: لن يتكرر التنفيذ.`);
+  }
+  return true;
+}
+
+const ROLE_RANK = { "فني":0, "مشرف صيانة":0, "مسؤول صيانة":1, "مهندس صيانة":2, "مدير الصيانة":3, "أدمن":4, "أمين المستودع":1 };
 function rankOf(user){ return ROLE_RANK[user && user.role_name] ?? 0; }
 
 const SECTION_LABELS = { equipment:"معدات", workorders:"أوامر عمل", pmplans:"صيانة وقائية", purchaserequests:"طلبات شراء", transfers:"نقل", spareparts:"قطع غيار", users:"مستخدمون", sites:"محطات", invoices:"فواتير", accessories:"ملحقات", readings:"قراءات حالة" };
@@ -1150,7 +1172,7 @@ function EquipmentSummaryModal({ item, workorders, pmplans, spareparts, accessor
 }
 
 // ---- صفحة القطعة في الكتالوج ----
-function CatalogModal({ part, onClose, onReorder, canEdit, eqText, invoiceMap }){
+function CatalogModal({ part, onClose, onReorder, canEdit, eqText, invoiceMap, showPrice }){
   const reqs = [...part.requests].sort((a,b) => String(b.request_date||"").localeCompare(String(a.request_date||"")));
   const buys = [...part.purchases].sort((a,b) => String(b.received_date||"").localeCompare(String(a.received_date||"")));
   return (
@@ -1161,7 +1183,7 @@ function CatalogModal({ part, onClose, onReorder, canEdit, eqText, invoiceMap })
           <div className="info"><span>رقم القطعة</span>{part.part_no || "—"}</div>
           <div className="info"><span>الماركة</span>{part.brand || "—"}</div>
           <div className="info"><span>بلد الصنع</span>{part.country || "—"}</div>
-          <div className="info"><span>آخر سعر للوحدة</span>{part.last_price !== null ? Number(part.last_price).toLocaleString("en-US") : "—"}</div>
+          {showPrice && <div className="info"><span>آخر سعر للوحدة</span>{part.last_price !== null ? Number(part.last_price).toLocaleString("en-US") : "—"}</div>}
           <div className="info"><span>إجمالي المشتريات (عدد)</span>{part.total_qty}</div>
           <div className="info"><span>عدد الطلبات</span>{part.request_count}</div>
         </div>
@@ -1181,11 +1203,11 @@ function CatalogModal({ part, onClose, onReorder, canEdit, eqText, invoiceMap })
         <h4 style={{ margin:"8px 0" }}>سجل الشراء والاستلام ({buys.length})</h4>
         <div style={{ overflowX:"auto", marginBottom:14 }}>
           <table>
-            <thead><tr><th>التاريخ</th><th>العدد</th><th>سعر الوحدة</th><th>الفاتورة</th><th>الماركة</th></tr></thead>
+            <thead><tr><th>التاريخ</th><th>العدد</th>{showPrice && <th>سعر الوحدة</th>}<th>الفاتورة</th><th>الماركة</th></tr></thead>
             <tbody>
               {buys.map(p => {
                 const inv = invoiceMap[p.invoice_id];
-                return <tr key={p.part_id}><td>{p.received_date || (inv && inv.date) || "—"}</td><td>{p.qty || "—"}</td><td>{p.price || "—"}</td><td>{inv ? (inv.invoice_no || inv.invoice_id) : "—"}</td><td>{p.brand || "—"}</td></tr>;
+                return <tr key={p.part_id}><td>{p.received_date || (inv && inv.date) || "—"}</td><td>{p.qty || "—"}</td>{showPrice && <td>{p.price || "—"}</td>}<td>{inv ? (inv.invoice_no || inv.invoice_id) : "—"}</td><td>{p.brand || "—"}</td></tr>;
               })}
               {buys.length === 0 && <tr><td colSpan="5" style={{ textAlign:"center", color:"var(--muted)" }}>لا توجد مشتريات مسجلة</td></tr>}
             </tbody>
@@ -1419,6 +1441,12 @@ function stockBalances(ledger, issues){
   (issues || []).forEach(i => (i.lines || []).forEach(l => { add(l.item_id, -(Number(l.issued_qty) || 0)); add(l.item_id, Number(l.returned_qty) || 0); }));
   return b;
 }
+// op_id: created once per user action (when its form opens / when the button is first pressed) and re-sent unchanged on every retry,
+// so a retry after a lost reply is recognised by the server as the same operation and applied once.
+const newOp = () => {
+  try{ const a = new Uint8Array(10); crypto.getRandomValues(a); return "op-" + Array.from(a, b => b.toString(16).padStart(2, "0")).join(""); }
+  catch{ return "op-" + Date.now().toString(36) + Math.random().toString(36).slice(2,12); }
+};
 function fmtDT(s){ try{ return new Date(s).toLocaleString("ar-SA-u-nu-latn", { dateStyle:"short", timeStyle:"short" }); }catch{ return String(s || ""); } }
 
 const PUSH_FN = "/.netlify/functions/push";
@@ -1529,7 +1557,7 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
   const openWOs = workorders.filter(w => w.status !== "مكتمل");
 
   useEffect(() => {
-    if(prefillWo){ const w = workorders.find(x => x.wo_id === prefillWo); setForm({ wo_id:prefillWo, warehouse: myWh || "الميكانيكا", site_id: w ? (w._site ?? mySite) : mySite, lines:[{ item_id:"", qty:"" }], note:"" }); setSub("requests"); onPrefillUsed(); }
+    if(prefillWo){ const w = workorders.find(x => x.wo_id === prefillWo); setForm({ wo_id:prefillWo, warehouse: myWh || "الميكانيكا", site_id: w ? (w._site ?? mySite) : mySite, lines:[{ item_id:"", qty:"" }], note:"", op_id:newOp() }); setSub("requests"); onPrefillUsed(); }
   }, [prefillWo]);
 
   const run = async (fn) => {
@@ -1543,13 +1571,17 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
     if(!lines.length || lines.some(l => !(l.qty > 0))) throw new Error("أضف قطعة واحدة على الأقل بكمية صحيحة.");
     const w = workorders.find(x => x.wo_id === form.wo_id);
     const site = w && w._site !== undefined ? w._site : form.site_id;
-    const rec = { issue_id: uid("ISS"), wo_id: form.wo_id, site_id: String(site), status:"requested", lines, note: form.note || "", updated_at: new Date().toISOString() };
-    await saveList("stockissues", [...issues, rec]);
+    const rec = { issue_id: uid("ISS"), wo_id: form.wo_id, site_id: String(site), status:"requested", lines, note: form.note || "", op_id: form.op_id || newOp(), updated_at: new Date().toISOString() };
+    await savePartial("stockissues", [rec]);
     setForm(null);
   });
+  const pendingOps = useRef({});
   const apply = (issue, patch) => run(async () => {
-    const next = issues.map(i => i.issue_id === issue.issue_id ? { ...i, ...patch, updated_at: new Date().toISOString() } : i);
-    await saveList("stockissues", next);
+    const k = issue.issue_id + ":" + patch.status;
+    const op = pendingOps.current[k] || (pendingOps.current[k] = newOp());
+    const changed = { ...issue, ...patch, op_id: op, updated_at: new Date().toISOString() };
+    await savePartial("stockissues", [changed]);
+    delete pendingOps.current[k];
     setAct(null);
   });
   const startIssue = (i) => setAct({ id:i.issue_id, kind:"issue", values: i.lines.map(l => Math.max(0, Math.min(l.qty, bal[l.item_id] || 0))) });
@@ -1558,20 +1590,25 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
   const saveItem = () => run(async () => {
     const f = itemForm; if(!String(f.name || "").trim()) throw new Error("اسم الصنف مطلوب.");
     const site = isManager ? f.site_id : mySite; if(!site) throw new Error("اختر الموقع.");
-    const rec = { item_id: f.item_id || uid("ITM"), site_id:String(site), warehouse:f.warehouse || "الميكانيكا", name:f.name.trim(), unit:f.unit || "", part_no:f.part_no || "", location:f.location || "", min_qty:Number(f.min_qty) || 0, active:true };
+    const rec = { item_id: f.item_id || uid("ITM"), site_id:String(site), warehouse:f.warehouse || "الميكانيكا", name:f.name.trim(), unit:f.unit || "", part_no:f.part_no || "", location:f.location || "", min_qty:Number(f.min_qty) || 0, active:true, rev:f.rev, op_id:f.op_id || newOp() };
     const next = f.item_id ? items.map(i => i.item_id === f.item_id ? rec : i) : [...items, rec];
-    await saveList("stockitems", next); setItemForm(null);
+    await savePartial("stockitems", [rec]); setItemForm(null);
   });
   const saveMove = () => run(async () => {
     const f = moveForm; const it = items.find(i => i.item_id === f.item_id); if(!it) throw new Error("اختر الصنف.");
     let q = Number(f.qty); if(!Number.isFinite(q) || q === 0) throw new Error("أدخل كمية صحيحة.");
     if(f.type === "receipt" && q < 0) throw new Error("كمية الاستلام موجبة.");
     if(f.type === "adjust" && !String(f.note || "").trim()) throw new Error("التسوية تتطلب سببًا.");
-    const rec = { move_id: uid("MV"), item_id:it.item_id, site_id:it.site_id, type:f.type, qty:q, note:f.note || "", ref:f.ref || "", at:new Date().toISOString() };
-    await saveList("stockledger", [...ledger, rec]); setMoveForm(null);
+    const op = f.op_id || newOp();
+    if(q < 0){ // a reduction is NOT a ledger line: it is a closed write-off record (the ledger only ever grows)
+      const wo = { issue_id: uid("WOF"), kind:"writeoff", status:"closed", site_id:String(it.site_id), lines:[{ item_id:it.item_id, qty:-q }], reason:String(f.note || "").trim(), op_id:op, updated_at:new Date().toISOString() };
+      await savePartial("stockissues", [wo]); setMoveForm(null); return;
+    }
+    const rec = { move_id: uid("MV"), item_id:it.item_id, site_id:it.site_id, type:f.type, qty:q, note:f.note || "", ref:f.ref || "", op_id:op, at:new Date().toISOString() };
+    await savePartial("stockledger", [rec]); setMoveForm(null);
   });
 
-  const shown = issues.filter(i => !whFilter || whOf(i) === whFilter).filter(i => filter === "all" ? true : filter === "mine" ? i.requested_by === currentUser.user_id : !["closed","rejected","cancelled"].includes(i.status))
+  const shown = issues.filter(i => i.kind !== "writeoff" && i.kind !== "reversal").filter(i => !whFilter || whOf(i) === whFilter).filter(i => filter === "all" ? true : filter === "mine" ? i.requested_by === currentUser.user_id : !["closed","rejected","cancelled"].includes(i.status))
     .sort((a,b) => String(b.updated_at || b.requested_at).localeCompare(String(a.updated_at || a.requested_at)));
   const linesText = (i) => i.lines.map(l => `${itemName[l.item_id] || l.item_id} ×${l.qty}${l.issued_qty ? ` (صُرف ${l.issued_qty}${l.returned_qty ? `، مُرجع ${l.returned_qty}` : ""})` : ""}`).join("، ");
 
@@ -1587,7 +1624,7 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
       {sub === "requests" && (
         <div className="card">
           <div className="topbar"><h3>طلبات صرف القطع ({shown.length})</h3>
-            <button type="button" className="btn-secondary" onClick={()=>setForm({ wo_id:"", warehouse: myWh || "الميكانيكا", site_id:mySite, lines:[{ item_id:"", qty:"" }], note:"" })}>＋ طلب صرف جديد</button></div>
+            <button type="button" className="btn-secondary" onClick={()=>setForm({ wo_id:"", warehouse: myWh || "الميكانيكا", site_id:mySite, lines:[{ item_id:"", qty:"" }], note:"", op_id:newOp() })}>＋ طلب صرف جديد</button></div>
           <div style={{ display:"flex", gap:8, marginBottom:8, flexWrap:"wrap" }}>
             <select value={whFilter} onChange={e=>setWhFilter(e.target.value)}><option value="">كل المستودعات</option>{WORKSHOPS.map(w => <option key={w}>{w}</option>)}</select>
             {[["active","الجارية"],["mine","طلباتي"],["all","الكل"]].map(([k,l]) => <button key={k} type="button" className={filter===k ? "btn" : "btn-secondary"} style={{ width:"auto", padding:"4px 12px" }} onClick={()=>setFilter(k)}>{l}</button>)}
@@ -1676,8 +1713,8 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
           <div className="topbar"><h3>المخزون والأرصدة ({items.length})</h3>
             <select value={whFilter} onChange={e=>setWhFilter(e.target.value)}><option value="">كل المستودعات</option>{WORKSHOPS.map(w => <option key={w}>{w}</option>)}</select>
             {canStock && <div style={{ display:"flex", gap:6 }}>
-              <button type="button" className="btn-secondary" onClick={()=>setItemForm({ name:"", unit:"", part_no:"", location:"", min_qty:"", site_id:mySite, warehouse: myWh || "الميكانيكا" })}>＋ صنف جديد</button>
-              <button type="button" className="btn-secondary" onClick={()=>setMoveForm({ type:"receipt", item_id:"", qty:"", note:"", ref:"" })}>＋ استلام / تسوية رصيد</button></div>}
+              <button type="button" className="btn-secondary" onClick={()=>setItemForm({ name:"", unit:"", part_no:"", location:"", min_qty:"", site_id:mySite, warehouse: myWh || "الميكانيكا", op_id:newOp() })}>＋ صنف جديد</button>
+              <button type="button" className="btn-secondary" onClick={()=>setMoveForm({ type:"receipt", item_id:"", qty:"", note:"", ref:"", op_id:newOp() })}>＋ استلام / تسوية رصيد</button></div>}
           </div>
           {itemForm && (
             <div className="card" style={{ background:"var(--surface-2)" }}>
@@ -1706,7 +1743,7 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
                 {items.filter(i => !whFilter || whOf(i) === whFilter).map(i => { const b = bal[i.item_id] || 0; const low = i.min_qty > 0 && b <= i.min_qty;
                   return (<tr key={i.item_id}><td>{i.name}{i.unit ? " (" + i.unit + ")" : ""}</td><td>{whOf(i)}</td><td>{i.part_no}</td><td>{i.location}{isManager ? " — " + siteName(i.site_id) : ""}</td>
                     <td style={{ color: low ? "var(--err)" : undefined, fontWeight:700 }}>{b}{low ? " ⚠" : ""}</td><td>{i.min_qty || "—"}</td>
-                    {canStock && <td><button type="button" className="icon-btn" onClick={()=>setItemForm({ ...i })}>تعديل</button></td>}</tr>); })}
+                    {canStock && <td><button type="button" className="icon-btn" onClick={()=>setItemForm({ ...i, op_id:newOp() })}>تعديل</button></td>}</tr>); })}
                 {items.length === 0 && <tr><td colSpan={7} style={{ textAlign:"center", color:"var(--muted)" }}>لا توجد أصناف. {canStock ? "ابدأ بإضافة الأصناف ثم سجّل الرصيد الافتتاحي كاستلام." : ""}</td></tr>}
               </tbody>
             </table>
@@ -1723,7 +1760,8 @@ function StockPage({ currentUser, items, ledger, issues, workorders, eqText, sit
               <tbody>
                 {[
                   ...ledger.map(m => ({ at:m.at, item:m.item_id, kind:m.type === "receipt" ? "استلام" : "تسوية جرد", qty:m.qty, ref:[m.ref, m.note].filter(Boolean).join(" — ") })),
-                  ...issues.flatMap(i => i.lines.flatMap(l => [
+                  ...issues.filter(i => i.kind === "writeoff" || i.kind === "reversal").flatMap(i => i.lines.map(l => ({ at:i.closed_at || i.updated_at, item:l.item_id, kind:i.kind === "writeoff" ? "نقص / إتلاف (مسجّل)" : "عكس حركة", qty:-l.issued_qty, ref:i.reason || "" }))),
+                  ...issues.filter(i => i.kind !== "writeoff" && i.kind !== "reversal").flatMap(i => i.lines.flatMap(l => [
                     ...(l.issued_qty ? [{ at:i.issued_at, item:l.item_id, kind:"صرف", qty:-l.issued_qty, ref:`${i.wo_id} (${i.issue_id})` }] : []),
                     ...(l.returned_qty ? [{ at:i.closed_at, item:l.item_id, kind:"إرجاع", qty:l.returned_qty, ref:`${i.wo_id} (${i.issue_id})` }] : []),
                   ])),
@@ -1954,6 +1992,9 @@ function App(){
   const [equipIndex,setEquipIndex] = useState([]);
   const [stockPrefill,setStockPrefill] = useState(null);
   const [focusIssue,setFocusIssue] = useState(null);
+  const [closeAsk,setCloseAsk] = useState(null);
+  const [closeBusy,setCloseBusy] = useState(false);
+  const [closeMsg,setCloseMsg] = useState("");
   const [currentUser,setCurrentUser] = useState(null);
   const [tab,setTab] = useState("dashboard");
   const [loading,setLoading] = useState(false);
@@ -2092,6 +2133,11 @@ function App(){
   };
   const siteCol = (key, label) => ({ key, label, render:it=>siteName(it[key]), text:it=>siteName(it[key]) });
 
+  // Financial visibility comes from the server (login `caps`). Missing caps (old session) = hidden. The server never sends the values anyway.
+  const caps = (currentUser && currentUser.caps) || {};
+  const finView = !!caps.finance_view, finReceipt = !!caps.finance_receipt_prices;
+  const dropCols = (cols, keys, allowed) => allowed ? cols : cols.filter(c => !keys.includes(c.key));
+
   const catalog = buildCatalog(spareparts, purchaserequests, invoiceMap);
   const catalogByName = (name) => catalog.find(c => c.key === String(name || "").trim().toLowerCase());
   const partNameOptions = catalog.map(c => c.part_name);
@@ -2189,12 +2235,34 @@ function App(){
       T("notes","ملاحظات"), ...lastMod,
     ],
   };
+  exportSets.equipment = dropCols(exportSets.equipment, ["_pv"], finView);
+  exportSets.parts = dropCols(exportSets.parts, ["_up","_sb","_vt","_tt"], finReceipt);
+  exportSets.invoices = dropCols(exportSets.invoices, ["_is","_iv","_it"], finReceipt);
 
   const onLog = async (action, section, recordId) => {
     const entry = { id: uid("log"), at: new Date().toISOString(), by: currentUser.username, by_name: currentUser.full_name, section, action, record: recordId };
     const next = [entry, ...activitylog].slice(0, 500);
     setActivitylog(next);
     try{ await saveList("activitylog", next, true); }catch{}
+  };
+
+  // إغلاق أمر العمل إجراء مخصص على الخادم: يغيّر حقول الإغلاق فقط ويسجّل المنفّذ والوقت من الخادم
+  const doClose = async (woId, ack) => {
+    setCloseBusy(true); setCloseMsg("");
+    try{
+      const r = await fetch(FN, { method:"POST", headers: authHeaders({ "Content-Type":"application/json" }), body: JSON.stringify({ op:"close_workorder", wo_id:woId, acknowledge_open_issues: !!ack }) });
+      if(r.status === 401) throw sessionExpired();
+      const j = await r.json().catch(() => ({}));
+      if(r.status === 409 && j.error === "open_issue_requests"){ setCloseAsk({ wo_id:woId, open_issues:j.open_issues || [] }); setCloseBusy(false); return; }
+      if(!r.ok){
+        const known = { already_closed:"أمر العمل مغلق مسبقًا.", work_order_not_found:"أمر العمل غير موجود أو خارج نطاقك.", forbidden:"ليست لديك صلاحية إغلاق أوامر العمل.", concurrent_change:"تعارض: عدّل مستخدم آخر البيانات للتو. أعد المحاولة." };
+        throw new Error(known[j.error] || ("فشل الإغلاق (HTTP " + r.status + ")"));
+      }
+      setCloseAsk(null);
+      setWorkorders(await loadList("workorders"));
+      setActivitylog(await loadList("activitylog"));
+    }catch(e){ setCloseAsk(null); setCloseMsg(e && e.message ? e.message : String(e)); }
+    setCloseBusy(false);
   };
 
   const startReorder = (base) => {
@@ -2343,12 +2411,12 @@ function App(){
     { key:"condition", label:"الحالة الفنية", type:"combo", options:distinctValues(equipment,"condition") },
     ...(isManager ? [{ key:"site_id", label:"الموقع", type:"select", optionPairs:sitePairs }] : []),
     { key:"purchaseYear", label:"سنة الشراء" },
-    { key:"purchaseValue", label:"قيمة الشراء", type:"number" },
+    ...(finView ? [{ key:"purchaseValue", label:"قيمة الشراء", type:"number" }] : []),
   ];
 
   // أدمن يستطيع تعيين دور أدمن؛ ومدير الصيانة فقط إذا لم يوجد أدمن بعد
   const hasAdminUser = (users || []).some(u => u.role_name === "أدمن");
-  const roleOptions = ["فني","مسؤول صيانة","مهندس صيانة","أمين المستودع","مدير الصيانة", ...((isAdmin || !hasAdminUser) ? ["أدمن"] : [])];
+  const roleOptions = ["فني","مشرف صيانة","مسؤول صيانة","مهندس صيانة","أمين المستودع","مدير الصيانة", ...((isAdmin || !hasAdminUser) ? ["أدمن"] : [])];
 
   const refreshStock = async () => {
     const [a,b,c,d] = await Promise.all([loadList("stockitems"), loadList("stockledger"), loadList("stockissues"), loadList("notifications")]);
@@ -2415,12 +2483,27 @@ function App(){
         </div>
       )}
 
+      {tab === "workorders" && closeMsg && <p className="error">{closeMsg}</p>}
+      {tab === "workorders" && closeAsk && (
+        <div className="card" role="alert" style={{ borderColor:"var(--err)" }}>
+          <p style={{ marginTop:0 }}>⚠️ على أمر العمل {closeAsk.wo_id} طلبات صرف قطع غير منفذة ({closeAsk.open_issues.length}). الإغلاق مسموح، لكن الطلبات <b>لن تُلغى تلقائيًا</b> وستبقى مفتوحة في المستودع حتى يعالجها المختصون.</p>
+          <div style={{ display:"flex", gap:8 }}>
+            <button type="button" className="btn" style={{ width:"auto" }} disabled={closeBusy} onClick={() => doClose(closeAsk.wo_id, true)}>إغلاق الأمر مع المتابعة</button>
+            <button type="button" className="btn-secondary" onClick={() => setCloseAsk(null)}>إلغاء</button>
+          </div>
+        </div>
+      )}
       {tab === "workorders" && (
         <SectionTable title="أوامر العمل" storageKey="workorders" idField="wo_id" idPrefix="WO"
           data={workorders} setData={setWorkorders} viewFilter={inScope} canEdit={canEdit} currentUser={currentUser} onLog={onLog}
           canExport={canExportPrint} exportColumns={exportSets.workorders} dateField="opened_at" resolveSite={resolveSiteForManager} sitePairs={sitePairs}
           defaultsOnAdd={() => isManager ? {} : { site_id: currentUser.site_id }}
-          extraActions={(item) => item.status !== "مكتمل" ? <button type="button" className="icon-btn" onClick={() => { setStockPrefill(item.wo_id); setTab("stock"); }}>طلب قطع</button> : null}
+          extraActions={(item) => item.status !== "مكتمل" ? (
+            <span>
+              <button type="button" className="icon-btn" onClick={() => { setStockPrefill(item.wo_id); setTab("stock"); }}>طلب قطع</button>
+              {currentUser.caps && currentUser.caps.workorder_close && <button type="button" className="icon-btn" disabled={closeBusy} onClick={() => doClose(item.wo_id, false)}>إغلاق الأمر</button>}
+            </span>
+          ) : null}
           validate={(m) => m.equipment_id ? "" : "اختر المعدة"}
           onBeforeSave={(record) => {
             if(record.status === "مكتمل" && !record.closed_at){ record.closed_at = new Date().toISOString(); }
@@ -2538,7 +2621,7 @@ function App(){
             extraActions={(item)=> catalogByName(item.part_name) ? (
               <button className="icon-btn" title="صفحة القطعة في الكتالوج" onClick={()=>setCatalogView(catalogByName(item.part_name))}>📚</button>
             ) : null}
-            columns={[
+            columns={dropCols([
               { key:"part_name", label:"اسم القطعة" },
               { key:"part_no", label:"رقم القطعة" },
               { key:"qty", label:"العدد" },
@@ -2551,15 +2634,15 @@ function App(){
               { key:"invoice_id", label:"الفاتورة",
                 render:item=>{
                   const inv = invoiceMap[item.invoice_id];
-                  const img = item.invoice_image || (inv && inv.image) || "";
-                  const imgKey = item.image_key || (inv && inv.image_key) || "";
+                  const img = finReceipt ? (item.invoice_image || (inv && inv.image) || "") : "";
+                  const imgKey = finReceipt ? (item.image_key || (inv && inv.image_key) || "") : "";
                   const no = inv ? (inv.invoice_no || inv.invoice_id) : "";
                   if(!no && !img && !imgKey) return "—";
                   return (<span>{no} {(img || imgKey) ? <button className="link-btn" onClick={()=>openImage(img, imgKey)}>عرض</button> : null}</span>);
                 },
                 text:item=>{ const inv = invoiceMap[item.invoice_id]; return inv ? (inv.invoice_no || inv.invoice_id) : ""; } },
-            ]}
-            fieldsDef={[
+            ], ["price","vat","total"], finReceipt)}
+            fieldsDef={dropCols([
               { key:"part_name", label:"اسم القطعة", type:"combo", options:partNameOptions },
               { key:"part_no", label:"رقم القطعة" },
               { key:"qty", label:"العدد", type:"number" },
@@ -2573,11 +2656,11 @@ function App(){
               { key:"invoice_id", label:"الفاتورة", type:"select", optionPairs:invoices.filter(i => isManager || String(i.site_id) === mySite).map(i => ({ value:i.invoice_id, label:`${i.invoice_no || i.invoice_id} — ${i.date || ""}` })) },
               { key:"received_date", label:"تاريخ الاستلام", type:"date" },
               { key:"notes", label:"ملاحظات" },
-            ]}
+            ], ["price"], finReceipt)}
           />
           <GenericTable title="الفواتير" items={invoiceRows} idField="invoice_id" canEdit={false}
             canExport={canExportPrint} exportColumns={exportSets.invoices}
-            columns={[
+            columns={dropCols([
               { key:"invoice_no", label:"رقم الفاتورة" },
               { key:"supplier", label:"المورد" },
               { key:"date", label:"التاريخ" },
@@ -2587,7 +2670,7 @@ function App(){
               { key:"_vat", label:"الضريبة 15%", render:item=>money(item._vat), text:item=>money(item._vat) },
               { key:"_total", label:"الإجمالي", render:item=>money(item._total), text:item=>money(item._total) },
               { key:"image", label:"الصورة", render:item=> (item.image || item.image_key) ? <button className="link-btn" onClick={()=>openImage(item.image, item.image_key)}>عرض</button> : "—", text:()=>"" },
-            ]}
+            ], ["_sub","_vat","_total","image"], finReceipt)}
           />
         </div>
       )}
@@ -2614,7 +2697,7 @@ function App(){
               {canEdit && <button className="icon-btn" onClick={()=>startReorder(item)}>طلب</button>}
             </React.Fragment>
           )}
-          columns={[
+          columns={dropCols([
             { key:"part_name", label:"اسم القطعة" },
             { key:"part_no", label:"رقم القطعة" },
             { key:"brand", label:"الماركة" },
@@ -2622,7 +2705,7 @@ function App(){
             { key:"request_count", label:"عدد الطلبات" },
             { key:"total_qty", label:"إجمالي المشتريات" },
             { key:"last_price", label:"آخر سعر" },
-          ]}
+          ], ["last_price"], finReceipt)}
         />
       )}
 
@@ -2763,7 +2846,7 @@ function App(){
 
       {catalogView && (
         <CatalogModal part={catalogView} onClose={()=>setCatalogView(null)} onReorder={startReorder}
-          canEdit={canEdit} eqText={eqText} invoiceMap={invoiceMap} />
+          canEdit={canEdit} eqText={eqText} invoiceMap={invoiceMap} showPrice={finReceipt} />
       )}
     </div>
   );
