@@ -10,7 +10,9 @@ const EXPECTED_PROJECT_REFS = Object.freeze({
 function resolveConfig(env = process.env) {
   const mode = env.MAINTENANCE_ENV;
   if (mode !== "test" && mode !== "production") return null;
-  const key = env.SUPABASE_SERVICE_KEY;
+  // SUPABASE_SERVICE_KEY_V2 (when present) wins and must itself be valid: no silent fallback. The OLD server version only reads SUPABASE_SERVICE_KEY,
+  // so after that variable is pointed at a revoked key an old/rolled-back function version can no longer write (fail closed).
+  const key = env.SUPABASE_SERVICE_KEY_V2 !== undefined && env.SUPABASE_SERVICE_KEY_V2 !== "" ? env.SUPABASE_SERVICE_KEY_V2 : env.SUPABASE_SERVICE_KEY;
   if (typeof key !== "string" || key.length < 20 || /\s/.test(key)) return null;
   const secret = env.SESSION_SECRET;
   if (typeof secret !== "string" || secret.length < 32) return null;

@@ -1,0 +1,80 @@
+{
+ "started": "2026-12-29T04:09:25.046Z",
+ "pg": "PostgreSQL 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu, compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit",
+ "tests": [
+  {
+   "name": "T1 same token, 12 concurrent connections x 30 rounds: exactly one winner each round",
+   "ok": true,
+   "detail": {
+    "rounds": 30,
+    "writers": 12,
+    "roundsWithNotExactlyOneWinner": 0
+   }
+  },
+  {
+   "name": "T2 stale token (incl. ABA with a slow clock) never matches a later version",
+   "ok": true,
+   "detail": {
+    "first": "1",
+    "stale": "",
+    "second": "1",
+    "stale2": "",
+    "final": "[3]",
+    "stamps": [
+     "2026-12-29T07:09:28.603985+03:00",
+     "2026-12-29T04:09:28.604Z",
+     "2026-12-29T04:09:28.605Z"
+    ]
+   }
+  },
+  {
+   "name": "T3 real storage.js: 10 concurrent put() with one token -> exactly one true; 0-row PATCH reads as false",
+   "ok": true,
+   "detail": {
+    "trues": 1,
+    "final": [
+     {
+      "i": 0
+     }
+    ],
+    "tokenAdvanced": true
+   }
+  },
+  {
+   "name": "T4 real handlers+storage.js on real PostgreSQL, 60 concurrent schedules with lost replies/pre-commit failures/replays: audit invariants hold",
+   "ok": true,
+   "detail": {
+    "schedules": 60,
+    "successfulOps": 172,
+    "rejectedOps": 28,
+    "injected": {
+     "lost": 20,
+     "pre": 10
+    },
+    "violations": []
+   }
+  },
+  {
+   "name": "T5 negative-ledger fence (local DB): old positive write ok, old negative write refused, new server unaffected, legacy line kept, rollback restores previous behaviour",
+   "ok": true,
+   "detail": {
+    "oldPositive": true,
+    "oldNegative": {
+     "ok": false,
+     "status": 599
+    },
+    "ledgerLengthAfterRefusedWrite": 8,
+    "newReceipt": true,
+    "newReversalOfLegacy": true,
+    "legacyKept": true,
+    "directSql": "rejected",
+    "otherKeyUnaffected": true,
+    "casWinnersWithTrigger": 1,
+    "afterRollbackOldNegativeOk": true,
+    "triggersLeft": "0"
+   }
+  }
+ ],
+ "finished": "2026-12-29T04:10:18.500Z",
+ "psqlCalls": 6137
+}

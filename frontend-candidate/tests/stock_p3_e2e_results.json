@@ -1,0 +1,67 @@
+[
+  {
+    "test": "P1 the reply was lost but the write committed (server has the receipt)",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "P1b the user sees an error and the form is still open",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "P1c pressing again does NOT add a second receipt",
+    "pass": true,
+    "detail": "ledger=2 balance=8"
+  },
+  {
+    "test": "P1d the form closed after the retry succeeded",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "P2 a negative adjustment became a write-off record",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "P2b the ledger got no negative line and no new line",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "P2c balance is 6",
+    "pass": true,
+    "detail": "6"
+  },
+  {
+    "test": "P2f the write-off is read back through the API with all fields",
+    "pass": true,
+    "detail": "{\"issue_id\":\"WOF-JM89OHC\",\"kind\":\"writeoff\",\"wo_id\":\"\",\"site_id\":\"s1\",\"status\":\"closed\",\"warehouse\":\"الميكانيكا\",\"lines\":[{\"item_id\":\"ITM-1\",\"qty\":2,\"issued_qty\":2,\"returned_qty\":0}],\"reason\":\"كسر أثناء النقل\",\"note\":\"كسر أثناء النقل\",\"requested_by\":\"u-sto\",\"requested_by_name\":\"أمين مستودع\",\"requested_at\":\"2026-12-05T10:00:00.000Z\",\"issued_by\":\"u-sto\",\"issued_at\":\"2026-12-05T10:00:00.000Z\",\"closed_by\":\"u-sto\",\"closed_at\":\"2026-12-05T10:00:00.000Z\",\"updated_at\":\"2026-12-05T10:00:00.000Z\",\"ops\":[\"op-d5fe3c42e36dac682c2d\"]}"
+  },
+  {
+    "test": "P2d the movement log shows the write-off",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "P2e write-offs are not listed as work-order requests",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "P3 edit 1 saved with revision 1",
+    "pass": true,
+    "detail": "[\"رف 1\",1]"
+  },
+  {
+    "test": "P3 edit 2 saved with revision 2",
+    "pass": true,
+    "detail": "[\"رف 2\",2]"
+  },
+  {
+    "test": "P3c no unexpected page errors (only the injected 500 is allowed)",
+    "pass": true,
+    "detail": "console:Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+  }
+]

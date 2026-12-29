@@ -17,7 +17,15 @@ function defaultRequest(hostname, path, method, headers, body) {
   });
 }
 
-function createStorage({ host, serviceKey, request = defaultRequest }) {
+// Strictly increasing compare-and-set token: never equal to (or older than) the stamp it replaces, even with a slow or skewed app clock,
+// so a stale token can never match a later version of the same row (ABA). prev may carry microseconds from the database default now().
+function nextStamp(prevUpdatedAt, nowMs) {
+  const prevMs = prevUpdatedAt ? Date.parse(prevUpdatedAt) : NaN;
+  const ms = Number.isFinite(prevMs) ? Math.max(nowMs, prevMs + 1) : nowMs;
+  return new Date(ms).toISOString();
+}
+
+function createStorage({ host, serviceKey, request = defaultRequest, clock = () => Date.now() }) {
   const base = (extra) => ({ apikey: serviceKey, Authorization: "Bearer " + serviceKey, ...extra });
   const q = (key) => "/rest/v1/app_storage?key=eq." + encodeURIComponent(key);
 
@@ -31,7 +39,7 @@ function createStorage({ host, serviceKey, request = defaultRequest }) {
 
   // returns true when written, false on a concurrent-change conflict
   async function put(key, list, prevUpdatedAt) {
-    const payload = JSON.stringify({ value: list, updated_at: new Date().toISOString() });
+    const payload = JSON.stringify({ value: list, updated_at: nextStamp(prevUpdatedAt, clock()) });
     const headers = base({ "Content-Type": "application/json; charset=utf-8", Prefer: "return=representation" });
     if (prevUpdatedAt) {
       const res = await request(host, q(key) + "&updated_at=eq." + encodeURIComponent(prevUpdatedAt), "PATCH", headers, payload);
@@ -54,4 +62,4 @@ function createStorage({ host, serviceKey, request = defaultRequest }) {
   return { get, put, listKeys };
 }
 
-module.exports = { createStorage };
+module.exports = { createStorage, nextStamp };

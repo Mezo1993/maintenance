@@ -18,8 +18,8 @@ const whOf = (rec) => (rec && WORKSHOPS.includes(rec.warehouse) ? rec.warehouse 
 const userWorkshop = (ctx, actor) => { const u = ((ctx && ctx.users) || []).find((x) => x && x.user_id === actor.userId); return u && WORKSHOPS.includes(u.workshop) ? u.workshop : ""; };
 // a storekeeper bound to a workshop may only touch that workshop's warehouse; unbound storekeepers, managers and admins may touch all
 const whOk = (actor, ctx, warehouse) => allSites(actor) || userWorkshop(ctx, actor) === "" || userWorkshop(ctx, actor) === warehouse;
-const STOCK_KEYS = new Set(["stockitems", "stockledger", "stockissues", "notifications"]);
-const ID = { stockitems: "item_id", stockledger: "move_id", stockissues: "issue_id", notifications: "note_id" };
+const STOCK_KEYS = new Set(["stockitems", "stockledger", "stockissues", "stockmeta", "notifications"]);
+const ID = { stockitems: "item_id", stockledger: "move_id", stockissues: "issue_id", stockmeta: "item_id", notifications: "note_id" };
 const isStockKey = (k) => STOCK_KEYS.has(k);
 
 const isStorekeeperOrAbove = (a) => [STORE_ROLE, MANAGER_ROLE, ADMIN_ROLE].includes(a.role);
@@ -38,6 +38,42 @@ function stable(v) {
   if (v && typeof v === "object") return "{" + Object.keys(v).sort().map((k) => JSON.stringify(k) + ":" + stable(v[k])).join(",") + "}";
   return JSON.stringify(v === undefined ? null : v);
 }
+
+// ---------- idempotency (op_id) ----------
+// Every stock operation may carry an `op_id` created when its form opens. The id is stored INSIDE the record the operation writes
+// (`ops` on a record, or on the new record), so "applied" and "recorded as applied" commit in the same compare-and-set.
+// A retry after a lost reply carries the same op_id and is recognised as already applied: no second effect.
+const OP_RE = /^[A-Za-z0-9_-]{8,64}$/;
+const opOf = (r) => (r && typeof r.op_id === "string" && OP_RE.test(r.op_id) ? r.op_id : "");
+const opsOf = (r) => (r && Array.isArray(r.ops) ? r.ops.filter((x) => typeof x === "string") : []);
+const OPS_KEEP = 12;
+const withOp = (r, op) => (op ? { ...r, ops: [...opsOf(r), op].slice(-OPS_KEEP) } : r);
+const opIndex = (list) => { const s = new Set(); (list || []).forEach((r) => opsOf(r).forEach((o) => s.add(o))); return s; };
+
+// ---------- item state ----------
+// Items are never physically deleted. `stockmeta` (new key) carries archive / delete flags and the new descriptive fields so that an
+// old server, which rebuilds item records from a fixed whitelist, cannot strip them. Effective state is derived, never stored:
+//   deleted + any movement or request  =>  archived   (history is kept; nothing is lost)
+const metaOf = (meta, itemId) => (meta instanceof Map ? meta.get(itemId) : (meta || []).find((m) => m && m.item_id === itemId));
+function hasMovement(itemId, ledger, issues) {
+  return (ledger || []).some((m) => m && m.item_id === itemId) || (issues || []).some((i) => i && (i.lines || []).some((l) => l.item_id === itemId));
+}
+function effectiveState(item, meta, ledger, issues) {
+  const m = metaOf(meta, item && item.item_id);
+  const flagged = !!(m && m.deleted);
+  if (flagged) return hasMovement(item.item_id, ledger, issues) ? "archived" : "deleted";
+  if ((m && m.archived) || (item && item.active === false)) return "archived";
+  return "active";
+}
+const metaItemOps = (meta, id) => { const m = metaOf(meta, id); return m && Array.isArray(m.item_ops) ? m.item_ops : []; };
+// operations newly recorded on items between two versions of stockitems (used to write the durable markers)
+function itemOpMarkers(before, after) {
+  const byId = new Map((before || []).map((r) => [r.item_id, r]));
+  const out = [];
+  for (const r of after || []) { const o = byId.get(r.item_id); const had = new Set(o ? opsOf(o) : []); for (const op of opsOf(r)) if (!had.has(op)) out.push({ item_id: r.item_id, site_id: String(r.site_id), op }); }
+  return out;
+}
+const isActiveItem = (item, meta) => !!item && item.active !== false && !(metaOf(meta, item.item_id) && (metaOf(meta, item.item_id).archived || metaOf(meta, item.item_id).deleted));
 
 function balances(ledger, issues, exceptIssueId) {
   const b = new Map();
@@ -58,77 +94,224 @@ function filterRead(actor, key, list) {
 }
 
 // ---------- WRITE ----------
-function mergeSimple(actor, key, server, client, ctx) {
+const isQty3 = (n) => typeof n === "number" && Number.isFinite(n) && n > 0 && n <= 100000 && Math.round(n * 1000) === n * 1000;
+
+// stockitems: storekeeper+ may add/edit (never delete). stockledger: append-only and CREDIT-ONLY (design A'):
+// every operation that REDUCES a balance is a `stockissues` record, never a ledger line. Because the ledger can only grow and
+// `stockissues` is pinned by compare-and-set, a balance check made against any recent read can never be invalidated by a concurrent writer.
+function mergeSimple(actor, key, server, client, ctx, partial) {
   const itemsById = new Map(((ctx && ctx.items) || []).map((i) => [i.item_id, i]));
-  // stockitems: storekeeper+ may add/edit (not delete); stockledger: append-only
   if (!isStorekeeperOrAbove(actor)) return fail(403, "forbidden");
   const idf = ID[key];
   const byId = new Map(server.map((r) => [r[idf], r]));
+  const known = opIndex(server);
   const seen = new Set();
   const out = [];
+  let dups = 0;
+  const reversedMoves = new Set(server.map((m) => m && m.reverses_move_id).filter(Boolean));
+  const reversedIssues = new Set(server.map((m) => m && m.reverses_issue_id).filter(Boolean));
   for (const r of client) {
     if (!isObj(r) || typeof r[idf] !== "string" || !r[idf] || seen.has(r[idf])) return fail(400, "invalid record");
     seen.add(r[idf]);
     const old = byId.get(r[idf]);
     if (old && !siteOk(actor, old.site_id)) return fail(403, "site_scope_denied");
     if (old && stable(old) === stable(r)) continue;
-    if (!siteOk(actor, r.site_id)) return fail(403, "site_scope_denied");
+    const op = opOf(r);
     if (key === "stockledger") {
       if (old) return fail(403, "ledger_is_append_only");
+      if (op && known.has(op)) { dups++; continue; } // already applied: a retry after a lost reply
+      if (!siteOk(actor, r.site_id)) return fail(403, "site_scope_denied");
       const it = itemsById.get(r.item_id);
       if (!it || String(it.site_id) !== String(r.site_id)) return fail(400, "unknown_item");
       if (!whOk(actor, ctx, whOf(it))) return fail(403, "warehouse_scope_denied");
-      if (!["receipt", "adjust"].includes(r.type) || typeof r.qty !== "number" || !Number.isFinite(r.qty) || r.qty === 0 || Math.abs(r.qty) > 100000) return fail(400, "invalid ledger entry");
-      if (r.type === "receipt" && r.qty < 0) return fail(400, "invalid ledger entry");
-      if (r.type === "adjust" && !str(r.note, 300).trim()) return fail(400, "adjust_requires_note");
-      out.push({ move_id: r.move_id, item_id: str(r.item_id, 60), site_id: String(r.site_id), type: r.type, qty: r.qty, note: str(r.note, 300), ref: str(r.ref, 80), by: actor.userId, at: str(r.at, 40) });
+      if (!["receipt", "adjust", "reversal"].includes(r.type) || typeof r.qty !== "number" || !Number.isFinite(r.qty) || r.qty === 0) return fail(400, "invalid ledger entry");
+      if (r.qty < 0) return fail(400, "negative_ledger_not_allowed"); // reductions are stockissues records of kind writeoff / reversal
+      if (!isQty3(r.qty)) return fail(400, "invalid ledger entry");
+      if ((r.type === "adjust" || r.type === "reversal") && !str(r.note, 300).trim()) return fail(400, r.type === "adjust" ? "adjust_requires_note" : "reversal_requires_note");
+      const rec = { move_id: r.move_id, item_id: str(r.item_id, 60), site_id: String(r.site_id), type: r.type, qty: r.qty, note: str(r.note, 300), ref: str(r.ref, 80), by: actor.userId, at: str(r.at, 40) };
+      if (r.type === "reversal") {
+        const issue = r.reverses_issue_id ? ((ctx && ctx.issues) || []).find((i) => i && i.issue_id === r.reverses_issue_id) : null;
+        const move = r.reverses_move_id ? server.find((m) => m && m.move_id === r.reverses_move_id) : null;
+        if (!!issue === !!move) return fail(400, "reversal_target_required");
+        if (issue) { // undo a write-off: the credit must equal it exactly, once
+          if (issue.kind !== "writeoff" || issue.status !== "closed" || issue.lines.length !== 1 || issue.lines[0].item_id !== r.item_id || issue.lines[0].issued_qty !== r.qty || String(issue.site_id) !== String(r.site_id)) return fail(400, "invalid_reversal_target");
+          if (reversedIssues.has(issue.issue_id)) return fail(409, "already_reversed");
+          reversedIssues.add(issue.issue_id); rec.reverses_issue_id = issue.issue_id;
+        } else { // undo a legacy NEGATIVE ledger line (written before this rule existed)
+          if (!(move.qty < 0) || move.item_id !== r.item_id || -move.qty !== r.qty) return fail(400, "invalid_reversal_target");
+          if (reversedMoves.has(move.move_id)) return fail(409, "already_reversed");
+          reversedMoves.add(move.move_id); rec.reverses_move_id = move.move_id;
+        }
+      }
+      if (op) { known.add(op); rec.ops = [op]; }
+      out.push(rec);
     } else {
+      // `ops` on the item can be erased by the OLD server (it rebuilds items from a whitelist); the marker in stockmeta.item_ops survives that
+      if (op && ((old ? opsOf(old).includes(op) : known.has(op)) || metaItemOps(ctx && ctx.meta, r.item_id).includes(op))) { dups++; continue; }
+      if (!siteOk(actor, r.site_id)) return fail(403, "site_scope_denied");
       if (!str(r.name, 120).trim()) return fail(400, "item_name_required");
       if (!WORKSHOPS.includes(r.warehouse)) return fail(400, "warehouse_required");
       if (old && whOf(old) !== r.warehouse) return fail(400, "warehouse_immutable");
       if (!whOk(actor, ctx, r.warehouse) || (old && !whOk(actor, ctx, whOf(old)))) return fail(403, "warehouse_scope_denied");
       const min = r.min_qty === undefined || r.min_qty === null || r.min_qty === "" ? 0 : Number(r.min_qty);
       if (!Number.isFinite(min) || min < 0 || min > 100000) return fail(400, "invalid min_qty");
-      out.push({ item_id: r.item_id, site_id: String(r.site_id), warehouse: r.warehouse, name: str(r.name, 120).trim(), unit: str(r.unit, 20), part_no: str(r.part_no, 60), location: str(r.location, 60), min_qty: min, active: r.active !== false });
+      const srev = old ? Number(old.rev) || 0 : 0;
+      if (old && (Number(r.rev) || 0) !== srev) return fail(409, "stale_item_revision"); // two editors of one item: the second must reload, never overwrite
+      const mm = metaOf(ctx && ctx.meta, r.item_id);
+      const frozen = !!(mm && (mm.archived || mm.deleted)); // an old client cannot re-activate an archived / deleted item
+      const rec = { item_id: r.item_id, site_id: String(r.site_id), warehouse: r.warehouse, name: str(r.name, 120).trim(), unit: str(r.unit, 20), part_no: str(r.part_no, 60), location: str(r.location, 60), min_qty: min, active: frozen ? false : r.active !== false, rev: srev + 1 };
+      const ops = [...(old ? opsOf(old) : []), ...(op ? [op] : [])].slice(-OPS_KEEP);
+      if (ops.length) rec.ops = ops;
+      if (op) known.add(op);
+      out.push(rec);
     }
   }
-  if (server.some((r) => !seen.has(r[idf]) && siteOk(actor, r.site_id))) return fail(403, "delete_not_allowed");
+  if (!partial && server.some((r) => !seen.has(r[idf]) && siteOk(actor, r.site_id))) return fail(403, "delete_not_allowed");
   const touched = new Map(out.map((r) => [r[idf], r]));
   const merged = server.map((r) => touched.get(r[idf]) || r);
   for (const r of out) if (!byId.has(r[idf])) merged.push(r);
-  return { ok: true, merged };
+  return { ok: true, merged, dups };
 }
 
-function cleanLines(lines, itemsById, siteId) {
+// stockmeta: one record per item (item_id) holding archive / delete state, audit trail and the new descriptive fields.
+// Optimistic revision (`rev`) makes two editors of the same item serialize: the second one gets 409 stale_item_revision.
+function mergeMeta(actor, server, client, ctx, now, partial) {
+  if (!isStorekeeperOrAbove(actor)) return fail(403, "forbidden");
+  const byId = new Map(server.map((r) => [r.item_id, r]));
+  const itemsById = new Map(((ctx && ctx.items) || []).map((i) => [i.item_id, i]));
+  const seen = new Set(), out = new Map();
+  const converted = []; let dups = 0;
+  const text = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : null);
+  for (const r of client) {
+    if (!isObj(r) || typeof r.item_id !== "string" || !r.item_id || seen.has(r.item_id)) return fail(400, "invalid record");
+    seen.add(r.item_id);
+    const old = byId.get(r.item_id);
+    if (old && stable(old) === stable(r)) continue;
+    const it = itemsById.get(r.item_id);
+    if (!it) return fail(400, "unknown_item");
+    if (!siteOk(actor, it.site_id) || (old && !siteOk(actor, old.site_id))) return fail(403, "site_scope_denied");
+    if (!whOk(actor, ctx, whOf(it))) return fail(403, "warehouse_scope_denied");
+    const op = opOf(r);
+    if (!op) return fail(400, "op_id_required");
+    if (old && (old.edits || []).some((e) => e && e.op_id === op)) { dups++; continue; }
+    const srev = old ? Number(old.rev) || 0 : 0;
+    if ((Number(r.rev) || 0) !== srev) return fail(409, "stale_item_revision");
+    const base = old || { item_id: r.item_id, site_id: String(it.site_id), rev: 0, archived: false, deleted: false, brand: "", origin_country: "", description: "", alt_part_nos: [], edits: [] };
+    const next = { ...base };
+    const changes = [];
+    for (const [f, max] of [["brand", 80], ["origin_country", 80], ["description", 300]]) {
+      if (r[f] === undefined) continue;
+      const v = text(r[f], max); if (v === null) return fail(400, "invalid_" + f);
+      if (v !== (base[f] || "")) { next[f] = v; changes.push(f); }
+    }
+    if (r.alt_part_nos !== undefined) {
+      if (!Array.isArray(r.alt_part_nos) || r.alt_part_nos.length > 10 || r.alt_part_nos.some((x) => typeof x !== "string")) return fail(400, "invalid_alt_part_nos");
+      const v = [...new Set(r.alt_part_nos.map((x) => x.trim().slice(0, 60)).filter(Boolean))];
+      if (stable(v) !== stable(base.alt_part_nos || [])) { next.alt_part_nos = v; changes.push("alt_part_nos"); }
+    }
+    if (r.archived !== undefined) {
+      if (typeof r.archived !== "boolean") return fail(400, "invalid_archived");
+      if (r.archived !== !!base.archived) { if (base.deleted) return fail(400, "deleted_is_final"); next.archived = r.archived; changes.push("archived"); }
+    }
+    if (r.deleted !== undefined) {
+      if (typeof r.deleted !== "boolean") return fail(400, "invalid_deleted");
+      if (base.deleted && r.deleted === false) return fail(400, "deleted_is_final");
+      if (r.deleted === true && !base.deleted) {
+        if (hasMovement(r.item_id, ctx.ledger, ctx.issues)) { next.archived = true; if (!base.archived) changes.push("archived"); converted.push(r.item_id); changes.push("delete_converted_to_archive"); }
+        else { next.deleted = true; changes.push("deleted"); }
+      }
+    }
+    if (!changes.length) { dups++; continue; } // nothing to change
+    const at = new Date(now).toISOString();
+    if (changes.includes("archived") || changes.includes("deleted")) { next.state_changed_at = at; next.state_changed_by = actor.userId; }
+    next.rev = srev + 1;
+    next.edits = [...(base.edits || []), { op_id: op, at, by: actor.userId, rev: next.rev, changes }].slice(-30);
+    out.set(r.item_id, next);
+  }
+  if (!partial && server.some((r) => !seen.has(r.item_id) && siteOk(actor, r.site_id))) return fail(403, "delete_not_allowed");
+  const merged = server.map((r) => out.get(r.item_id) || r);
+  for (const [id, r] of out) if (!byId.has(id)) merged.push(r);
+  return { ok: true, merged, converted, dups };
+}
+
+function cleanLines(lines, itemsById, siteId, meta) {
   if (!Array.isArray(lines) || lines.length < 1 || lines.length > 40) return null;
   const out = [];
   for (const l of lines) {
     if (!isObj(l) || !isQty(l.qty)) return null;
     const it = itemsById.get(l.item_id);
-    if (!it || String(it.site_id) !== String(siteId) || it.active === false) return null;
+    if (!it || String(it.site_id) !== String(siteId) || !isActiveItem(it, meta)) return null;
     out.push({ item_id: l.item_id, qty: l.qty, issued_qty: 0, returned_qty: 0 });
   }
   if (new Set(out.map((l) => l.item_id)).size !== out.length) return null;
   return out;
 }
 
-function mergeIssues({ actor, server, client, ctx, now }) {
+// New balance-REDUCING records that are not tied to a work order (design A'): kind "writeoff" (stock loss / negative adjustment) and
+// kind "reversal" (undo of a receipt / positive adjustment). Created directly as `closed`; never edited afterwards.
+function newDebit({ actor, r, op, at, myName, itemsById, ctx, bal, server, reversedMoves }) {
+  if (!isStorekeeperOrAbove(actor)) return fail(403, "forbidden");
+  if (!op) return fail(400, "op_id_required");
+  if (r.status !== "closed") return fail(400, "debit_must_be_closed");
+  if (!siteOk(actor, r.site_id)) return fail(403, "site_scope_denied");
+  const reason = str(r.reason || r.note, 300).trim();
+  if (!reason) return fail(400, "reason_required");
+  if (!Array.isArray(r.lines) || r.lines.length < 1 || r.lines.length > 40) return fail(400, "invalid_lines");
+  const lines = [];
+  for (const l of r.lines) {
+    if (!isObj(l) || !isQty3(l.qty)) return fail(400, "invalid_lines");
+    const it = itemsById.get(l.item_id);
+    if (!it || String(it.site_id) !== String(r.site_id)) return fail(400, "unknown_item");
+    if (!whOk(actor, ctx, whOf(it))) return fail(403, "warehouse_scope_denied");
+    lines.push({ item_id: l.item_id, qty: l.qty, issued_qty: l.qty, returned_qty: 0 });
+  }
+  if (new Set(lines.map((l) => l.item_id)).size !== lines.length) return fail(400, "duplicate_item_lines");
+  const whs = new Set(lines.map((l) => whOf(itemsById.get(l.item_id))));
+  if (whs.size !== 1) return fail(400, "lines_must_share_one_warehouse");
+  const rec = { issue_id: r.issue_id, kind: r.kind, wo_id: "", site_id: String(r.site_id), status: "closed", warehouse: [...whs][0], lines, reason, note: reason,
+    requested_by: actor.userId, requested_by_name: myName, requested_at: at, issued_by: actor.userId, issued_at: at, closed_by: actor.userId, closed_at: at, updated_at: at, ops: [op] };
+  if (r.kind === "reversal") { // undo a receipt / positive adjustment, exactly once, for exactly its quantity
+    const target = (ctx.ledger || []).find((m) => m && m.move_id === r.reverses_move_id);
+    if (!target || !(target.qty > 0) || lines.length !== 1 || lines[0].item_id !== target.item_id || lines[0].qty !== target.qty || String(target.site_id) !== String(r.site_id)) return fail(400, "invalid_reversal_target");
+    if (reversedMoves.has(target.move_id)) return fail(409, "already_reversed");
+    rec.reverses_move_id = target.move_id;
+  }
+  for (const l of lines) if (l.qty > (bal.get(l.item_id) || 0) + 1e-9) return fail(409, "insufficient_stock");
+  return { ok: true, rec };
+}
+
+function mergeIssues({ actor, server, client, ctx, now, partial }) {
   const me = (ctx.users || []).find((u) => u && u.user_id === actor.userId);
   const myName = me ? String(me.full_name || me.username || actor.userId).slice(0, 80) : actor.userId;
   const byId = new Map(server.map((r) => [r.issue_id, r]));
   const itemsById = new Map(ctx.items.map((i) => [i.item_id, i]));
   const wos = new Map(ctx.workorders.map((w) => [w.wo_id, w]));
+  const known = opIndex(server);
+  const reversedMoves = new Set(server.map((i) => i && i.reverses_move_id).filter(Boolean));
+  // running balance: every debit accepted in this call is subtracted before the next one is checked
+  const bal = balances(ctx.ledger, server);
   const seen = new Set();
   const results = new Map();
+  let dups = 0;
   for (const r of client) {
     if (!isObj(r) || typeof r.issue_id !== "string" || !r.issue_id || seen.has(r.issue_id)) return fail(400, "invalid record");
     seen.add(r.issue_id);
     const old = byId.get(r.issue_id);
     if (old && !siteOk(actor, old.site_id)) return fail(403, "site_scope_denied");
     if (old && stable(old) === stable(r)) continue;
+    const op = opOf(r);
     const at = isIso(r.updated_at, now) ? r.updated_at : new Date(now).toISOString();
 
     if (!old) {
+      if (op && known.has(op)) { dups++; continue; } // retry of a request/debit that already committed
+      if (r.kind === "writeoff" || r.kind === "reversal") {
+        const d = newDebit({ actor, r, op, at, myName, itemsById, ctx, bal, server, reversedMoves });
+        if (!d.ok) return d;
+        for (const l of d.rec.lines) bal.set(l.item_id, (bal.get(l.item_id) || 0) - l.qty);
+        if (d.rec.reverses_move_id) reversedMoves.add(d.rec.reverses_move_id);
+        known.add(op); results.set(r.issue_id, d.rec); continue;
+      }
+      if (r.kind !== undefined && r.kind !== "issue") return fail(400, "invalid_kind");
       if (r.status !== "requested") return fail(400, "new_request_must_be_requested");
       const wo = wos.get(r.wo_id);
       if (!wo) return fail(400, "work_order_not_found");
@@ -136,23 +319,28 @@ function mergeIssues({ actor, server, client, ctx, now }) {
       const eqSite = ctx.equipmentSite.get(wo.equipment_id);
       const site = eqSite !== undefined && eqSite !== null && eqSite !== "" ? eqSite : wo.site_id;
       if (String(r.site_id) !== String(site) || !siteOk(actor, site)) return fail(403, "site_scope_denied");
-      const lines = cleanLines(r.lines, itemsById, site);
+      const lines = cleanLines(r.lines, itemsById, site, ctx.meta);
       if (!lines) return fail(400, "invalid_lines");
       const whs = new Set(lines.map((l) => whOf(itemsById.get(l.item_id))));
       if (whs.size !== 1) return fail(400, "lines_must_share_one_warehouse");
-      results.set(r.issue_id, { issue_id: r.issue_id, wo_id: wo.wo_id, equipment_id: wo.equipment_id || "", site_id: String(site), status: "requested", warehouse: [...whs][0], lines,
-        requested_by: actor.userId, requested_by_name: myName, requested_at: at, note: str(r.note, 300), updated_at: at });
+      const rec = { issue_id: r.issue_id, wo_id: wo.wo_id, equipment_id: wo.equipment_id || "", site_id: String(site), status: "requested", warehouse: [...whs][0], lines,
+        requested_by: actor.userId, requested_by_name: myName, requested_at: at, note: str(r.note, 300), updated_at: at };
+      if (op) { known.add(op); rec.ops = [op]; }
+      results.set(r.issue_id, rec);
       continue;
     }
 
-    // existing record: lines' item_id/qty and links are immutable
+    // existing record
+    if (op && opsOf(old).includes(op)) { dups++; continue; } // this exact action already committed: a retry after a lost reply
+    if (old.kind === "writeoff" || old.kind === "reversal") return fail(403, "debit_records_are_final");
     const sameLines = Array.isArray(r.lines) && r.lines.length === old.lines.length && r.lines.every((l, i) => l && l.item_id === old.lines[i].item_id && l.qty === old.lines[i].qty);
     if (!sameLines || r.wo_id !== old.wo_id || String(r.site_id) !== String(old.site_id) || r.requested_by !== old.requested_by) return fail(400, "immutable_field_changed");
-    const next = { ...old, note: str(r.note, 300), updated_at: at };
+    const next = withOp({ ...old, note: str(r.note, 300), updated_at: at }, op);
     const from = old.status, to = r.status;
+    const { op_id: _drop, ...rr } = r;
 
     if (from === to) { // only the free-text note may change, and only by the requester or a manager
-      if (stable({ ...old, note: "", updated_at: "" }) !== stable({ ...r, note: "", updated_at: "" })) return fail(403, "forbidden_transition");
+      if (stable({ ...old, note: "", updated_at: "" }) !== stable({ ...rr, note: "", updated_at: "" })) return fail(403, "forbidden_transition");
       if (actor.userId !== old.requested_by && !canApprove(actor)) return fail(403, "forbidden");
       results.set(r.issue_id, next); continue;
     }
@@ -166,7 +354,6 @@ function mergeIssues({ actor, server, client, ctx, now }) {
     } else if (from === "approved" && to === "issued") {
       if (!isStorekeeperOrAbove(actor)) return fail(403, "forbidden");
       if (!whOk(actor, ctx, whOf(old))) return fail(403, "warehouse_scope_denied");
-      const bal = balances(ctx.ledger, server, old.issue_id);
       let total = 0;
       next.lines = old.lines.map((l, i) => {
         const iq = r.lines[i].issued_qty;
@@ -176,6 +363,7 @@ function mergeIssues({ actor, server, client, ctx, now }) {
       });
       if (!(total > 0)) return fail(400, "invalid_issued_qty");
       for (const l of next.lines) if (l.issued_qty > (bal.get(l.item_id) || 0) + 1e-9) return fail(409, "insufficient_stock");
+      for (const l of next.lines) bal.set(l.item_id, (bal.get(l.item_id) || 0) - l.issued_qty);
       next.status = "issued"; next.issued_by = actor.userId; next.issued_by_name = myName; next.issued_at = at;
     } else if (from === "issued" && to === "closed") {
       if (!isStorekeeperOrAbove(actor)) return fail(403, "forbidden");
@@ -185,14 +373,15 @@ function mergeIssues({ actor, server, client, ctx, now }) {
         return { ...l, returned_qty: typeof rq === "number" && Number.isFinite(rq) && rq >= 0 && rq <= l.issued_qty && Math.round(rq * 1000) === rq * 1000 ? rq : NaN };
       });
       if (next.lines.some((l) => Number.isNaN(l.returned_qty))) return fail(400, "invalid_returned_qty");
+      for (const l of next.lines) bal.set(l.item_id, (bal.get(l.item_id) || 0) + l.returned_qty);
       next.status = "closed"; next.closed_by = actor.userId; next.closed_by_name = myName; next.closed_at = at;
     } else return fail(403, "forbidden_transition");
     results.set(r.issue_id, next);
   }
-  if (server.some((r) => !seen.has(r.issue_id) && siteOk(actor, r.site_id))) return fail(403, "delete_not_allowed");
+  if (!partial && server.some((r) => !seen.has(r.issue_id) && siteOk(actor, r.site_id))) return fail(403, "delete_not_allowed");
   const merged = server.map((r) => results.get(r.issue_id) || r);
   for (const [id, r] of results) if (!byId.has(id)) merged.push(r);
-  return { ok: true, merged };
+  return { ok: true, merged, dups };
 }
 
 function mergeNotifications(actor, server, client) {
@@ -203,12 +392,15 @@ function mergeNotifications(actor, server, client) {
   return { ok: true, merged };
 }
 
-function mergeWrite({ actor, key, serverList, clientList, ctx, now = Date.now() }) {
+// partial === true: the client sends ONLY the records it creates or changes; records it does not mention are kept exactly as stored
+// (omission is never a delete, and no stale copy of an unrelated record can be mistaken for an edit).
+function mergeWrite({ actor, key, serverList, clientList, ctx, now = Date.now(), partial = false }) {
   const server = Array.isArray(serverList) ? serverList : [];
   if (!Array.isArray(clientList)) return fail(400, "value must be an array");
   if (key === "notifications") return mergeNotifications(actor, server, clientList);
-  if (key === "stockissues") return mergeIssues({ actor, server, client: clientList, ctx, now });
-  return mergeSimple(actor, key, server, clientList, ctx);
+  if (key === "stockissues") return mergeIssues({ actor, server, client: clientList, ctx, now, partial });
+  if (key === "stockmeta") return mergeMeta(actor, server, clientList, ctx, now, partial);
+  return mergeSimple(actor, key, server, clientList, ctx, partial);
 }
 
 // ---------- notifications generated by the server ----------
@@ -226,6 +418,7 @@ function deriveNotifications(oldList, newList, users, items, now = Date.now()) {
   for (const r of newList) {
     const o = oldBy.get(r.issue_id);
     if (o && o.status === r.status) continue;
+    if (r.kind === "writeoff" || r.kind === "reversal") continue; // stock corrections are not work-order requests: no approval notification
     const what = r.lines.map((l) => (itemName.get(l.item_id) || l.item_id) + " ×" + l.qty).join("، ").slice(0, 160);
     if (!o) push(to((u) => roleName(u) === ENGINEER_ROLE && inSite(u, r.site_id) || roleName(u) === MANAGER_ROLE), r, "طلب صرف قطع بانتظار الاعتماد", `أمر العمل ${r.wo_id}: ${what}`);
     else if (r.status === "approved") push([...to((u) => roleName(u) === STORE_ROLE && inSite(u, r.site_id) && (!u.workshop || u.workshop === (r.warehouse || "الميكانيكا"))), r.requested_by], r, "طلب صرف معتمد", `أمر العمل ${r.wo_id}: ${what}`);
@@ -250,4 +443,4 @@ function lowStockNotifications(issues, ledger, items, users, now = Date.now()) {
   return out;
 }
 
-module.exports = { WORKSHOPS, STORE_ROLE, STOCK_KEYS, isStockKey, ID, filterRead, mergeWrite, deriveNotifications, lowStockNotifications, balances };
+module.exports = { itemOpMarkers, metaItemOps, stable, effectiveState, hasMovement, isActiveItem, WORKSHOPS, STORE_ROLE, STOCK_KEYS, isStockKey, ID, filterRead, mergeWrite, deriveNotifications, lowStockNotifications, balances };

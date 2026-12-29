@@ -1,0 +1,24 @@
+name: Server, stock and race-lab tests
+# Runs the full server suite (authorization, stock workflow, race lab, old-server compatibility, backup/restore) and syntax-checks the shipped bundle.
+on:
+  pull_request:
+    paths:
+      - "maintenance-site/**"
+      - "server-auth-candidate/**"
+      - "scripts/**"
+      - ".github/workflows/server-tests.yml"
+permissions:
+  contents: read
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Shipped functions are identical to the tested candidate
+        run: diff -r server-auth-candidate/netlify maintenance-site/netlify
+      - name: Syntax-check shipped bundle
+        run: node --check maintenance-site/app.js
+      - name: Server tests
+        run: cd server-auth-candidate && node --test test/*.test.js

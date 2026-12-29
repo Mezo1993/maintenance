@@ -1,0 +1,87 @@
+[
+  {
+    "test": "C1 supervisor opens the work orders tab",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C1b supervisor sees close buttons on open orders only",
+    "pass": true,
+    "detail": "buttons=1"
+  },
+  {
+    "test": "C1c supervisor has no add/edit controls (rank unchanged)",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C2 server stored the closing identity for exactly one order",
+    "pass": true,
+    "detail": "[[\"WO-T000001\",\"اختبار مشرف الصيانة\"]]"
+  },
+  {
+    "test": "C2b the other orders did not change",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C3 activity log has a server-written close entry",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C3b the table refreshed (no close button left in scope)",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C3c no page errors",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C4 warning shown for the order with an unexecuted request",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C4b nothing was closed yet",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C5 confirmed close succeeded and recorded the open request",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C5b the stock request is still requested (not cancelled)",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C5c log marks the close as done with an unexecuted request",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C6 technician sees no close action",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C7 maintenance officer keeps the close action",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C8 manager opens the users tab",
+    "pass": true,
+    "detail": ""
+  },
+  {
+    "test": "C8b role list includes the supervisor",
+    "pass": true,
+    "detail": "كل المحطات,محطة اختبار 1,محطة اختبار 2,اختر,فني,مشرف صيانة,مسؤول صيانة,مهندس صيانة,أمين المستودع,مدير الصيانة,أدمن,اختر,محطة اختبار 1,محطة اختبار 2,اختر,— غير محدد —,الميكانيكا,العمرات,التبريد"
+  }
+]
